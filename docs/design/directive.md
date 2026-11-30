@@ -271,9 +271,10 @@ Examples include:
 - Test organization.
 - Appropriate reusable libraries.
 - Error handling.
-- Minor schema refinements.
 - CLI conventions.
 - Documentation organization.
+
+Data structures and schemas are never decided by the coding agent alone. Propose them with an example, and implement them only after the owner signs off ([ADR-0016](../decisions/ADR-0016-owner-signs-off-data-structures.md)).
 
 Material architectural changes should be documented and justified.
 

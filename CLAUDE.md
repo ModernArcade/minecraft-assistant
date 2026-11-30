@@ -15,6 +15,9 @@ All memories and preferences should be stored in this file, not in Claude's memo
 - **Designs stay current; evaluations are dated snapshots** ([ADR-0012](docs/decisions/ADR-0012-living-designs-dated-evals.md)).
   - A change that alters behavior, a contract, a schema, or ownership updates the affected `docs/design/` document in the same change.
   - Do not update `docs/evals/` to track the implementation.
+- **The owner signs off on every data structure and schema before it is implemented** ([ADR-0016](docs/decisions/ADR-0016-owner-signs-off-data-structures.md)).
+  - This covers worlds-repository files, bundled definitions, kept generated files (manifests, locks, evidence), JSON Schemas, and `--json` output shapes.
+  - Propose the structure with a realistic example and a sentence per field. Wait for sign-off before writing code that reads or writes it.
 - **Protect worlds.**
   - Never modify the only copy of a world.
   - Never open a world in a newer Minecraft version than its own, except on a disposable copy.
