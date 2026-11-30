@@ -37,6 +37,7 @@ class Snapshot:
     files: int
     bytes: int
     archive_sha256: str
+    content_sha256: str
 
 
 @dataclass
@@ -87,6 +88,23 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def content_fingerprint(file_hashes: dict[str, str]) -> str:
+    """One hash identifying an exact set of files and their contents.
+
+    It is the SHA-256 of ``sha256sum``-style lines (``<hash>  <path>``) sorted by
+    path, so the same world state gives the same fingerprint whether it was
+    snapshotted, copied, or tested.
+    """
+    lines = "".join(f"{digest}  {path}\n" for path, digest in sorted(file_hashes.items()))
+    return hashlib.sha256(lines.encode("utf-8")).hexdigest()
+
+
+def fingerprint_folder(source: Path) -> str:
+    return content_fingerprint(
+        {path.relative_to(source).as_posix(): sha256_file(path) for path in world_files(source)}
+    )
+
+
 def create(source: Path, output_dir: Path, now: datetime | None = None) -> Snapshot:
     source = source.resolve()
     check_separate(source, output_dir)
@@ -106,17 +124,19 @@ def create(source: Path, output_dir: Path, now: datetime | None = None) -> Snaps
             entries[name] = {"size": info.size, "sha256": reader.digest.hexdigest()}
             total += info.size
     archive_sha = sha256_file(archive)
+    content_sha = content_fingerprint({name: entry["sha256"] for name, entry in entries.items()})
     manifest = {
         "format": 1,
         "source_name": source.name,
         "created": stamp,
         "archive": archive.name,
         "archive_sha256": archive_sha,
+        "content_sha256": content_sha,
         "files": entries,
     }
     with open(manifest_path, "x", encoding="utf-8") as handle:
         json.dump(manifest, handle, indent=2, sort_keys=True)
-    return Snapshot(archive, manifest_path, len(entries), total, archive_sha)
+    return Snapshot(archive, manifest_path, len(entries), total, archive_sha, content_sha)
 
 
 def verify(archive: Path) -> Verification:
@@ -130,6 +150,9 @@ def verify(archive: Path) -> Verification:
     if sha256_file(archive) != manifest["archive_sha256"]:
         result.problems.append("archive checksum does not match the manifest")
     expected: dict[str, dict[str, Any]] = manifest["files"]
+    recorded = {name: entry["sha256"] for name, entry in expected.items()}
+    if content_fingerprint(recorded) != manifest.get("content_sha256"):
+        result.problems.append("content fingerprint does not match the manifest's files")
     seen = set()
     try:
         with tarfile.open(archive, "r:gz") as tar:

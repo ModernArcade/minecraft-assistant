@@ -1,8 +1,10 @@
 """World records in the worlds repository: ``worlds/<id>/world.yaml`` (ADR-0009).
 
-A record holds metadata only. The world's files stay in external storage, at
-a location relative to a storage root that each machine supplies, so machine
-paths never enter the worlds repository.
+A record holds only facts that don't drift: identity, edition, location,
+lineage, and protected regions. Observed state such as the Minecraft version
+changes whenever a server opens the world, so it is read with ``world inspect``
+rather than stored. The world's files stay in external storage, at a location
+relative to a storage root that each machine supplies.
 """
 
 from __future__ import annotations
@@ -14,7 +16,6 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 from ruamel.yaml import YAML
-from ruamel.yaml.scalarstring import DoubleQuotedScalarString
 
 from minecraft_assistant.world.coords import ChunkBox, chunks_covering
 
@@ -48,7 +49,6 @@ class WorldRecord(BaseModel):
     id: str = Field(pattern=ID_PATTERN)
     name: str | None = None
     edition: Literal["java", "bedrock"]
-    minecraft_version: str | None = None
     location: str | None = Field(
         default=None, description="World folder, relative to the machine's storage root"
     )
@@ -93,11 +93,7 @@ def dump(record: WorldRecord) -> str:
     yaml = YAML()
     yaml.default_flow_style = None
     buffer = io.StringIO()
-    data = record.model_dump(mode="json", exclude_defaults=False, exclude_none=True)
-    if "minecraft_version" in data:
-        # Quote versions: unquoted, 1.21 or 26.1 would read back as a number.
-        data["minecraft_version"] = DoubleQuotedScalarString(data["minecraft_version"])
-    yaml.dump(data, buffer)
+    yaml.dump(record.model_dump(mode="json", exclude_defaults=False, exclude_none=True), buffer)
     return buffer.getvalue()
 
 

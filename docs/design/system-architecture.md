@@ -504,7 +504,7 @@ Directories are created when their first real content arrives, not before. Modul
 
 A worlds repository is any directory containing a `minecraft-worlds.yaml` marker file. The marker currently holds only `schema_version: 1`. Unknown settings are rejected, so a typo can't pass silently. Shared defaults are added to the schema when a command first uses them. `minecraft-assistant worlds check` validates the marker. Its JSON Schema is `schemas/minecraft-worlds.schema.json`.
 
-A world record, `worlds/<id>/world.yaml`, holds the world's id, display name, edition, Minecraft version, parent world, and protected regions. It also holds the world's location relative to the storage root. Each machine supplies that root with `--storage` or `MINECRAFT_STORAGE`. Its schema is `schemas/world.schema.json`. `minecraft-assistant world add` writes new records and never overwrites one. Protected regions use inclusive block corners plus a buffer in blocks. They convert to chunks by floor division, so negative coordinates are handled correctly.
+The world record format is in [World Metadata](#world-metadata). `minecraft-assistant world add` writes new records and never overwrites one.
 
 Proposed initial layout (confirm during roadmap M0):
 
@@ -870,44 +870,104 @@ A full world-management platform is not required for the initial implementation.
 
 ## World Metadata
 
-World metadata belongs to the worlds repository.
+World metadata belongs to the worlds repository. Actual world files belong to configured storage.
 
-Actual world files belong to configured storage.
+The formats below were signed off by the owner on 2026-11-30 ([ADR-0016](../decisions/ADR-0016-owner-signs-off-data-structures.md)). They change only with a new sign-off. Their JSON Schemas are in `schemas/`.
 
-Illustrative example:
+### World record
+
+`worlds/<id>/world.yaml` holds only facts that don't drift. Observed state, such as the Minecraft version, changes whenever a server opens the world. It is read with `world inspect`, never stored.
 
 ```yaml
 schema_version: 1
-
-id: family-survival-2024
-name: Family Survival World
-
-minecraft:
-  edition: java
-  version: "1.21.1"
-
-origin:
-  edition: bedrock
-
-lifecycle:
-  status: active
-
-storage:
-  path: family-survival-2024
-
+id: family-java-trimmed          # lowercase words joined by single hyphens
+name: Family Survival            # optional display name
+edition: java                    # java | bedrock
+location: family-java-trimmed    # world folder, relative to this machine's storage root
+parent: family-java              # optional: the recorded world this one was made from
 protected_regions:
-  - id: family-town
-    dimension: overworld
-
-    bounds:
-      minimum: [-500, -500]
-      maximum: [500, 500]
-
-relationships:
-  deployed_instance: family-survival-primary
+  - id: town
+    dimension: minecraft:overworld
+    corner_a: [-500, -500]       # inclusive block x, z
+    corner_b: [500, 500]
+    buffer: 32                   # extra blocks kept on every side
+    note: Main village and farms # optional
 ```
 
-The coordinate convention, dimension identifiers, and storage reference format must be explicitly defined during implementation.
+Each conversion or trim produces a new record whose `parent` links back, so a world's history is a chain of records. Block corners convert to chunks by floor division (block -1 is in chunk -1). Dimensions use namespaced ids such as `minecraft:the_nether`.
+
+### Content fingerprint
+
+`content_sha256` identifies an exact state of a world's files. It is the SHA-256 of `sha256sum`-style lines (`<file sha256>  <relative path>`), sorted by path. Snapshots and load tests of the same state share the same fingerprint. Any change to the files, from play, a server, or another tool, changes it. Stored facts about a world are never trusted. Commands inspect and fingerprint the world when they act on it.
+
+### Snapshot manifest
+
+Each snapshot is `<folder>-<UTC timestamp>.tar.gz` with a `<folder>-<UTC timestamp>.manifest.json` beside it:
+
+```json
+{
+  "format": 1,
+  "source_name": "family-survival",
+  "created": "20261130T204001Z",
+  "archive": "family-survival-20261130T204001Z.tar.gz",
+  "archive_sha256": "7c50…",
+  "content_sha256": "9f2c…",
+  "files": {
+    "level.dat": { "size": 94, "sha256": "2c44…" },
+    "region/r.0.0.mca": { "size": 172032, "sha256": "e312…" }
+  }
+}
+```
+
+### Load-test evidence
+
+A load test is evidence about one moment and one exact world state: those files loaded cleanly on that server. It is a gate during an operation (convert, trim, or paste, then check, then decide), not a statement about the world afterwards. The report is printed with `--json` and written to a file only when requested.
+
+```json
+{
+  "format": 1,
+  "kind": "world-load-test",
+  "assistant_version": "0.1.0",
+  "result": "passed",
+  "world": {
+    "record": "family-java-trimmed",
+    "edition": "java",
+    "version": "1.21.1",
+    "data_version": 3955,
+    "content_sha256": "9f2c…"
+  },
+  "server": {
+    "type": "vanilla",
+    "minecraft_version": "1.21.1",
+    "image": "itzg/minecraft-server:2026.11.1-java21",
+    "image_digest": "sha256:…"
+  },
+  "checks": [
+    { "id": "world-copied", "name": "world copied and verified", "result": "passed", "checked_at": "2026-11-30T20:40:03Z" },
+    { "id": "server-ready", "name": "server ready", "result": "passed", "checked_at": "2026-11-30T20:40:41Z",
+      "detail": "Done (3.214s)! For help, type \"help\"" },
+    { "id": "world-loaded", "name": "existing world was loaded", "result": "passed", "checked_at": "2026-11-30T20:40:41Z",
+      "detail": "level \"Family Survival\", seed matches level.dat" },
+    { "id": "no-load-errors", "name": "no errors while loading", "result": "passed", "checked_at": "2026-11-30T20:40:42Z" }
+  ],
+  "errors": []
+}
+```
+
+The fields work as follows:
+
+- `result` is `passed` only if every check passed. Each check's `result` is `passed`, `failed`, or `skipped`. Checks after a failure are skipped and have no `checked_at`.
+- `world.record` is present only when the tested world matches a recorded world.
+- Timestamps are UTC, in ISO 8601, to the second.
+
+What each check proves, and does not prove:
+
+| Check | Proves | Does not prove |
+|---|---|---|
+| `world-copied` | The server ran on an exact, verified copy; the original was never opened | — |
+| `server-ready` | The server started with this world and reached its ready line | That the server stays stable under play |
+| `world-loaded` | The server loaded this world, not a newly generated one | — |
+| `no-load-errors` | No errors were logged while loading the spawn area | Chunks away from spawn, entity behavior, farms, redstone, or gameplay |
 
 ## World Identity
 

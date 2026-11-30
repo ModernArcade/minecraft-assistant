@@ -279,6 +279,7 @@ def snapshot_command(ctx: click.Context, path: Path, output: Path, as_json: bool
                 "files": made.files,
                 "bytes": made.bytes,
                 "archive_sha256": made.archive_sha256,
+                "content_sha256": made.content_sha256,
                 "verified": checked.ok,
                 "problems": checked.problems,
             }
@@ -382,7 +383,6 @@ def add_command(
             id=world_id,
             name=name or report.name,
             edition=report.edition,
-            minecraft_version=report.version,
             location=location,
             parent=parent,
         )
@@ -405,7 +405,7 @@ def add_command(
         columns(
             [
                 ("created", str(written.relative_to(repo))),
-                ("edition", f"{report.edition.capitalize()} {report.version or ''}".strip()),
+                ("edition", report.edition.capitalize()),
                 ("location", location),
             ]
         ),

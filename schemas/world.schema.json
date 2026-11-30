@@ -100,18 +100,6 @@
       "description": "World folder, relative to the machine's storage root",
       "title": "Location"
     },
-    "minecraft_version": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Minecraft Version"
-    },
     "name": {
       "anyOf": [
         {

@@ -89,6 +89,15 @@ def test_verification_detects_a_changed_file(world: Path, tmp_path: Path) -> Non
     assert "changed file level.dat" in problems
 
 
+def test_snapshot_fingerprint_matches_the_world_folder(world: Path, tmp_path: Path) -> None:
+    made = snapshot.create(world, tmp_path / "snapshots")
+    assert made.content_sha256 == snapshot.fingerprint_folder(world)
+    snapshot.copy(world, tmp_path / "copy")
+    assert snapshot.fingerprint_folder(tmp_path / "copy") == made.content_sha256
+    (world / "level.dat").write_bytes(b"changed")
+    assert snapshot.fingerprint_folder(world) != made.content_sha256
+
+
 def test_verification_without_manifest_fails(world: Path, tmp_path: Path) -> None:
     made = snapshot.create(world, tmp_path / "snapshots")
     made.manifest.unlink()
@@ -167,7 +176,7 @@ def test_cli_add_records_a_portable_location(
     assert code == EXIT_OK
     assert err.splitlines()[0] == "Recorded world family-survival"
     record = records.load(repo / "worlds" / "family-survival" / "world.yaml")
-    assert (record.edition, record.minecraft_version, record.location) == ("java", "1.21.1", "family-survival")
+    assert (record.edition, record.location) == ("java", "family-survival")
     assert str(world.parent) not in (repo / "worlds" / "family-survival" / "world.yaml").read_text()
 
 
@@ -223,9 +232,7 @@ def test_cli_add_refuses_world_outside_storage(
     assert err.splitlines()[0] == "World is outside the storage root"
 
 
-@pytest.mark.parametrize("version", ["1.21", "26.1", "1.21.1"])
-def test_versions_survive_a_round_trip(tmp_path: Path, version: str) -> None:
-    record = records.WorldRecord(id="family-survival", edition="java", minecraft_version=version)
-    path = records.write_new(tmp_path, record)
-    assert f'minecraft_version: "{version}"' in path.read_text()
-    assert records.load(path).minecraft_version == version
+
+def test_record_does_not_store_observed_state(tmp_path: Path) -> None:
+    path = records.write_new(tmp_path, records.WorldRecord(id="family-survival", edition="java"))
+    assert "version" not in path.read_text().replace("schema_version", "")
