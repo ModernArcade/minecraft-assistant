@@ -504,6 +504,8 @@ Directories are created when their first real content arrives, not before. Modul
 
 A worlds repository is any directory containing a `minecraft-worlds.yaml` marker file. The marker currently holds only `schema_version: 1`. Unknown settings are rejected, so a typo can't pass silently. Shared defaults are added to the schema when a command first uses them. `minecraft-assistant worlds check` validates the marker. Its JSON Schema is `schemas/minecraft-worlds.schema.json`.
 
+A world record, `worlds/<id>/world.yaml`, holds the world's id, display name, edition, Minecraft version, parent world, and protected regions. It also holds the world's location relative to the storage root. Each machine supplies that root with `--storage` or `MINECRAFT_STORAGE`. Its schema is `schemas/world.schema.json`. `minecraft-assistant world add` writes new records and never overwrites one. Protected regions use inclusive block corners plus a buffer in blocks. They convert to chunks by floor division, so negative coordinates are handled correctly.
+
 Proposed initial layout (confirm during roadmap M0):
 
 ```text

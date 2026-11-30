@@ -1,0 +1,160 @@
+{
+  "$defs": {
+    "ProtectedRegion": {
+      "additionalProperties": false,
+      "description": "An area that destructive operations must keep. Corners are inclusive block (x, z).",
+      "properties": {
+        "buffer": {
+          "default": 0,
+          "description": "Extra blocks kept on every side",
+          "minimum": 0,
+          "title": "Buffer",
+          "type": "integer"
+        },
+        "corner_a": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Corner A",
+          "type": "array"
+        },
+        "corner_b": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Corner B",
+          "type": "array"
+        },
+        "dimension": {
+          "default": "minecraft:overworld",
+          "title": "Dimension",
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        }
+      },
+      "required": [
+        "id",
+        "corner_a",
+        "corner_b"
+      ],
+      "title": "ProtectedRegion",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "worlds/<id>/world.yaml in a worlds repository.",
+  "properties": {
+    "edition": {
+      "enum": [
+        "java",
+        "bedrock"
+      ],
+      "title": "Edition",
+      "type": "string"
+    },
+    "id": {
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "title": "Id",
+      "type": "string"
+    },
+    "location": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "World folder, relative to the machine's storage root",
+      "title": "Location"
+    },
+    "minecraft_version": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Minecraft Version"
+    },
+    "name": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Name"
+    },
+    "parent": {
+      "anyOf": [
+        {
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Parent"
+    },
+    "protected_regions": {
+      "items": {
+        "$ref": "#/$defs/ProtectedRegion"
+      },
+      "title": "Protected Regions",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "id",
+    "edition"
+  ],
+  "title": "world.yaml",
+  "type": "object"
+}

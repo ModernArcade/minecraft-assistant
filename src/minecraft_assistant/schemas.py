@@ -12,10 +12,12 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
+from minecraft_assistant.world.records import WorldRecord
 from minecraft_assistant.worlds import WorldsConfig
 
 MODELS: dict[str, type[BaseModel]] = {
     "minecraft-worlds.schema.json": WorldsConfig,
+    "world.schema.json": WorldRecord,
 }
 
 SCHEMA_DIR = Path(__file__).resolve().parents[2] / "schemas"

@@ -3,29 +3,48 @@
 from __future__ import annotations
 
 import dataclasses
+import os
 from pathlib import Path
 from typing import Any
 
 import click
+from pydantic import ValidationError
 
-from minecraft_assistant.cli.base import HelpGroup, json_option
-from minecraft_assistant.cli.output import EXIT_CANNOT_RUN, EXIT_FAILED, Refusal, emit_json
+from minecraft_assistant.cli.base import HelpGroup, json_option, worlds_option
+from minecraft_assistant.cli.output import (
+    EXIT_CANNOT_RUN,
+    EXIT_FAILED,
+    Refusal,
+    columns,
+    emit_json,
+    say,
+)
+from minecraft_assistant.cli.worlds import locate_or_refuse
+from minecraft_assistant.paths import OutputNotEmpty, prepare_output_dir
+from minecraft_assistant.world import records, snapshot
 from minecraft_assistant.world.inspection import NotAWorld, WorldReport, inspect
 
 GROUP_HELP = """
-Inspect Minecraft worlds without changing them
+Inspect, record, and safely copy Minecraft worlds
 
 USAGE
   minecraft-assistant world <command> [flags]
 
 COMMANDS
   inspect     Show a world's edition, version, size, chunks, and entities
+  snapshot    Archive a world with checksums, then verify the archive
+  verify      Check a snapshot against its manifest
+  copy        Make a verified working copy of a world
+  add         Record a world in the worlds repository
 
 FLAGS
   -h, --help  Show help for a command
 
 EXAMPLES
   $ minecraft-assistant world inspect ~/worlds/family-survival
+  $ minecraft-assistant world snapshot ~/worlds/family-survival --output ~/snapshots
+  $ minecraft-assistant world copy ~/worlds/family-survival --output ~/work/family-survival
+  $ minecraft-assistant world add ~/worlds/family-survival --id family-survival
 """
 
 INSPECT_HELP = """
@@ -50,6 +69,95 @@ NOTES
 
 EXIT CODES
   0 inspected   1 world could not be read   2 could not run
+"""
+
+
+SNAPSHOT_HELP = """
+Archive a world with checksums, then verify the archive
+
+USAGE
+  minecraft-assistant world snapshot <path> --output <dir> [flags]
+
+FLAGS
+  --output <dir>  Write the archive and its manifest into this folder
+  --json          Print the result as JSON
+  -h, --help      Show help for this command
+
+EXAMPLES
+  $ minecraft-assistant world snapshot ~/worlds/family-survival --output ~/snapshots
+  $ minecraft-assistant world snapshot ~/worlds/family-survival --output ~/snapshots --json
+
+NOTES
+  Stop the server first: a running server writes to the world while it is read.
+  The world is only read. The output folder must not be inside the world.
+
+EXIT CODES
+  0 created and verified   1 verification failed   2 could not run
+"""
+
+VERIFY_HELP = """
+Check a snapshot against its manifest
+
+USAGE
+  minecraft-assistant world verify <archive> [flags]
+
+FLAGS
+  --json       Print the result as JSON
+  -h, --help   Show help for this command
+
+EXAMPLES
+  $ minecraft-assistant world verify ~/snapshots/family-survival-20261130T120000Z.tar.gz
+
+EXIT CODES
+  0 matches   1 does not match   2 could not run
+"""
+
+COPY_HELP = """
+Make a verified working copy of a world
+
+USAGE
+  minecraft-assistant world copy <path> --output <dir> [flags]
+
+FLAGS
+  --output <dir>  Copy the world into this new or empty folder
+  -h, --help      Show help for this command
+
+EXAMPLES
+  $ minecraft-assistant world copy ~/worlds/family-survival --output ~/work/family-survival
+
+NOTES
+  Stop the server first: a running server writes to the world while it is read.
+  Every copied file is checked against the original.
+
+EXIT CODES
+  0 copied   1 copy failed   2 could not run
+"""
+
+ADD_HELP = """
+Record a world in the worlds repository
+
+USAGE
+  minecraft-assistant world add <path> --id <id> [flags]
+
+FLAGS
+  --id <id>         Name the record, in lowercase words joined by hyphens
+  --name <name>     Give the world a display name
+  --parent <id>     Link to the recorded world this one was made from
+  --storage <path>  Use this storage root instead of MINECRAFT_STORAGE
+  --worlds <path>   Use this worlds repository instead of searching for one
+  -h, --help        Show help for this command
+
+EXAMPLES
+  $ minecraft-assistant world add ~/worlds/family-survival --id family-survival
+  $ minecraft-assistant world add ~/worlds/family-java --id family-java --parent family-bedrock
+
+NOTES
+  The record stores the world's location relative to the storage root, the
+  folder that holds your worlds on this machine, so the record stays portable.
+  An existing record is never overwritten.
+
+EXIT CODES
+  0 recorded   1 refused   2 could not run
 """
 
 
@@ -128,3 +236,177 @@ def human_size(size: int) -> str:
             return f"{value:,.0f} {unit}" if unit == "bytes" else f"{value:,.1f} {unit}"
         value /= 1000
     return f"{value:,.1f} TB"
+
+
+def world_or_refuse(path: Path) -> WorldReport:
+    try:
+        return inspect(path)
+    except NotAWorld as error:
+        raise Refusal(
+            "Not a Minecraft world",
+            [f"{error.path} {error.reason}"],
+            condition="A world folder contains level.dat, plus region/ for Java or db/ for Bedrock.",
+            code=EXIT_CANNOT_RUN,
+        ) from error
+
+
+def overlap_refusal(error: snapshot.OverlappingPaths) -> Refusal:
+    return Refusal(
+        "Output overlaps the world",
+        [f"world   {error.source}", f"output  {error.output}"],
+        condition="Choose an output folder outside the world, and not containing it.",
+        code=EXIT_CANNOT_RUN,
+    )
+
+
+@group.command("snapshot", help_page=SNAPSHOT_HELP)
+@click.argument("path", metavar="<path>", type=click.Path(path_type=Path))
+@click.option("--output", "output", required=True, metavar="<dir>", type=click.Path(path_type=Path))
+@json_option
+@click.pass_context
+def snapshot_command(ctx: click.Context, path: Path, output: Path, as_json: bool) -> None:
+    world_or_refuse(path)
+    try:
+        made = snapshot.create(path, output)
+    except snapshot.OverlappingPaths as error:
+        raise overlap_refusal(error) from error
+    checked = snapshot.verify(made.archive)
+    if as_json:
+        emit_json(
+            {
+                "archive": str(made.archive),
+                "manifest": str(made.manifest),
+                "files": made.files,
+                "bytes": made.bytes,
+                "archive_sha256": made.archive_sha256,
+                "verified": checked.ok,
+                "problems": checked.problems,
+            }
+        )
+    rows = [("archive", str(made.archive)), ("manifest", str(made.manifest)), ("files", f"{made.files:,}")]
+    if checked.ok:
+        if not as_json:
+            say("Snapshot created and verified", columns(rows))
+        return
+    if not as_json:
+        say("Snapshot failed verification", columns(rows) + checked.problems)
+    ctx.exit(EXIT_FAILED)
+
+
+@group.command("verify", help_page=VERIFY_HELP)
+@click.argument("archive", metavar="<archive>", type=click.Path(path_type=Path))
+@json_option
+@click.pass_context
+def verify_command(ctx: click.Context, archive: Path, as_json: bool) -> None:
+    if not archive.is_file():
+        raise Refusal("No such snapshot", [str(archive.resolve())], code=EXIT_CANNOT_RUN)
+    checked = snapshot.verify(archive)
+    if as_json:
+        emit_json({"archive": str(checked.archive), "checked": checked.checked, "ok": checked.ok, "problems": checked.problems})
+    elif checked.ok:
+        say("Snapshot matches its manifest", columns([("archive", str(checked.archive)), ("files", f"{checked.checked:,}")]))
+    else:
+        say("Snapshot does not match its manifest", [str(checked.archive), *checked.problems])
+    if not checked.ok:
+        ctx.exit(EXIT_FAILED)
+
+
+@group.command("copy", help_page=COPY_HELP)
+@click.argument("path", metavar="<path>", type=click.Path(path_type=Path))
+@click.option("--output", "output", required=True, metavar="<dir>", type=click.Path(path_type=Path))
+def copy_command(path: Path, output: Path) -> None:
+    world_or_refuse(path)
+    try:
+        snapshot.check_separate(path, output)
+        target = prepare_output_dir(output)
+        count = snapshot.copy(path, target)
+    except snapshot.OverlappingPaths as error:
+        raise overlap_refusal(error) from error
+    except OutputNotEmpty as error:
+        raise Refusal(
+            "Output folder is not empty",
+            [str(error.path)],
+            condition="Copy into a new or empty folder; existing files are never overwritten.",
+            code=EXIT_CANNOT_RUN,
+        ) from error
+    except OSError as error:
+        raise Refusal("Copy failed", [str(error)], code=EXIT_FAILED) from error
+    say("Copied and verified world", columns([("from", str(path.resolve())), ("to", str(target)), ("files", f"{count:,}")]))
+
+
+@group.command("add", help_page=ADD_HELP)
+@click.argument("path", metavar="<path>", type=click.Path(path_type=Path))
+@click.option("--id", "world_id", required=True, metavar="<id>")
+@click.option("--name", metavar="<name>")
+@click.option("--parent", metavar="<id>")
+@click.option("--storage", metavar="<path>")
+@worlds_option
+@click.pass_context
+def add_command(
+    ctx: click.Context,
+    path: Path,
+    world_id: str,
+    name: str | None,
+    parent: str | None,
+    storage: str | None,
+    worlds_path: str | None,
+) -> None:
+    repo = locate_or_refuse(ctx, worlds_path).path
+    report = world_or_refuse(path)
+    root = records.storage_root(storage, os.environ)
+    if root is None:
+        raise Refusal(
+            "No storage root",
+            [f"{records.STORAGE_ENV_VAR} is not set and --storage was not given"],
+            lead_in="Name the folder that holds your worlds with",
+            commands=[f"{ctx.command_path} {path} --id {world_id} --storage <path>"],
+            code=EXIT_CANNOT_RUN,
+        )
+    try:
+        location = records.relative_location(path, root)
+    except records.OutsideStorageRoot as error:
+        raise Refusal(
+            "World is outside the storage root",
+            [f"world         {error.path}", f"storage root  {error.root}"],
+            condition="Move the world under the storage root, or supply the root that holds it.",
+            code=EXIT_CANNOT_RUN,
+        ) from error
+    if parent and not records.record_path(repo, parent).is_file():
+        raise Refusal(
+            f"No recorded world {parent}",
+            [f"looked for {records.record_path(repo, parent)}"],
+            condition="Record the parent world first, or leave out --parent.",
+        )
+    try:
+        record = records.WorldRecord(
+            id=world_id,
+            name=name or report.name,
+            edition=report.edition,
+            minecraft_version=report.version,
+            location=location,
+            parent=parent,
+        )
+        written = records.write_new(repo, record)
+    except ValidationError as error:
+        raise Refusal(
+            "Invalid world record",
+            [f"{'.'.join(map(str, issue['loc']))}: {issue['msg']}" for issue in error.errors()],
+            condition="Ids are lowercase letters and digits, joined by single hyphens.",
+            code=EXIT_CANNOT_RUN,
+        ) from error
+    except records.RecordExists as error:
+        raise Refusal(
+            f"World {world_id} is already recorded",
+            [str(error.path)],
+            condition="Records are never overwritten. Choose another --id, or edit the record by hand.",
+        ) from error
+    say(
+        f"Recorded world {world_id}",
+        columns(
+            [
+                ("created", str(written.relative_to(repo))),
+                ("edition", f"{report.edition.capitalize()} {report.version or ''}".strip()),
+                ("location", location),
+            ]
+        ),
+    )

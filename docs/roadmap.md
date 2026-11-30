@@ -98,7 +98,7 @@ Each milestone is a working vertical slice. Verification levels use the terms in
 
 | | |
 |---|---|
-| Status | In progress. Done: `world inspect` (Java: version, dimensions, chunks, and entities by type, including passengers; Bedrock: edition, version, and size). Remaining: `world.yaml`, `world add`, `world snapshot`, `world copy`, protected-region math. |
+| Status | **Done** (2026-11-30). `world inspect` (Java: version, dimensions, chunks, and entities by type; Bedrock: edition, version, and size), `world snapshot` and `world verify`, `world copy`, `world add` with `world.yaml`, and protected-region chunk math. Protected regions are part of the record schema; commands to add them arrive in M4. |
 | Deliverables | `world inspect <path>`: edition, version, dimensions, region and chunk counts, entity counts, and size, for Java and Bedrock. `world.yaml` model: id, edition, version, location, parent world, and protected regions. `world add` records a world in the worlds repository. `world snapshot`: archive plus a SHA-256 manifest, then verification. `world copy` makes a working copy. Protected-region coordinate math (block → chunk → region, correct for negative coordinates, with buffers). |
 | Acceptance | Inspection never writes to the source, which a test checks against a read-only fixture. Snapshot verification detects a modified file. Chunk math matches fixtures for negative coordinates and region boundaries. |
 | Verification | Unit tests with small fixture worlds for both editions. |
@@ -237,7 +237,6 @@ Write an additional component design only when implementation needs more detail 
 |---|---|---|
 | Worlds-repository layout, including `worlds/<id>/world.yaml` | M0 | Draft: [ADR-0009](decisions/ADR-0009-worlds-repository-layout.md); confirm before implementation |
 | CLI exit codes and output streams | M0 | Draft: [ADR-0010](decisions/ADR-0010-exit-codes.md), [ADR-0011](decisions/ADR-0011-messages-on-stderr.md) |
-| Where world files live, and how the assistant finds them per machine | M1 | Proposed: `world.yaml` records a location relative to a storage root. Each machine supplies the root (`--storage` or `MINECRAFT_STORAGE`), so machine paths never enter the worlds repository. |
 | Readiness and load-error detection from itzg logs | M2 | Investigate: log markers versus RCON queries |
 | Chunker and MCA Selector headless use in a container | M3, M4 | Verify CLI flags against current releases. MCA Selector is a JavaFX application. |
 | WorldEdit build resolution per Minecraft version | M5 | Resolve from Modrinth by game version and loader |
