@@ -11,9 +11,6 @@ on 2026-11-30.
   and **26.3**. The hotfix part is left out when it is zero.
 - Versions compare numerically by part, so 26.1 is newer than 1.21.11.
   Trailing zeros don't matter: tools may write 26.3 as `26.3.0`.
-- **Snapshots, pre-releases, and release candidates** (`25w14a`, `26.4-pre-2`,
-  `1.21-rc1`) are test builds. The assistant converts and tests worlds on
-  releases only, and refuses anything else.
 
 ## Bedrock Edition
 

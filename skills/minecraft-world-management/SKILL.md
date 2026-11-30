@@ -69,7 +69,6 @@ Add `--json` when you need to read results programmatically.
    - **The two editions number versions differently.** Bedrock 1.26.x is the
      same era as Java 26.x, and Java's numbering changed after 1.21.11. See
      [version numbers](../../knowledge/minecraft-versions.md).
-   - Use release versions only. The CLI refuses snapshots and pre-releases.
    - Prefer the source's era. A modded server that needs an older version is
      a good reason to choose older; `world convert` then warns that newer
      blocks, items, and biomes will be replaced or dropped. Make sure the user
