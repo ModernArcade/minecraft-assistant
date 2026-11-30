@@ -25,6 +25,31 @@ assistant owns is code that can break when Microsoft changes a format, and it
 competes with tools whose maintainers already track every release. The owner
 wants the assistant to stay easy to maintain.
 
+## What changes, and what doesn't
+
+**Avoid maintaining anything that changes with Minecraft releases.** Leave it
+to established tools such as Chunker, je2be, MCA Selector,
+itzg/minecraft-server and packwiz, whose maintainers track every release:
+
+- block ids and block states;
+- items and item components (data components);
+- biomes and world generation;
+- entity data beyond the id: attributes, AI, trades, equipment;
+- recipes, loot tables, tags and registries;
+- chunk section and palette layouts;
+- data-version upgrade (DataFixer) logic.
+
+**Narrow readers are acceptable where the format is stable.** As assessed on
+2026-11-30:
+
+| Reader | What it depends on | How often that changes | Risk |
+|---|---|---|---|
+| Java entity counts (built) | The Anvil region file format and each entity's `id` field | The region format has been stable since 2012. Entities moved to `entities/` once, in 1.17 (2021). LZ4 became an optional chunk compression once, in 1.20.5. | Low. It reads the container and one field, never block or item contents. |
+| Bedrock entity counts (not built) | Google's LevelDB file format, Mojang's compression variant, the entity key layout, the `identifier` field | LevelDB has been unchanged for about a decade. Mojang's entity key layout changed once, in 1.18.30. | Low to moderate for the format. About 300 lines of parsing to own and debug, a real cost even if Microsoft never touches it. |
+
+Neither reader touches what changes every release. The Bedrock reader is not
+built: nothing needs it yet, and nothing is built speculatively.
+
 ## Decision
 
 Before writing an in-project reader for a Minecraft format, we will:

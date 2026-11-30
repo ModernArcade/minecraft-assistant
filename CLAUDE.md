@@ -18,6 +18,9 @@ All memories and preferences should be stored in this file, not in Claude's memo
 - **The owner signs off on every data structure and schema before it is implemented** ([ADR-0016](docs/decisions/ADR-0016-owner-signs-off-data-structures.md)).
   - This covers worlds-repository files, bundled definitions, kept generated files (manifests, locks, evidence), JSON Schemas, and `--json` output shapes.
   - Propose the structure with a realistic example and a sentence per field. Wait for sign-off before writing code that reads or writes it.
+- **Don't maintain what Minecraft changes every release** ([ADR-0017](docs/decisions/ADR-0017-lean-on-tools-not-readers.md)).
+  - Blocks, items, data components, biomes, entity data beyond ids, recipes, tags, and DataFixer logic are left to established tools.
+  - Before writing any reader for a Minecraft format, look for a tool that already does it. Build one only if it's really needed, or the format is small and stable. Even then, read only the narrowest part of it.
 - **Protect worlds.**
   - Never modify the only copy of a world.
   - Never open a world in a newer Minecraft version than its own, except on a disposable copy.
