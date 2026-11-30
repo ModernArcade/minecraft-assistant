@@ -53,7 +53,7 @@ Agent Skills guide the judgment calls: preparing a world, choosing what to prote
 - World records in the worlds repository: identity, edition, version, location, lineage, and protected regions.
 - World inspection, checksummed snapshots, and working copies.
 - A disposable vanilla Java server (`itzg/minecraft-server`) for load tests, and a disposable WorldEdit workbench server.
-- Bedrock → Java conversion with one converter, chosen by desk evaluation before M3. The other converter is documented as a manual fallback.
+- Bedrock → Java conversion with Chunker ([ADR-0015](decisions/ADR-0015-chunker-converter.md)). A documented procedure covers manual conversions with other tools, such as je2be when mobs matter.
 - Java trimming with MCA Selector, driven by coordinate-based protected regions.
 - Java → Java structure copying with WorldEdit schematics.
 - External Java tools run in pinned containers ([ADR-0014](decisions/ADR-0014-java-tools-in-docker.md)).
@@ -115,10 +115,10 @@ Each milestone is a working vertical slice. Verification levels use the terms in
 
 | | |
 |---|---|
-| Deliverables | `world convert <source> --to java --minecraft <version> --output <dir>` with the chosen tool, run in a pinned container. Evidence covers tool version, input checksum, and entity counts before and after (from `world inspect`). A converted world is recorded with its parent link. The `minecraft-world-management` skill covers preparation (moving player inventories into chests), conversion, and review. |
+| Deliverables | `world convert <source> --to java --minecraft <version> --output <dir>` with Chunker, run in a pinned container ([ADR-0015](decisions/ADR-0015-chunker-converter.md)). Evidence covers tool version, input checksum, and entity counts before and after (from `world inspect`). A converted world is recorded with its parent link. The `minecraft-world-management` skill covers preparation: warning that all mobs are lost, noting mobs to recreate, and moving player inventories into chests. It also covers conversion and review. A knowledge page and a skill section describe a manual conversion with another tool (such as je2be), wrapped in `world snapshot`, `world inspect`, `world add --parent`, and `world test`. |
 | Acceptance | Conversion refuses to run without a verified snapshot of the source. The converted world passes `world test`. Evidence reports entity counts per dimension before and after, so any loss is visible. |
 | Verification | Live integration test on a fixture world. Runtime startup test. A manual in-game check of important builds, with evidence recorded. |
-| Depends on | M2. The converter decision ([Open Decisions and Investigations](#open-decisions-and-investigations)). |
+| Depends on | M2 |
 
 #### M4 — Java trimming
 
@@ -237,7 +237,6 @@ Write an additional component design only when implementation needs more detail 
 | Where world files live, and how the assistant finds them per machine | M1 | Proposed: `world.yaml` records a location relative to a storage root. Each machine supplies the root (`--storage` or `MINECRAFT_STORAGE`), so machine paths never enter the worlds repository. |
 | NBT and Bedrock LevelDB reading for inspection | M1 | Investigate: a Python NBT library for Java, and LevelDB access for Bedrock entity counts |
 | Readiness and load-error detection from itzg logs | M2 | Investigate: log markers versus RCON queries |
-| Converter: Chunker or je2be (one, not both) | Before M3 | Desk evaluation done: [evals/bedrock-to-java-converters.md](evals/bedrock-to-java-converters.md). Depends on the target Java version and whether mobs matter; becomes an ADR |
 | Chunker and MCA Selector headless use in a container | M3, M4 | Verify CLI flags against current releases. MCA Selector is a JavaFX application. |
 | WorldEdit build resolution per Minecraft version | M5 | Resolve from Modrinth by game version and loader |
 | Server mod list source | S2 | Draft: [ADR-0008](decisions/ADR-0008-server-mods-from-packwiz.md); `PACKWIZ_URL` evaluated later |
@@ -251,7 +250,7 @@ Decided items are recorded in [decisions/](decisions/README.md); this table hold
 
 | Risk | Mitigation |
 |---|---|
-| Conversion silently loses entities, villagers, pets, or inventories | The converter is chosen with entity preservation as a key criterion. Evidence compares entity counts before and after. The skill prepares the world first. |
+| Chunker discards every mob (villagers, pets, named mobs) | The skill warns before converting and helps the user note mobs to recreate. Evidence compares entity counts before and after. A documented manual je2be procedure exists for worlds whose mobs matter. |
 | Opening a world in a newer Minecraft version upgrades it irreversibly | Disposable servers and the workbench run the world's own version. They refuse newer versions. Only copies are opened. |
 | Activity data is unreliable after conversion | The MVP uses coordinate-based protection only |
 | Wrong chunk math deletes protected areas | Independent post-deletion check of every protected chunk. Unit tests for negative coordinates and region boundaries. |

@@ -41,6 +41,7 @@ number it was decided under.
 | [ADR-0012 Designs stay current with the implementation; evaluations are dated snapshots](ADR-0012-living-designs-dated-evals.md) | provisional |
 | [ADR-0013 The MVP delivers Java world workflows first; server migration follows](ADR-0013-world-workflows-first.md) | provisional |
 | [ADR-0014 Run external Java tools in pinned Docker containers](ADR-0014-java-tools-in-docker.md) | provisional |
+| [ADR-0015 Chunker is the assistant's Bedrock to Java converter; other converters are manual and documented](ADR-0015-chunker-converter.md) | provisional |
 
 ## Archived
 
