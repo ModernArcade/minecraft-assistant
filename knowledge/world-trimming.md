@@ -51,6 +51,25 @@ Bedrock tracks it differently, and converters may reset it.
 - Which `InhabitedTime` Chunker writes is still to be checked (roadmap M4
   research).
 
+## Marking protected areas without hunting for coordinates
+
+From easiest to most hands-on:
+
+1. **Paint them on a map, in MCA Selector's desktop app.** It shows the world
+   from above, and you click or drag to select chunks while seeing your bases,
+   roads and farms. Selections can be exported to a file, which can become
+   protected regions. That bridges the desktop and command-line modes.
+2. **Marker blocks, placed in game.** Walk around and place a marker block at
+   everything you want kept. A trim rule keeps every chunk containing the
+   marker, plus a buffer. MCA Selector can already select chunks by the blocks
+   they contain. The marker must be a block that never generates naturally;
+   which block to use is still to be decided.
+3. **Read coordinates in game.** Press F3 at two opposite corners of an area
+   and note X and Z. The most precise option, and the most tedious.
+4. **Later options:** a web map such as BlueMap to draw areas, or importing
+   land claims from a claims plugin such as FTB Chunks. Useful once servers
+   are involved.
+
 ## After trimming
 
 - Deleted chunks regenerate with the current Minecraft version. Where new
