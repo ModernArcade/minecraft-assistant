@@ -23,6 +23,7 @@ class Level:
     name: str | None
     version: str | None
     storage_version: int
+    last_played_s: int | None
 
 
 def read_level(world: Path) -> Level:
@@ -34,4 +35,7 @@ def read_level(world: Path) -> Level:
     if "lastOpenedWithVersion" in root:
         parts = [tag.value for tag in root["lastOpenedWithVersion"].value]
         version = ".".join(str(part) for part in parts[:3])
-    return Level(name=name, version=version, storage_version=storage_version)
+    last_played = root["LastPlayed"].value if "LastPlayed" in root else None
+    return Level(
+        name=name, version=version, storage_version=storage_version, last_played_s=last_played
+    )

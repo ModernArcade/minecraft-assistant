@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from collections import Counter
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
@@ -39,6 +40,8 @@ class WorldReport:
     version: str | None
     data_version: int | None
     size_bytes: int
+    last_played: str | None
+    last_modified: str | None
     dimensions: list[DimensionReport] = field(default_factory=list)
     not_counted: list[str] = field(default_factory=list)
 
@@ -68,6 +71,7 @@ def inspect(path: Path) -> WorldReport:
     path = path.resolve()
     edition = detect_edition(path)
     size = folder_size(path)
+    modified = last_modified(path)
     if edition == "bedrock":
         level = bedrock.read_level(path)
         return WorldReport(
@@ -77,6 +81,8 @@ def inspect(path: Path) -> WorldReport:
             version=level.version,
             data_version=None,
             size_bytes=size,
+            last_played=utc(level.last_played_s),
+            last_modified=modified,
             not_counted=["chunks and entities: Bedrock world databases are not read yet"],
         )
     java_level = java.read_level(path)
@@ -87,6 +93,8 @@ def inspect(path: Path) -> WorldReport:
         version=java_level.version,
         data_version=java_level.data_version,
         size_bytes=size,
+        last_played=utc(java_level.last_played_ms / 1000 if java_level.last_played_ms else None),
+        last_modified=modified,
     )
     entities_supported = True
     for dimension in java.find_dimensions(path):
@@ -125,3 +133,20 @@ def folder_size(path: Path) -> int:
                 total += file.stat().st_size
     return total
 
+
+def utc(epoch_seconds: float | None) -> str | None:
+    """Format a Unix time as UTC ISO 8601 to the second, or None for a missing or zero value."""
+    if not epoch_seconds:
+        return None
+    return datetime.fromtimestamp(epoch_seconds, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def last_modified(path: Path) -> str | None:
+    """The newest modification time of any file in the world, as UTC ISO 8601."""
+    newest = 0.0
+    for root, _, files in os.walk(path, followlinks=False):
+        for name in files:
+            file = Path(root) / name
+            if not file.is_symlink():
+                newest = max(newest, file.stat().st_mtime)
+    return utc(newest)

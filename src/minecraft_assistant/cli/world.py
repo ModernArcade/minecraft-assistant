@@ -211,6 +211,8 @@ def render(report: WorldReport) -> str:
         f"  edition   {report.edition.capitalize()}",
         f"  version   {version}",
         f"  size      {human_size(report.size_bytes)}",
+        f"  played    {report.last_played or 'unknown'}",
+        f"  modified  {report.last_modified or 'unknown'}",
         f"  path      {report.path}",
     ]
     if report.dimensions:
@@ -265,9 +267,16 @@ def overlap_refusal(error: snapshot.OverlappingPaths) -> Refusal:
 @json_option
 @click.pass_context
 def snapshot_command(ctx: click.Context, path: Path, output: Path, as_json: bool) -> None:
-    world_or_refuse(path)
+    report = world_or_refuse(path)
     try:
-        made = snapshot.create(path, output)
+        made = snapshot.create(
+            path,
+            output,
+            version=report.version,
+            data_version=report.data_version,
+            last_played=report.last_played,
+            last_modified=report.last_modified,
+        )
     except snapshot.OverlappingPaths as error:
         raise overlap_refusal(error) from error
     checked = snapshot.verify(made.archive)

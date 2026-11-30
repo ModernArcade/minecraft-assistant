@@ -98,6 +98,18 @@ def test_snapshot_fingerprint_matches_the_world_folder(world: Path, tmp_path: Pa
     assert snapshot.fingerprint_folder(world) != made.content_sha256
 
 
+def test_cli_snapshot_manifest_records_world_times(
+    capsys: pytest.CaptureFixture[str], world: Path, tmp_path: Path
+) -> None:
+    import json
+
+    assert run(["world", "snapshot", str(world), "--output", str(tmp_path / "snaps")]) == EXIT_OK
+    manifest = json.loads(next((tmp_path / "snaps").glob("*.manifest.json")).read_text())
+    assert (manifest["version"], manifest["data_version"]) == ("1.21.1", 3955)
+    assert manifest["last_played"] == "2026-11-30T00:53:20Z"
+    assert manifest["last_modified"] is not None
+
+
 def test_verification_without_manifest_fails(world: Path, tmp_path: Path) -> None:
     made = snapshot.create(world, tmp_path / "snapshots")
     made.manifest.unlink()

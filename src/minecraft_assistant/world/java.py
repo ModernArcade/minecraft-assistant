@@ -43,6 +43,7 @@ class Level:
     name: str | None
     version: str | None
     data_version: int | None
+    last_played_ms: int | None
 
 
 @dataclass
@@ -63,6 +64,7 @@ def read_level(world: Path) -> Level:
         name=_value(data, "LevelName"),
         version=_value(_get(data, "Version"), "Name"),
         data_version=_value(data, "DataVersion"),
+        last_played_ms=_value(data, "LastPlayed"),
     )
 
 

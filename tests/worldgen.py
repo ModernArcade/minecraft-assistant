@@ -9,7 +9,7 @@ import zlib
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from pynbt import NBTFile, TAG_Compound, TAG_Int, TAG_List, TAG_String
+from pynbt import NBTFile, TAG_Compound, TAG_Int, TAG_List, TAG_Long, TAG_String
 
 SECTOR = 4096
 
@@ -51,6 +51,7 @@ def make_java_world(
     name: str = "Test World",
     version: str = "1.21.1",
     data_version: int = 3955,
+    last_played_ms: int = 1_796_000_000_000,
     chunks: Mapping[str, int] | None = None,
     entities: Mapping[str, Sequence[Entity]] | None = None,
 ) -> Path:
@@ -63,6 +64,7 @@ def make_java_world(
                 {
                     "LevelName": TAG_String(name),
                     "DataVersion": TAG_Int(data_version),
+                    "LastPlayed": TAG_Long(last_played_ms),
                     "Version": TAG_Compound({"Name": TAG_String(version)}),
                 }
             )
@@ -88,6 +90,7 @@ def make_bedrock_world(root: Path, *, name: str = "Bedrock World", version: Sequ
         {
             "LevelName": TAG_String(name),
             "lastOpenedWithVersion": TAG_List(TAG_Int, list(version)),
+            "LastPlayed": TAG_Long(1_796_000_000),
         },
         little_endian=True,
     )

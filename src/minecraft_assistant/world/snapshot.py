@@ -105,7 +105,16 @@ def fingerprint_folder(source: Path) -> str:
     )
 
 
-def create(source: Path, output_dir: Path, now: datetime | None = None) -> Snapshot:
+def create(
+    source: Path,
+    output_dir: Path,
+    now: datetime | None = None,
+    *,
+    version: str | None = None,
+    data_version: int | None = None,
+    last_played: str | None = None,
+    last_modified: str | None = None,
+) -> Snapshot:
     source = source.resolve()
     check_separate(source, output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -132,6 +141,10 @@ def create(source: Path, output_dir: Path, now: datetime | None = None) -> Snaps
         "archive": archive.name,
         "archive_sha256": archive_sha,
         "content_sha256": content_sha,
+        "version": version,
+        "data_version": data_version,
+        "last_played": last_played,
+        "last_modified": last_modified,
         "files": entries,
     }
     with open(manifest_path, "x", encoding="utf-8") as handle:

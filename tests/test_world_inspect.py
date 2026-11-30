@@ -28,6 +28,15 @@ def test_java_world_metadata_and_chunks(tmp_path: Path) -> None:
         ("minecraft:the_nether", 1, 2),
     ]
     assert report.size_bytes > 0
+    assert report.last_played == "2026-11-30T00:53:20Z"
+    assert report.last_modified is not None
+
+
+def test_last_modified_is_the_newest_file(tmp_path: Path) -> None:
+    world = make_java_world(tmp_path / "w")
+    os.utime(world / "level.dat", (1_700_000_000, 1_700_000_000))
+    os.utime(world / "region" / "r.0.0.mca", (1_800_000_000, 1_800_000_000))
+    assert inspect(world).last_modified == "2027-01-15T08:00:00Z"
 
 
 def test_custom_dimension_is_listed(tmp_path: Path) -> None:
@@ -74,6 +83,7 @@ def test_unsupported_chunk_compression_is_reported(tmp_path: Path) -> None:
 def test_bedrock_world_metadata(tmp_path: Path) -> None:
     report = inspect(make_bedrock_world(tmp_path / "b"))
     assert (report.edition, report.name, report.version) == ("bedrock", "Bedrock World", "1.21.50")
+    assert report.last_played == "2026-11-30T00:53:20Z"
     assert report.dimensions == []
     assert any("Bedrock" in item for item in report.not_counted)
 

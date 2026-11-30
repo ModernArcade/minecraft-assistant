@@ -912,6 +912,10 @@ Each snapshot is `<folder>-<UTC timestamp>.tar.gz` with a `<folder>-<UTC timesta
   "archive": "family-survival-20261130T204001Z.tar.gz",
   "archive_sha256": "7c50…",
   "content_sha256": "9f2c…",
+  "version": "1.21.1",
+  "data_version": 3955,
+  "last_played": "2026-11-28T19:12:44Z",
+  "last_modified": "2026-11-29T08:03:10Z",
   "files": {
     "level.dat": { "size": 94, "sha256": "2c44…" },
     "region/r.0.0.mca": { "size": 172032, "sha256": "e312…" }
@@ -934,6 +938,8 @@ A load test is evidence about one moment and one exact world state: those files 
     "edition": "java",
     "version": "1.21.1",
     "data_version": 3955,
+    "last_played": "2026-11-28T19:12:44Z",
+    "last_modified": "2026-11-29T08:03:10Z",
     "content_sha256": "9f2c…"
   },
   "server": {
@@ -958,6 +964,8 @@ The fields work as follows:
 
 - `result` is `passed` only if every check passed. Each check's `result` is `passed`, `failed`, or `skipped`. Checks after a failure are skipped and have no `checked_at`.
 - `world.record` is present only when the tested world matches a recorded world.
+- `version`, `data_version`, `last_played` and `last_modified` describe the world at that moment. `last_played` comes from `level.dat` and is updated by Minecraft whenever it saves. `last_modified` is the newest file modification time, so it also catches offline edits by other tools. Both are hints. `content_sha256` is the exact identity.
+- A snapshot manifest records the same world fields as the load-test `world` section.
 - Timestamps are UTC, in ISO 8601, to the second.
 
 What each check proves, and does not prove:
