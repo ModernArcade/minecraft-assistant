@@ -121,13 +121,17 @@ no JavaFX, no display, no network. It used freshly generated worlds, one at
 | `InhabitedTime` in a world no player has entered | 0 everywhere |
 | **`Palette` filter on 26.3** | **Matches nothing, with no error.** 26.x section palettes store plain strings, or compounds keyed `id` instead of `Name`; 2.9 still reads `Name`. It works on 1.21.1. A block rule on a 26.x world would silently keep nothing |
 | Selection lines vs chunks | A fully matched region is one `rx;rz` line, so line counts aren't chunk counts |
+| Chunks it can evaluate on 26.3 | **Not all.** A coordinate query outside an 8×8 area matched 1,042 of the 1,489 chunks there, with no error. The other 447, mostly partly generated, match no query in either direction, so they are never deleted |
+| `delete --selection` from a `select` file | Deletes exactly the selected chunks |
+| `defragment` mode | **Not in 2.9** ("invalid mode"); the wiki is out of date |
+| Deleted copy loads | Yes. `world test` passed all four checks on the trimmed 26.3 copy |
 
 ## Assessment
 
 A headless trim is feasible with `select`, then `delete --selection`, then
 `defragment`, on a working copy, if it is wrapped defensively. The trial adds
 these requirements: pass the dimension folders explicitly, quote names, and
-self-check every filter before trusting it. Every overworld has bedrock in its
+self-check every filter before trusting it, and report how many chunks the filter could not evaluate. Those chunks are kept. Every overworld has bedrock in its
 full chunks, so a `bedrock` query that matches nothing means block filtering is
 broken for that world.
 

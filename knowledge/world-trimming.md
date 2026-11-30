@@ -90,6 +90,10 @@ check that the world can support it:
   list. This affects the desktop app's filter too.
 - **Time rules:** if no chunk has any `InhabitedTime`, which is typical after
   a conversion, time rules can't distinguish anything.
+- **Chunks the tool can't read are kept.** On a 26.x world, MCA Selector
+  2.9 couldn't evaluate about a third of the chunks in a test world, mostly
+  partly generated ones. They match no query, so they are never deleted. A
+  trim reports how many chunks it couldn't evaluate.
 
 ## Marking protected areas without hunting for coordinates
 
