@@ -29,7 +29,8 @@ from minecraft_assistant.containers import (
     check_pinned,
     require_docker,
 )
-from minecraft_assistant.world import loadtest, records, snapshot
+from minecraft_assistant import tools
+from minecraft_assistant.world import convert, loadtest, records, snapshot
 from minecraft_assistant.world.inspection import NotAWorld, WorldReport, inspect
 
 GROUP_HELP = """
@@ -44,6 +45,7 @@ COMMANDS
   verify      Check a snapshot against its manifest
   copy        Make a verified working copy of a world
   test        Check that a world loads on a disposable server
+  convert     Convert a Bedrock world to Java, then check it loads
   add         Record a world in the worlds repository
 
 FLAGS
@@ -55,6 +57,7 @@ EXAMPLES
   $ minecraft-assistant world copy ~/worlds/family-survival --output ~/work/family-survival
   $ minecraft-assistant world add ~/worlds/family-survival --id family-survival
   $ minecraft-assistant world test ~/work/family-survival --accept-eula
+  $ minecraft-assistant world convert ~/worlds/family-bedrock --output ~/worlds/family-java --minecraft 1.21.1 --snapshot-dir ~/snapshots --accept-eula
 """
 
 INSPECT_HELP = """
@@ -206,6 +209,45 @@ NOTES
 
 EXIT CODES
   0 loads   1 failed a check   2 could not run
+"""
+
+CONVERT_HELP = """
+Convert a Bedrock world to Java, then check it loads
+
+USAGE
+  minecraft-assistant world convert <path> --output <dir> --minecraft <version> --accept-eula [flags]
+
+FLAGS
+  --output <dir>         Write the Java world into this new or empty folder
+  --minecraft <version>  Convert to this Java version, such as 1.21.1
+  --accept-eula          Accept the Minecraft EULA for the load test's disposable server
+  --snapshot <archive>   Use this verified snapshot of the world as it is now
+  --snapshot-dir <dir>   Snapshot the world into this folder first
+  --id <id>              Record the converted world under this id, linked to its source
+  --name <name>          Give the recorded world a display name
+  --storage <path>       Use this storage root instead of MINECRAFT_STORAGE
+  --worlds <path>        Use this worlds repository instead of searching for one
+  --report <file>        Also write the conversion record to this new file
+  --tmp-dir <path>       Put the temporary working copies here
+  --json                 Print the conversion record as JSON
+  -h, --help             Show help for this command
+
+EXAMPLES
+  $ minecraft-assistant world convert ~/worlds/family-bedrock --output ~/worlds/family-java --minecraft 1.21.1 --snapshot-dir ~/snapshots --accept-eula
+  $ minecraft-assistant world convert ~/worlds/family-bedrock --output ~/worlds/family-java --minecraft 1.21.1 --snapshot ~/snapshots/family-bedrock-20261130T120000Z.tar.gz --accept-eula
+  $ minecraft-assistant world convert ~/worlds/family-bedrock --output ~/worlds/family-java --minecraft 1.21.1 --snapshot-dir ~/snapshots --accept-eula --id family-java
+
+NOTES
+  Chunker does not convert mobs (villagers, pets, named mobs, armor stands,
+  minecarts) or structure data (villages, strongholds). Only item frames and
+  paintings survive. To keep mobs, convert by hand with another tool; see the
+  world-management skill.
+  Stop the Bedrock server first. The world is only read: Chunker converts a
+  verified working copy, which needs as much free space as the world.
+  Chunker is downloaded once, checked against a pinned checksum, and cached.
+
+EXIT CODES
+  0 converted and loads   1 a check failed   2 could not run
 """
 
 MARKS = {"passed": "[x]", "failed": "[!]", "skipped": "[-]"}
@@ -614,3 +656,203 @@ def matching_record(path: Path) -> str | None:
         if record.location and (root / record.location).resolve() == target:
             return record.id
     return None
+
+
+@group.command("convert", help_page=CONVERT_HELP)
+@click.argument("path", metavar="<path>", type=click.Path(path_type=Path))
+@click.option("--output", "output", required=True, metavar="<dir>", type=click.Path(path_type=Path))
+@click.option("--minecraft", "minecraft_version", required=True, metavar="<version>")
+@click.option("--accept-eula", is_flag=True)
+@click.option("--snapshot", "snapshot_archive", metavar="<archive>", type=click.Path(path_type=Path))
+@click.option("--snapshot-dir", "snapshot_dir", metavar="<dir>", type=click.Path(path_type=Path))
+@click.option("--id", "world_id", metavar="<id>")
+@click.option("--name", metavar="<name>")
+@click.option("--storage", metavar="<path>")
+@worlds_option
+@click.option("--report", "report_file", metavar="<file>", type=click.Path(path_type=Path))
+@click.option("--tmp-dir", "tmp_dir", metavar="<path>", type=click.Path(path_type=Path))
+@json_option
+@click.pass_context
+def convert_command(
+    ctx: click.Context,
+    path: Path,
+    output: Path,
+    minecraft_version: str,
+    accept_eula: bool,
+    snapshot_archive: Path | None,
+    snapshot_dir: Path | None,
+    world_id: str | None,
+    name: str | None,
+    storage: str | None,
+    worlds_path: str | None,
+    report_file: Path | None,
+    tmp_dir: Path | None,
+    as_json: bool,
+) -> None:
+    source = world_or_refuse(path)
+    if source.edition != "bedrock":
+        raise Refusal(
+            "Only Bedrock worlds can be converted",
+            [f"{source.path} is already a Java world"],
+            code=EXIT_CANNOT_RUN,
+        )
+    if not accept_eula:
+        raise Refusal(
+            "Minecraft EULA not accepted",
+            ["the converted world is load-tested on a server, which only starts after you accept https://aka.ms/MinecraftEULA"],
+            lead_in="Accept it with",
+            commands=[f"{ctx.command_path} {path} --output {output} --minecraft {minecraft_version} --accept-eula"],
+            code=EXIT_CANNOT_RUN,
+        )
+    try:
+        convert.output_format(minecraft_version)
+    except loadtest.UnsupportedVersion as error:
+        raise Refusal("Not a Java release version", [str(error)], code=EXIT_CANNOT_RUN) from error
+    if (snapshot_archive is None) == (snapshot_dir is None):
+        raise Refusal(
+            "A verified snapshot of the source is required",
+            ["conversion only starts once the world as it is now is safely archived"],
+            lead_in="Snapshot it first with",
+            commands=[f"{ctx.command_path} {path} --output {output} --minecraft {minecraft_version} --accept-eula --snapshot-dir <dir>"],
+            code=EXIT_CANNOT_RUN,
+        )
+    if report_file and report_file.exists():
+        raise Refusal(
+            "Report file already exists",
+            [str(report_file.resolve())],
+            condition="Records are never overwritten. Choose a new file name.",
+            code=EXIT_CANNOT_RUN,
+        )
+    if tmp_dir is not None and not tmp_dir.is_dir():
+        raise Refusal("Temporary folder does not exist", [str(tmp_dir.resolve())], code=EXIT_CANNOT_RUN)
+    try:
+        snapshot.check_separate(path, output)
+        target = prepare_output_dir(output)
+    except snapshot.OverlappingPaths as error:
+        raise overlap_refusal(error) from error
+    except OutputNotEmpty as error:
+        raise Refusal(
+            "Output folder is not empty",
+            [str(error.path)],
+            condition="Convert into a new or empty folder; existing files are never overwritten.",
+            code=EXIT_CANNOT_RUN,
+        ) from error
+
+    planned = None
+    repo = None
+    if world_id:
+        repo = locate_or_refuse(ctx, worlds_path).path
+        root = records.storage_root(storage, os.environ)
+        if root is None:
+            raise Refusal(
+                "No storage root",
+                [f"{records.STORAGE_ENV_VAR} is not set and --storage was not given"],
+                condition="Supply the folder that holds your worlds with --storage, or leave out --id.",
+                code=EXIT_CANNOT_RUN,
+            )
+        try:
+            location = records.relative_location(target, root)
+            planned = records.WorldRecord(
+                id=world_id,
+                name=name or source.name,
+                edition="java",
+                location=location,
+                parent=matching_record(path),
+            )
+        except records.OutsideStorageRoot as error:
+            raise Refusal(
+                "Output is outside the storage root",
+                [f"output        {error.path}", f"storage root  {error.root}"],
+                condition="Convert into a folder under the storage root, or leave out --id.",
+                code=EXIT_CANNOT_RUN,
+            ) from error
+        except ValidationError as error:
+            raise Refusal(
+                "Invalid world record",
+                [f"{'.'.join(map(str, i['loc']))}: {i['msg']}" for i in error.errors()],
+                code=EXIT_CANNOT_RUN,
+            ) from error
+        if records.record_path(repo, world_id).exists():
+            raise Refusal(
+                f"World {world_id} is already recorded",
+                [str(records.record_path(repo, world_id))],
+                condition="Records are never overwritten. Choose another --id.",
+                code=EXIT_CANNOT_RUN,
+            )
+    try:
+        require_docker()
+        tools.ensure(tools.CHUNKER)
+    except DockerUnavailable as error:
+        raise Refusal(
+            "Docker is not available",
+            [str(error)],
+            condition="Install Docker from https://docs.docker.com/get-docker/ and start it, then run this again.",
+            code=EXIT_CANNOT_RUN,
+        ) from error
+    except (tools.ToolDownloadFailed, tools.ToolChecksumMismatch) as error:
+        raise Refusal("Chunker could not be prepared", [str(error)], code=EXIT_CANNOT_RUN) from error
+
+    say("Converting a Bedrock world to Java", [convert.KNOWN_LOSSES])
+    if snapshot_dir is not None:
+        try:
+            made = snapshot.create(
+                path,
+                snapshot_dir,
+                version=source.version,
+                data_version=source.data_version,
+                last_played=source.last_played,
+                last_modified=source.last_modified,
+            )
+        except snapshot.OverlappingPaths as error:
+            raise overlap_refusal(error) from error
+        snapshot_archive = made.archive
+    assert snapshot_archive is not None
+
+    def load_test(world: Path, report: WorldReport) -> loadtest.Evidence:
+        return loadtest.run(
+            world, report, minecraft_version, work_root=tmp_dir.resolve() if tmp_dir else None
+        )
+
+    record = convert.convert(
+        path,
+        source,
+        snapshot_archive,
+        target,
+        minecraft_version,
+        source_record=matching_record(path),
+        output_record=world_id if planned else None,
+        load_test=load_test,
+        work_root=tmp_dir.resolve() if tmp_dir else None,
+    )
+    written = None
+    if planned and repo and record.result == "passed":
+        written = records.write_new(repo, planned)
+    payload = record.to_json()
+    if report_file:
+        report_file.parent.mkdir(parents=True, exist_ok=True)
+        with open(report_file, "x", encoding="utf-8") as handle:
+            json.dump(payload, handle, indent=2)
+            handle.write("\n")
+    if as_json:
+        emit_json(payload)
+    else:
+        heading = (
+            f"Converted to Java {minecraft_version}; the world loads"
+            if record.result == "passed"
+            else "Conversion failed"
+        )
+        width = max(len(c.name) for c in record.checks)
+        lines = [
+            f"{MARKS[c.result]} {c.name.ljust(width)}  {c.detail or ''}".rstrip()
+            for c in record.checks
+        ]
+        lines += [f"    {m['level']}: {m['text']}" for m in record.messages[:10]]
+        lines.append(f"output    {target}")
+        lines.append(f"snapshot  {snapshot_archive.resolve()}")
+        if written and repo:
+            lines.append(f"recorded  {written.relative_to(repo)}")
+        if report_file:
+            lines.append(f"record    {report_file.resolve()}")
+        say(heading, lines)
+    if record.result != "passed":
+        ctx.exit(EXIT_FAILED)

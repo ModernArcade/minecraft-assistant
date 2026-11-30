@@ -152,6 +152,18 @@ def create(
     return Snapshot(archive, manifest_path, len(entries), total, archive_sha, content_sha)
 
 
+def manifest_path(archive: Path) -> Path:
+    return archive.with_name(archive.name.removesuffix(".tar.gz") + MANIFEST_SUFFIX)
+
+
+def read_manifest(archive: Path) -> dict[str, Any]:
+    path = manifest_path(archive.resolve())
+    if not path.is_file():
+        return {}
+    data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    return data
+
+
 def verify(archive: Path) -> Verification:
     archive = archive.resolve()
     result = Verification(archive)

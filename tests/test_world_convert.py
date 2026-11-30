@@ -1,0 +1,254 @@
+"""Bedrock → Java conversion, with fake Chunker and load test. A live test runs only when enabled."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import time
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+from worldgen import make_bedrock_world, make_java_world
+
+from minecraft_assistant import containers, tools
+from minecraft_assistant.cli import run as cli
+from minecraft_assistant.cli.output import EXIT_CANNOT_RUN, EXIT_FAILED, EXIT_OK
+from minecraft_assistant.world import convert, loadtest, records, snapshot
+from minecraft_assistant.world.inspection import WorldReport, inspect
+
+LIVE = os.environ.get("MINECRAFT_ASSISTANT_LIVE_TESTS") == "1"
+
+
+@pytest.fixture
+def fake_jar(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    jar = tmp_path / "chunker.jar"
+    jar.write_bytes(b"jar")
+    monkeypatch.setattr(tools, "ensure", lambda tool, fetch=True: jar)
+    monkeypatch.setattr(containers, "image_digest", lambda image: "sha256:" + "b" * 64)
+    return jar
+
+
+class FakeChunker:
+    """Writes a Java world to the output mount, like Chunker would."""
+
+    def __init__(self, *, returncode: int = 0, stderr: str = "", version: str = "1.21.1") -> None:
+        self.returncode = returncode
+        self.stderr = stderr
+        self.version = version
+        self.args: list[str] = []
+        self.input: Path | None = None
+
+    def __call__(self, args: list[str]) -> subprocess.CompletedProcess[str]:
+        self.args = args
+        mounts = {a.split("target=")[1].split(",")[0]: a for a in args if a.startswith("type=bind")}
+        self.input = Path(mounts["/input"].split("source=")[1].split(",")[0])
+        output = Path(mounts["/output"].split("source=")[1].split(",")[0])
+        if self.returncode == 0:
+            make_java_world(output, version=self.version, entities={"": ["minecraft:item_frame"]})
+        return subprocess.CompletedProcess(args, self.returncode, "", self.stderr)
+
+
+def passing_load_test(world: Path, report: WorldReport) -> loadtest.Evidence:
+    evidence: loadtest.Evidence = loadtest.Evidence.with_checks(*loadtest.CHECKS)
+    for check in evidence.checks:
+        check.record("passed")
+    return evidence
+
+
+@pytest.fixture
+def bedrock(tmp_path: Path) -> Path:
+    return make_bedrock_world(tmp_path / "storage" / "family-bedrock", name="Family Bedrock")
+
+
+@pytest.fixture
+def snap(bedrock: Path, tmp_path: Path) -> Path:
+    return snapshot.create(bedrock, tmp_path / "snaps").archive
+
+
+def run_convert(bedrock: Path, snap: Path, out: Path, chunker: FakeChunker, **kwargs: object) -> convert.ConversionRecord:
+    return convert.convert(
+        bedrock, inspect(bedrock), snap, out, "1.21.1", runner=chunker, load_test=passing_load_test, **kwargs  # type: ignore[arg-type]
+    )
+
+
+def test_conversion_passes_and_fills_the_signed_off_record(fake_jar: Path, bedrock: Path, snap: Path, tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    out.mkdir()
+    record = run_convert(bedrock, snap, out, FakeChunker())
+    payload = record.to_json()
+    assert payload["result"] == "passed"
+    assert list(payload) == ["format", "kind", "assistant_version", "result", "source", "output", "tool", "checks", "messages"]
+    assert list(payload["source"]) == ["edition", "version", "last_played", "last_modified", "content_sha256", "snapshot_sha256"]
+    assert list(payload["output"]) == ["edition", "version", "data_version", "content_sha256", "entities"]
+    assert payload["output"]["entities"] == {"minecraft:item_frame": 1}
+    assert payload["tool"]["output_format"] == "JAVA_1_21_1"
+    assert payload["source"]["content_sha256"] == snapshot.fingerprint_folder(bedrock)
+
+
+def test_chunker_never_sees_the_source(fake_jar: Path, bedrock: Path, snap: Path, tmp_path: Path) -> None:
+    before = snapshot.fingerprint_folder(bedrock)
+    chunker = FakeChunker()
+    run_convert(bedrock, snap, tmp_path / "out", chunker)
+    assert chunker.input is not None and chunker.input != bedrock.resolve()
+    assert not chunker.input.exists(), "working copy must be deleted"
+    assert "--network" in chunker.args and "none" in chunker.args
+    assert snapshot.fingerprint_folder(bedrock) == before
+
+
+def test_stale_snapshot_is_refused(fake_jar: Path, bedrock: Path, snap: Path, tmp_path: Path) -> None:
+    (bedrock / "levelname.txt").write_text("changed since the snapshot")
+    chunker = FakeChunker()
+    record = run_convert(bedrock, snap, tmp_path / "out", chunker)
+    assert record.check("source-snapshot").result == "failed"
+    assert record.check("source-snapshot").detail == "the snapshot is not of the world as it is now"
+    assert chunker.args == [], "Chunker must not run"
+
+
+def test_corrupt_snapshot_is_refused(fake_jar: Path, bedrock: Path, snap: Path, tmp_path: Path) -> None:
+    snap.write_bytes(snap.read_bytes()[:-5])
+    record = run_convert(bedrock, snap, tmp_path / "out", FakeChunker())
+    assert record.check("source-snapshot").result == "failed"
+
+
+def test_chunker_failure_is_recorded_with_its_output(fake_jar: Path, bedrock: Path, snap: Path, tmp_path: Path) -> None:
+    record = run_convert(bedrock, snap, tmp_path / "out", FakeChunker(returncode=1, stderr="java.io.IOException: boom"))
+    assert record.check("converted").result == "failed"
+    assert record.check("output-loads").result == "skipped"
+    assert {"level": "error", "source": "chunker", "check": "converted", "text": "java.io.IOException: boom"} in record.messages
+
+
+def test_unsupported_version_is_explained(fake_jar: Path, bedrock: Path, snap: Path, tmp_path: Path) -> None:
+    stderr = "Invalid value for option '--outputFormat': Invalid value 'JAVA_99_1'"
+    record = run_convert(bedrock, snap, tmp_path / "out", FakeChunker(returncode=2, stderr=stderr))
+    assert record.check("converted").detail == "Chunker 1.21.0 cannot write Java 1.21.1"
+
+
+def test_wrong_output_version_fails_inspection(fake_jar: Path, bedrock: Path, snap: Path, tmp_path: Path) -> None:
+    record = run_convert(bedrock, snap, tmp_path / "out", FakeChunker(version="1.20.1"))
+    assert record.check("output-inspected").detail == "output is Java 1.20.1, not 1.21.1"
+
+
+def test_output_format_names() -> None:
+    assert convert.output_format("1.21.1") == "JAVA_1_21_1"
+    assert convert.output_format("26.1") == "JAVA_26_1"
+    with pytest.raises(loadtest.UnsupportedVersion):
+        convert.output_format("1.21-pre1")
+
+
+# --- CLI ---------------------------------------------------------------------
+
+
+def invoke(capsys: pytest.CaptureFixture[str], *args: str) -> tuple[int, str, str]:
+    code = cli(list(args))
+    out, err = capsys.readouterr()
+    return code, out, err
+
+
+def test_cli_requires_a_snapshot(capsys: pytest.CaptureFixture[str], bedrock: Path, tmp_path: Path) -> None:
+    code, _, err = invoke(capsys, "world", "convert", str(bedrock), "--output", str(tmp_path / "o"), "--minecraft", "1.21.1", "--accept-eula")
+    assert code == EXIT_CANNOT_RUN
+    assert err.splitlines()[0] == "A verified snapshot of the source is required"
+
+
+def test_cli_refuses_java_sources(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    java = make_java_world(tmp_path / "java")
+    code, _, err = invoke(capsys, "world", "convert", str(java), "--output", str(tmp_path / "o"), "--minecraft", "1.21.1", "--accept-eula", "--snapshot-dir", str(tmp_path / "s"))
+    assert code == EXIT_CANNOT_RUN and err.startswith("Only Bedrock worlds can be converted")
+
+
+def test_cli_requires_eula(capsys: pytest.CaptureFixture[str], bedrock: Path, tmp_path: Path) -> None:
+    code, _, err = invoke(capsys, "world", "convert", str(bedrock), "--output", str(tmp_path / "o"), "--minecraft", "1.21.1", "--snapshot-dir", str(tmp_path / "s"))
+    assert code == EXIT_CANNOT_RUN and err.startswith("Minecraft EULA not accepted")
+
+
+def test_cli_records_the_output_world_with_its_parent(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    fake_jar: Path,
+    bedrock: Path,
+    tmp_path: Path,
+    make_worlds_repo: Callable[..., Path],
+) -> None:
+    repo = make_worlds_repo()
+    storage = bedrock.parent
+    assert invoke(capsys, "world", "add", str(bedrock), "--id", "family-bedrock", "--worlds", str(repo), "--storage", str(storage))[0] == EXIT_OK
+    monkeypatch.setenv("MINECRAFT_WORLDS", str(repo))
+    monkeypatch.setenv("MINECRAFT_STORAGE", str(storage))
+    monkeypatch.setattr("minecraft_assistant.cli.world.require_docker", lambda: None)
+    real_convert = convert.convert
+    monkeypatch.setattr(
+        convert, "convert", lambda *a, **k: real_convert(*a, **{**k, "runner": FakeChunker(), "load_test": passing_load_test})
+    )
+    code, out, err = invoke(
+        capsys, "world", "convert", str(bedrock), "--output", str(storage / "family-java"), "--minecraft", "1.21.1",
+        "--accept-eula", "--snapshot-dir", str(tmp_path / "snaps"), "--id", "family-java", "--json",
+    )
+    assert code == EXIT_OK, err
+    payload = json.loads(out)
+    assert payload["source"]["record"] == "family-bedrock"
+    assert payload["output"]["record"] == "family-java"
+    written = records.load(records.record_path(repo, "family-java"))
+    assert (written.parent, written.location, written.edition) == ("family-bedrock", "family-java", "java")
+    assert "Chunker does not convert mobs" in err
+
+
+def test_cli_does_not_record_a_failed_conversion(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    fake_jar: Path,
+    bedrock: Path,
+    tmp_path: Path,
+    make_worlds_repo: Callable[..., Path],
+) -> None:
+    repo = make_worlds_repo()
+    monkeypatch.setattr("minecraft_assistant.cli.world.require_docker", lambda: None)
+    real_convert = convert.convert
+    monkeypatch.setattr(convert, "convert", lambda *a, **k: real_convert(*a, **{**k, "runner": FakeChunker(returncode=1)}))
+    code, _, _ = invoke(
+        capsys, "world", "convert", str(bedrock), "--output", str(bedrock.parent / "family-java"), "--minecraft", "1.21.1",
+        "--accept-eula", "--snapshot-dir", str(tmp_path / "snaps"), "--id", "family-java",
+        "--worlds", str(repo), "--storage", str(bedrock.parent),
+    )
+    assert code == EXIT_FAILED
+    assert not records.record_path(repo, "family-java").exists()
+
+
+# --- Live: a real Bedrock server makes a world; real Chunker converts it -------
+
+
+BEDROCK_IMAGE = "itzg/minecraft-bedrock-server:2026.11.1"
+
+
+def generate_bedrock_world(data: Path) -> Path:
+    docker = loadtest.DockerCLI()
+    name = "minecraft-assistant-test-bedrock"
+    docker.remove(name)
+    data.mkdir(parents=True)
+    env = {"EULA": "TRUE", "VERSION": "LATEST", "LEVEL_NAME": "bedrock-world"}
+    try:
+        docker.start(containers.server_args(BEDROCK_IMAGE, name, [containers.Mount(data, "/data", read_only=False)], env, purpose="world-test"))
+        deadline = time.monotonic() + 600
+        while "Server started" not in docker.logs(name):
+            assert docker.running(name) and time.monotonic() < deadline, docker.logs(name)[-2000:]
+            time.sleep(3)
+        subprocess.run(["docker", "exec", name, "send-command", "stop"], capture_output=True)
+        time.sleep(8)
+    finally:
+        docker.remove(name)
+    return data / "worlds" / "bedrock-world"
+
+
+@pytest.mark.skipif(not LIVE, reason="set MINECRAFT_ASSISTANT_LIVE_TESTS=1 to run against real Docker")
+def test_live_bedrock_to_java(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    world = generate_bedrock_world(tmp_path / "bedrock")
+    before = snapshot.fingerprint_folder(world)
+    code, out, err = invoke(
+        capsys, "world", "convert", str(world), "--output", str(tmp_path / "java"), "--minecraft", "1.21.1",
+        "--accept-eula", "--snapshot-dir", str(tmp_path / "snaps"), "--json",
+    )
+    payload = json.loads(out)
+    assert code == EXIT_OK, (err, payload)
+    assert [c["result"] for c in payload["checks"]] == ["passed"] * 4
+    assert snapshot.fingerprint_folder(world) == before

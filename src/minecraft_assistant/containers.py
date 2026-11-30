@@ -90,6 +90,17 @@ def server_args(
     return [*args, image]
 
 
+def image_digest(image: str) -> str | None:
+    """The registry digest of a locally present image, or None."""
+    done = subprocess.run(
+        ["docker", "image", "inspect", "--format", "{{index .RepoDigests 0}}", image],
+        capture_output=True,
+        text=True,
+    )
+    _, _, digest = done.stdout.strip().partition("@")
+    return digest or None
+
+
 def require_docker() -> None:
     """Raise ``DockerUnavailable`` unless the Docker CLI can reach a daemon."""
     if shutil.which("docker") is None:

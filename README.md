@@ -6,7 +6,7 @@ The assistant holds the intelligence and the tooling. Your own servers, modpacks
 
 ## Status
 
-Early development. The CLI skeleton exists. World commands arrive milestone by milestone.
+Early development. Working today: inspecting, snapshotting, copying, recording, and load-testing worlds, and converting Bedrock worlds to Java. Trimming and structure copying are next.
 
 The first milestones deliver three safe, verified Java world workflows ([roadmap: MVP](docs/roadmap.md#mvp)):
 

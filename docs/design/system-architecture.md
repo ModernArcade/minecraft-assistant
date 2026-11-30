@@ -970,7 +970,7 @@ The fields work as follows:
 
 ### Conversion record
 
-A conversion record is evidence about one conversion. `world convert` makes a verified snapshot of the source, converts it read-only with Chunker ([ADR-0015](../decisions/ADR-0015-chunker-converter.md)), and inspects the output. It then runs the load test, whose result is the `output-loads` check. With `--id`, it records the output world with `parent` set to the source's record. The record is printed with `--json` and written to a file only when requested.
+A conversion record is evidence about one conversion. `world convert` makes a verified snapshot of the source and converts a verified working copy with Chunker ([ADR-0015](../decisions/ADR-0015-chunker-converter.md)). Chunker never sees the source, because it opens Bedrock's world database for writing. It then inspects the output. It then runs the load test, whose result is the `output-loads` check. With `--id`, it records the output world with `parent` set to the source's record. The record is printed with `--json` and written to a file only when requested.
 
 ```json
 {

@@ -6,10 +6,22 @@ import re
 from collections import Counter
 from pathlib import Path
 
+import click
 import pytest
 
+from minecraft_assistant.cli import cli
+
 ROOT = Path(__file__).resolve().parents[1]
-DOCS = sorted([*ROOT.glob("docs/**/*.md"), ROOT / "README.md", ROOT / "CLAUDE.md"])
+DOCS = sorted(
+    [
+        *ROOT.glob("docs/**/*.md"),
+        *ROOT.glob("skills/**/*.md"),
+        *ROOT.glob("knowledge/**/*.md"),
+        ROOT / "README.md",
+        ROOT / "CLAUDE.md",
+    ]
+)
+GUIDES = sorted([*ROOT.glob("skills/**/*.md"), *ROOT.glob("knowledge/**/*.md")])
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 
 
@@ -57,3 +69,33 @@ def test_headings_are_not_numbered() -> None:
         if re.match(r"^#{1,6} (\d+(\.\d+)*\.? |Part [IVXL]+ —)", line)
     ]
     assert not numbered
+
+
+COMMAND = re.compile(r"`(minecraft-assistant [^`]+)`")
+
+
+@pytest.mark.parametrize("guide", GUIDES, ids=lambda p: str(p.relative_to(ROOT)))
+def test_guides_only_mention_real_commands_and_flags(guide: Path) -> None:
+    problems = []
+    for text in COMMAND.findall(guide.read_text(encoding="utf-8")):
+        words = text.split()[1:]
+        target: click.Command = cli
+        while isinstance(target, click.Group) and words and words[0] in target.commands:
+            target = target.commands[words.pop(0)]
+        if isinstance(target, click.Group):
+            if words not in (["--help"], ["-h"]):
+                problems.append(f"{text}: no such command")
+            continue
+        known = {opt for param in target.params for opt in param.opts} | {"--help", "-h"}
+        problems += [f"{text}: unknown flag {w}" for w in words if w.startswith("--") and w not in known]
+    assert not problems
+
+
+@pytest.mark.parametrize("skill", sorted(ROOT.glob("skills/*/SKILL.md")), ids=lambda p: p.parent.name)
+def test_skill_frontmatter(skill: Path) -> None:
+    text = skill.read_text(encoding="utf-8")
+    match = re.match(r"^---\n(.*?)\n---\n", text, flags=re.S)
+    assert match, "SKILL.md must start with YAML frontmatter"
+    fields = dict(line.split(": ", 1) for line in match.group(1).splitlines() if ": " in line)
+    assert fields.get("name") == skill.parent.name
+    assert len(fields.get("description", "")) > 50

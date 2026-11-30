@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
 from pathlib import Path
 
@@ -12,6 +13,9 @@ from minecraft_assistant import worlds
 def isolate_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Keep tests away from the real environment and current directory."""
     monkeypatch.delenv(worlds.ENV_VAR, raising=False)
+    monkeypatch.delenv("MINECRAFT_STORAGE", raising=False)
+    if os.environ.get("MINECRAFT_ASSISTANT_LIVE_TESTS") != "1":
+        monkeypatch.setenv("MINECRAFT_ASSISTANT_CACHE", str(tmp_path / "cache"))
     monkeypatch.chdir(tmp_path)
 
 

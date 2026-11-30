@@ -16,13 +16,12 @@ import tempfile
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
-from importlib.metadata import version as package_version
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
 from minecraft_assistant import containers
 from minecraft_assistant.world import java, snapshot
+from minecraft_assistant.world.evidence import Record
 from minecraft_assistant.world.inspection import WorldReport
 
 # The itzg wrapper release used by default. It versions itzg's scripts only;
@@ -32,8 +31,6 @@ IMAGE_RELEASE = "2026.11.1"
 READY = re.compile(r'Done \([\d.,]+s\)! For help, type "help"')
 LOG_ERROR = re.compile(r"\[[^\]]*/(ERROR|FATAL)\]")
 NEW_WORLD = re.compile(r"Generating new world|Creating new level", re.IGNORECASE)
-
-CheckResult = Literal["passed", "failed", "skipped"]
 
 CHECKS = [
     ("world-copied", "world copied and verified"),
@@ -108,73 +105,21 @@ class DockerCLI:
         subprocess.run(["docker", "rm", "--force", name], capture_output=True)
 
     def image_digest(self, image: str) -> str | None:
-        done = subprocess.run(
-            ["docker", "image", "inspect", "--format", "{{index .RepoDigests 0}}", image],
-            capture_output=True,
-            text=True,
-        )
-        _, _, digest = done.stdout.strip().partition("@")
-        return digest or None
+        return containers.image_digest(image)
 
 
 @dataclass
-class Check:
-    id: str
-    name: str
-    result: CheckResult = "skipped"
-    checked_at: str | None = None
-    detail: str | None = None
-
-    def record(self, result: CheckResult, detail: str | None = None) -> bool:
-        self.result = result
-        self.checked_at = now()
-        self.detail = detail
-        return result == "passed"
-
-
-@dataclass
-class Evidence:
-    world: dict[str, Any]
-    server: dict[str, Any]
-    checks: list[Check] = field(default_factory=lambda: [Check(i, n) for i, n in CHECKS])
-    messages: list[dict[str, str]] = field(default_factory=list)
-
-    def message(self, level: str, source: str, text: str, check: str | None = None) -> None:
-        entry = {"level": level, "source": source}
-        if check:
-            entry["check"] = check
-        entry["text"] = text
-        self.messages.append(entry)
-
-    @property
-    def errors(self) -> list[str]:
-        return [m["text"] for m in self.messages if m["level"] == "error"]
-
-    @property
-    def result(self) -> Literal["passed", "failed"]:
-        return "passed" if all(c.result == "passed" for c in self.checks) else "failed"
-
-    def check(self, check_id: str) -> Check:
-        return next(c for c in self.checks if c.id == check_id)
+class Evidence(Record):
+    world: dict[str, Any] = field(default_factory=dict)
+    server: dict[str, Any] = field(default_factory=dict)
 
     def to_json(self) -> dict[str, Any]:
         return {
-            "format": 1,
-            "kind": "world-load-test",
-            "assistant_version": package_version("minecraft-assistant"),
-            "result": self.result,
+            **self.header("world-load-test"),
             "world": self.world,
             "server": self.server,
-            "checks": [
-                {k: v for k, v in vars(c).items() if v is not None}
-                for c in self.checks
-            ],
-            "messages": self.messages,
+            **self.tail(),
         }
-
-
-def now() -> str:
-    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def run(
@@ -192,7 +137,8 @@ def run(
 ) -> Evidence:
     docker = docker or DockerCLI()
     image = image or image_for(minecraft_version)
-    evidence = Evidence(
+    evidence: Evidence = Evidence.with_checks(
+        *CHECKS,
         world={
             **({"record": record} if record else {}),
             "edition": report.edition,

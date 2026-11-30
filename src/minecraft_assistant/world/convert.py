@@ -1,0 +1,199 @@
+"""Convert a Bedrock world to Java with Chunker, then load-test the result.
+
+Chunker opens a Bedrock world database for writing (it takes a lock and may
+write log files), so it never sees the source: it converts a verified working
+copy in a temporary folder, which is deleted afterwards. Conversion refuses to start without a verified snapshot whose content
+matches the source as it is now. The conversion record format is documented
+in the architecture and was signed off by the owner (ADR-0016).
+"""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+import tempfile
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Protocol
+
+from minecraft_assistant import containers, tools
+from minecraft_assistant.world import loadtest, snapshot
+from minecraft_assistant.world.evidence import Record
+from minecraft_assistant.world.inspection import NotAWorld, WorldReport, inspect
+
+CHECKS = [
+    ("source-snapshot", "source snapshot verified"),
+    ("converted", "Chunker finished"),
+    ("output-inspected", "output is a Java world"),
+    ("output-loads", "converted world loads"),
+]
+
+KNOWN_LOSSES = (
+    "Chunker does not convert mobs (villagers, pets, named mobs, armor stands, "
+    "minecarts) or structure data (villages, strongholds); only item frames and "
+    "paintings survive."
+)
+
+UNSUPPORTED_FORMAT = "Invalid value for option '--outputFormat'"
+
+
+class Runner(Protocol):
+    def __call__(self, args: list[str]) -> subprocess.CompletedProcess[str]: ...
+
+
+def run_process(args: list[str]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(args, capture_output=True, text=True)
+
+
+@dataclass
+class ConversionRecord(Record):
+    source: dict[str, Any] = field(default_factory=dict)
+    output: dict[str, Any] = field(default_factory=dict)
+    tool: dict[str, Any] = field(default_factory=dict)
+
+    def to_json(self) -> dict[str, Any]:
+        return {
+            **self.header("world-conversion"),
+            "source": self.source,
+            "output": self.output,
+            "tool": self.tool,
+            **self.tail(),
+        }
+
+
+def output_format(minecraft_version: str) -> str:
+    loadtest.parse_version(minecraft_version)
+    return "JAVA_" + minecraft_version.replace(".", "_")
+
+
+def source_fields(report: WorldReport, content_sha256: str) -> dict[str, Any]:
+    fields: dict[str, Any] = {"edition": report.edition, "version": report.version}
+    if report.data_version is not None:
+        fields["data_version"] = report.data_version
+    fields["last_played"] = report.last_played
+    fields["last_modified"] = report.last_modified
+    fields["content_sha256"] = content_sha256
+    return fields
+
+
+def chunker_args(source: Path, output: Path, jar: Path, fmt: str) -> list[str]:
+    return containers.run_args(
+        tools.JAVA_RUNTIME_IMAGE,
+        ["java", "-XX:MaxRAMPercentage=75", "-jar", "/tools/chunker.jar",
+         "-i", "/input", "-o", "/output", "-f", fmt],
+        [
+            containers.Mount(source, "/input", read_only=False),
+            containers.Mount(output, "/output", read_only=False),
+            containers.Mount(jar, "/tools/chunker.jar"),
+        ],
+    )
+
+
+def convert(
+    source: Path,
+    source_report: WorldReport,
+    snapshot_archive: Path,
+    output: Path,
+    minecraft_version: str,
+    *,
+    source_record: str | None = None,
+    output_record: str | None = None,
+    runner: Runner = run_process,
+    load_test: Callable[[Path, WorldReport], loadtest.Evidence] | None = None,
+    work_root: Path | None = None,
+) -> ConversionRecord:
+    fmt = output_format(minecraft_version)
+    jar = tools.ensure(tools.CHUNKER)
+    record: ConversionRecord = ConversionRecord.with_checks(
+        *CHECKS,
+        tool={
+            "name": tools.CHUNKER.name,
+            "version": tools.CHUNKER.version,
+            "sha256": tools.CHUNKER.sha256,
+            "output_format": fmt,
+            "runtime_image": tools.JAVA_RUNTIME_IMAGE,
+            "runtime_digest": None,
+        },
+    )
+    current = snapshot.fingerprint_folder(source)
+    record.source = {
+        **({"record": source_record} if source_record else {}),
+        **source_fields(source_report, current),
+        "snapshot_sha256": None,
+    }
+
+    verified = snapshot.verify(snapshot_archive)
+    manifest = snapshot.read_manifest(snapshot_archive)
+    if not verified.ok:
+        record.check("source-snapshot").record("failed", "; ".join(verified.problems))
+        return record
+    if manifest.get("content_sha256") != current:
+        record.check("source-snapshot").record(
+            "failed", "the snapshot is not of the world as it is now"
+        )
+        return record
+    record.source["snapshot_sha256"] = manifest["archive_sha256"]
+    record.check("source-snapshot").record("passed", snapshot_archive.name)
+
+    work = Path(tempfile.mkdtemp(prefix="minecraft-assistant-convert-", dir=work_root))
+    try:
+        working_copy = work / "source"
+        snapshot.copy(source, working_copy)
+        done = runner(chunker_args(working_copy, output, jar, fmt))
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    record.tool["runtime_digest"] = containers.image_digest(tools.JAVA_RUNTIME_IMAGE)
+    lines = [line.strip() for line in (done.stdout + done.stderr).splitlines() if line.strip()]
+    for line in lines:
+        if "WARN" in line:
+            record.message("warning", "chunker", line, check="converted")
+    if done.returncode != 0:
+        if any(UNSUPPORTED_FORMAT in line for line in lines):
+            detail = f"Chunker {tools.CHUNKER.version} cannot write Java {minecraft_version}"
+        else:
+            detail = f"Chunker exited with code {done.returncode}"
+            for line in lines[-20:]:
+                record.message("error", "chunker", line, check="converted")
+        record.check("converted").record("failed", detail)
+        return record
+    record.check("converted").record("passed")
+
+    try:
+        output_report = inspect(output)
+    except NotAWorld as error:
+        record.check("output-inspected").record("failed", f"no Java world was written: {error.reason}")
+        return record
+    record.output = {
+        **({"record": output_record} if output_record else {}),
+        "edition": output_report.edition,
+        "version": output_report.version,
+        "data_version": output_report.data_version,
+        "content_sha256": snapshot.fingerprint_folder(output),
+        "entities": output_report.entity_totals,
+    }
+    if output_report.edition != "java":
+        record.check("output-inspected").record("failed", f"output is a {output_report.edition} world")
+        return record
+    if output_report.version != minecraft_version:
+        record.check("output-inspected").record(
+            "failed", f"output is Java {output_report.version}, not {minecraft_version}"
+        )
+        return record
+    record.check("output-inspected").record(
+        "passed", f"Java {output_report.version}, data version {output_report.data_version}"
+    )
+
+    if load_test is None:
+        def load_test(path: Path, report: WorldReport) -> loadtest.Evidence:
+            return loadtest.run(path, report, minecraft_version)
+
+    evidence = load_test(output, output_report)
+    passed = sum(1 for c in evidence.checks if c.result == "passed")
+    for entry in evidence.messages:
+        record.message(entry["level"], entry["source"], entry["text"], check="output-loads")  # type: ignore[arg-type]
+    record.check("output-loads").record(
+        "passed" if evidence.result == "passed" else "failed",
+        f"{passed} of {len(evidence.checks)} load checks passed on Minecraft {minecraft_version}",
+    )
+    return record

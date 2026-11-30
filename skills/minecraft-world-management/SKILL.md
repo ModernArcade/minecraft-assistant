@@ -1,0 +1,82 @@
+---
+name: minecraft-world-management
+description: Inspect, snapshot, record, load-test, and convert Minecraft worlds safely with the minecraft-assistant CLI. Use when someone wants to look inside a world, back one up, check that a world still loads, record a world in their worlds repository, or convert a Bedrock world to Java, including when they ask whether their villagers, pets, or builds will survive a conversion.
+---
+
+# Minecraft world management
+
+Guide world operations with the `minecraft-assistant` CLI. The CLI does the
+work and enforces the safety rules. Your job is the judgment around it:
+
+- preparing the world;
+- choosing versions;
+- making sure the user understands what will be lost;
+- reviewing results with them.
+
+**Only use commands that exist.** Run `minecraft-assistant world --help`
+first, and check a command's `--help` before using a flag. Never invent
+commands or flags.
+
+## Safety rules you must follow
+
+- **Never act on a live world.** Ask the user to stop the server, or close
+  the game, before any snapshot, copy, test, or conversion.
+- **Never open a world in an older Minecraft version than its own.** The CLI
+  refuses; don't work around it.
+- **Every operation works on copies.** The CLI never writes to a source
+  world. Don't suggest editing world files by hand.
+- **Don't accept the Minecraft EULA for the user.** `--accept-eula` is the
+  user's decision. Ask before adding it.
+
+## Commands
+
+| Need | Command |
+|---|---|
+| What is this world? | `minecraft-assistant world inspect <path>` |
+| Archive it with checksums | `minecraft-assistant world snapshot <path> --output <dir>` |
+| Check an archive | `minecraft-assistant world verify <archive>` |
+| Working copy | `minecraft-assistant world copy <path> --output <dir>` |
+| Does it load? | `minecraft-assistant world test <path> --accept-eula` |
+| Record it in the worlds repository | `minecraft-assistant world add <path> --id <id>` |
+| Bedrock → Java | `minecraft-assistant world convert <path> --output <dir> --minecraft <version> --snapshot-dir <dir> --accept-eula` |
+
+Add `--json` when you need to read results programmatically.
+
+## Converting a Bedrock world to Java
+
+1. **Inspect** the world. Confirm it is Bedrock and note its version.
+2. **Explain what will be lost, before converting.** The converter, Chunker,
+   does not convert:
+   - mobs: villagers and their trades, pets, named mobs, armor stands,
+     minecarts;
+   - structure data: villages and strongholds.
+
+   Only item frames and paintings survive. Block contents survive: chests and
+   their items, signs, banners. Bedrock mob counts can't be read yet, so ask
+   the user which mobs matter to them.
+3. **If mobs matter,** offer two options:
+   - convert with Chunker, then rebuild the important mobs by hand;
+   - convert by hand with je2be instead. See
+     [manual conversion](../../knowledge/world-conversion.md).
+4. **Prepare.**
+   - Stop the Bedrock server.
+   - Have players move inventory and ender-chest items into ordinary chests.
+     Chests convert; player data may not.
+   - Note the coordinates of important builds for the later review.
+5. **Choose the Java version.** Use the version of the server the world will
+   run on. A world can later be upgraded to a newer version, but never
+   downgraded.
+6. **Convert** with `--snapshot-dir`, so a verified archive of the original is
+   made first. Use `--id` to record the result, linked to its source, when
+   the source is recorded.
+7. **Read the result.** All four checks must pass. A failed check means the
+   world must not be used; show the user the messages.
+8. **Review in game.** A load test proves the world opens; it doesn't prove
+   the builds are right. Ask the user to visit the important builds they
+   noted, and check chests and signs.
+
+## After any operation
+
+Report what was checked and what wasn't, in plain words. A passed load test
+means the world opened and the area around spawn loaded without errors.
+Gameplay, mobs, and chunks far from spawn were not tested.
