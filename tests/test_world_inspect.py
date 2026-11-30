@@ -150,3 +150,24 @@ def test_cli_inspect_refuses_a_non_world(capsys: pytest.CaptureFixture[str], tmp
     assert code == EXIT_CANNOT_RUN and out == ""
     assert err.splitlines()[0] == "Not a Minecraft world"
     assert err.splitlines()[-1].startswith("A world folder contains level.dat")
+
+
+def test_26x_layout_dimensions_and_seed(tmp_path: Path) -> None:
+    from minecraft_assistant.world import java
+
+    world = make_java_world(
+        tmp_path / "w",
+        version="26.3",
+        data_version=5023,
+        layout_26=True,
+        seed=42,
+        chunks={"dimensions/minecraft/overworld": 4, "dimensions/minecraft/the_nether": 1},
+        entities={"dimensions/minecraft/overworld": ["minecraft:cow"]},
+    )
+    report = inspect(world)
+    assert [(d.name, d.chunks) for d in report.dimensions] == [
+        ("minecraft:overworld", 4),
+        ("minecraft:the_nether", 1),
+    ]
+    assert report.entity_totals == {"minecraft:cow": 1}
+    assert java.read_level(world).seed == 42

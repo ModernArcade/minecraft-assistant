@@ -53,6 +53,7 @@ def make_java_world(
     data_version: int = 3955,
     last_played_ms: int = 1_796_000_000_000,
     seed: int = 1234,
+    layout_26: bool = False,
     chunks: Mapping[str, int] | None = None,
     entities: Mapping[str, Sequence[Entity]] | None = None,
 ) -> Path:
@@ -66,14 +67,19 @@ def make_java_world(
                     "LevelName": TAG_String(name),
                     "DataVersion": TAG_Int(data_version),
                     "LastPlayed": TAG_Long(last_played_ms),
-                    "WorldGenSettings": TAG_Compound({"seed": TAG_Long(seed)}),
+                    **({} if layout_26 else {"WorldGenSettings": TAG_Compound({"seed": TAG_Long(seed)})}),
                     "Version": TAG_Compound({"Name": TAG_String(version)}),
                 }
             )
         }
     )
     (root / "level.dat").write_bytes(gzip.compress(level))
-    for folder, count in (chunks or {"": 3}).items():
+    if layout_26:
+        settings = nbt_bytes({"data": TAG_Compound({"seed": TAG_Long(seed)})})
+        (root / "data" / "minecraft").mkdir(parents=True, exist_ok=True)
+        (root / "data" / "minecraft" / "world_gen_settings.dat").write_bytes(gzip.compress(settings))
+    default = {"dimensions/minecraft/overworld": 3} if layout_26 else {"": 3}
+    for folder, count in (chunks or default).items():
         terrain = {(i % 32, i // 32): nbt_bytes({"DataVersion": TAG_Int(data_version)}) for i in range(count)}
         write_region(root / folder / "region" / "r.0.0.mca", terrain)
     for folder, listed in (entities or {}).items():

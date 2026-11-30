@@ -214,11 +214,16 @@ def run(
         evidence.check("server-ready").record("passed", ready_line)
 
         loaded = java.read_level(copy)
+        if original.seed is None:
+            evidence.check("world-loaded").record(
+                "failed", "the world's seed could not be read, so this can't be confirmed"
+            )
+            return evidence
         if NEW_WORLD.search(before_ready) or loaded.seed != original.seed:
             evidence.check("world-loaded").record("failed", "the server generated a new world instead")
             return evidence
         evidence.check("world-loaded").record(
-            "passed", f'level "{loaded.name}", seed matches level.dat'
+            "passed", f'level "{loaded.name}", seed unchanged'
         )
 
         if evidence.errors:

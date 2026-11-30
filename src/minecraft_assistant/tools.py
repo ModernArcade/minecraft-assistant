@@ -97,3 +97,12 @@ def ensure(tool: Tool, fetch: bool = True) -> Path:
     finally:
         partial_path.unlink(missing_ok=True)
     return path
+
+
+MCA_SELECTOR = Tool(
+    name="mcaselector",
+    version="2.9",
+    filename="mcaselector-2.9.jar",
+    url="https://github.com/Querz/mcaselector/releases/download/2.9/mcaselector-2.9.jar",
+    sha256="8e35eaa6a5119ce711b53530c22aaac531332e8fdffda2357d16eb6f52327267",
+)

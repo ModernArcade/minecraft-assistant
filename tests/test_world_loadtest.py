@@ -66,7 +66,7 @@ def test_clean_load_passes_every_check(world: Path) -> None:
     assert evidence.result == "passed"
     assert results(evidence) == dict.fromkeys(results(evidence), "passed")
     assert evidence.check("server-ready").detail == READY
-    assert evidence.check("world-loaded").detail == 'level "Family Survival", seed matches level.dat'
+    assert evidence.check("world-loaded").detail == 'level "Family Survival", seed unchanged'
     assert evidence.world["content_sha256"] == snapshot.fingerprint_folder(world)
     assert docker.removed and docker.data is not None and not docker.data.exists()
 
@@ -133,6 +133,19 @@ def test_a_regenerated_world_is_not_a_pass(world: Path) -> None:
     evidence = run_with(world, FakeDocker(READY, regenerate=True))
     assert results(evidence)["world-loaded"] == "failed"
     assert evidence.check("world-loaded").detail == "the server generated a new world instead"
+
+
+def test_unreadable_seed_fails_rather_than_passes(tmp_path: Path) -> None:
+    world = make_java_world(tmp_path / "noseed", layout_26=True)
+    (world / "data" / "minecraft" / "world_gen_settings.dat").unlink()
+    evidence = run_with(world, FakeDocker(READY))
+    assert results(evidence)["world-loaded"] == "failed"
+    assert evidence.check("world-loaded").detail == "the world's seed could not be read, so this can't be confirmed"
+
+
+def test_26x_world_seed_is_checked(tmp_path: Path) -> None:
+    world = make_java_world(tmp_path / "w26", version="26.3", data_version=5023, layout_26=True)
+    assert loadtest.run(world, inspect(world), "26.3", docker=FakeDocker(READY), sleep=lambda _: None).result == "passed"
 
 
 def test_the_original_world_is_never_changed(world: Path) -> None:

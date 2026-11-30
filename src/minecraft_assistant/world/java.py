@@ -31,6 +31,9 @@ COMPRESSION_NONE = 3
 COMPRESSION_LZ4 = 4
 EXTERNAL_FLAG = 0x80
 
+# Folders holding each dimension's region/ and entities/. Worlds saved before
+# Minecraft 26.1 use the root and DIM-1/DIM1; 26.x uses dimensions/<ns>/<name>/,
+# which find_dimensions also uses for datapack dimensions.
 VANILLA_DIMENSIONS = {
     "minecraft:overworld": Path("."),
     "minecraft:the_nether": Path("DIM-1"),
@@ -66,8 +69,21 @@ def read_level(world: Path) -> Level:
         version=_value(_get(data, "Version"), "Name"),
         data_version=_value(data, "DataVersion"),
         last_played_ms=_value(data, "LastPlayed"),
-        seed=_value(_get(data, "WorldGenSettings"), "seed") or _value(data, "RandomSeed"),
+        seed=_value(_get(data, "WorldGenSettings"), "seed")
+        or _value(data, "RandomSeed")
+        or _seed_from_world_gen_settings(world),
     )
+
+
+def _seed_from_world_gen_settings(world: Path) -> int | None:
+    """Minecraft 26.x moved the seed out of level.dat into this file."""
+    path = world / "data" / "minecraft" / "world_gen_settings.dat"
+    if not path.is_file():
+        return None
+    raw = path.read_bytes()
+    root = NBTFile(io.BytesIO(gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw))
+    seed: int | None = _value(_get(root, "data"), "seed")
+    return seed
 
 
 def find_dimensions(world: Path) -> list[Dimension]:

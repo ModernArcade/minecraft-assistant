@@ -974,7 +974,7 @@ A load test is evidence about one moment and one exact world state: those files 
     { "id": "server-ready", "name": "server ready", "result": "passed", "checked_at": "2026-11-30T20:40:41Z",
       "detail": "Done (3.214s)! For help, type \"help\"" },
     { "id": "world-loaded", "name": "existing world was loaded", "result": "passed", "checked_at": "2026-11-30T20:40:41Z",
-      "detail": "level \"Family Survival\", seed matches level.dat" },
+      "detail": "level \"Family Survival\", seed unchanged" },
     { "id": "no-load-errors", "name": "no errors while loading", "result": "passed", "checked_at": "2026-11-30T20:40:42Z" }
   ],
   "messages": []
