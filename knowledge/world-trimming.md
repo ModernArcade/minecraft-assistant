@@ -48,8 +48,11 @@ Bedrock tracks it differently, and converters may reset it.
   would delete everything that isn't protected or doesn't hold a player-made
   block.
 - **For a converted world, protected regions are the safe choice.**
-- Which `InhabitedTime` Chunker writes is still to be checked (roadmap M4
-  research).
+- Chunker's Java output doesn't write `InhabitedTime`, per its source, so
+  converted chunks read as zero, and a time-based rule would delete every
+  converted chunk not kept by another rule. A world that has been played
+  since conversion builds up time again. See
+  [the MCA Selector evaluation](../docs/evals/mca-selector.md).
 
 ## Marking protected areas without hunting for coordinates
 
