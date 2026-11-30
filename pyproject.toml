@@ -1,0 +1,36 @@
+[project]
+name = "minecraft-assistant"
+version = "0.1.0"
+description = "Knowledge base, management toolkit, and Agent Skills for Minecraft environments."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "click>=8.2,<9",
+    "pydantic>=2.9,<3",
+    "ruamel.yaml>=0.18,<0.19",
+]
+
+[project.scripts]
+minecraft-assistant = "minecraft_assistant.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "mypy>=1.11",
+]
+
+[build-system]
+requires = ["uv_build>=0.12.8,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "minecraft_assistant"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.mypy]
+strict = true
+packages = ["minecraft_assistant"]
+mypy_path = "src"
+plugins = ["pydantic.mypy"]

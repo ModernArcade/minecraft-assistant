@@ -1,0 +1,93 @@
+"""Run pinned tools in containers with only explicit mounts (ADR-0014)."""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+
+class DockerUnavailable(Exception):
+    """Docker is not installed or its daemon is not reachable."""
+
+
+class UnpinnedImage(Exception):
+    """An image reference has no exact version."""
+
+    def __init__(self, image: str) -> None:
+        super().__init__(f"{image} is not pinned to a version or digest")
+        self.image = image
+
+
+@dataclass(frozen=True)
+class Mount:
+    source: Path
+    target: str
+    read_only: bool = True
+
+
+def check_pinned(image: str) -> None:
+    """Refuse an image without a tag or digest, or one tagged ``latest``."""
+    if "@sha256:" in image:
+        return
+    name = image.rsplit("/", 1)[-1]
+    if ":" not in name or name.endswith(":latest"):
+        raise UnpinnedImage(image)
+
+
+def run_args(
+    image: str,
+    command: Sequence[str],
+    mounts: Sequence[Mount],
+    *,
+    workdir: str | None = None,
+    network: bool = False,
+) -> list[str]:
+    """Build the ``docker run`` argument list for a one-off tool invocation."""
+    check_pinned(image)
+    args = ["docker", "run", "--rm"]
+    if not network:
+        args += ["--network", "none"]
+    if hasattr(os, "getuid"):
+        args += ["--user", f"{os.getuid()}:{os.getgid()}"]
+    for mount in mounts:
+        spec = f"type=bind,source={mount.source.resolve()},target={mount.target}"
+        if mount.read_only:
+            spec += ",readonly"
+        args += ["--mount", spec]
+    if workdir:
+        args += ["--workdir", workdir]
+    return [*args, image, *command]
+
+
+def require_docker() -> None:
+    """Raise ``DockerUnavailable`` unless the Docker CLI can reach a daemon."""
+    if shutil.which("docker") is None:
+        raise DockerUnavailable("docker is not installed")
+    probe = subprocess.run(
+        ["docker", "version", "--format", "{{.Server.Version}}"],
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    if probe.returncode != 0:
+        raise DockerUnavailable("the Docker daemon is not running")
+
+
+def run(
+    image: str,
+    command: Sequence[str],
+    mounts: Sequence[Mount],
+    *,
+    workdir: str | None = None,
+    network: bool = False,
+) -> subprocess.CompletedProcess[str]:
+    require_docker()
+    return subprocess.run(
+        run_args(image, command, mounts, workdir=workdir, network=network),
+        capture_output=True,
+        text=True,
+    )

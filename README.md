@@ -6,13 +6,24 @@ The assistant holds the intelligence and the tooling. Your own servers, modpacks
 
 ## Status
 
-Design phase. There is no CLI yet.
+Early development. The CLI skeleton exists. World commands arrive milestone by milestone.
 
 The first milestones deliver three safe, verified Java world workflows ([roadmap: MVP](docs/roadmap.md#mvp)):
 
 1. Convert a Bedrock world to Java.
 2. Trim a Java world.
 3. Copy structures between Java worlds.
+
+## Development
+
+Requires [uv](https://docs.astral.sh/uv/).
+
+```bash
+uv sync
+uv run minecraft-assistant --help
+uv run minecraft-assistant worlds check --worlds examples/minecraft-worlds
+uv run pytest
+```
 
 ## Documentation
 

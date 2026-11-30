@@ -1,0 +1,117 @@
+"""Locate and validate the worlds repository (ADR-0009).
+
+The worlds repository is found by, in order: an explicit path, the
+``MINECRAFT_WORLDS`` environment variable, then the nearest ancestor of the
+current directory containing the marker file.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, ValidationError
+from ruamel.yaml import YAML
+from ruamel.yaml.error import YAMLError
+
+MARKER = "minecraft-worlds.yaml"
+ENV_VAR = "MINECRAFT_WORLDS"
+SCHEMA_VERSION = 1
+
+Source = Literal["flag", "env", "search"]
+
+
+class WorldsConfig(BaseModel):
+    """The minecraft-worlds.yaml marker file that identifies a worlds repository."""
+
+    model_config = ConfigDict(extra="forbid", title="minecraft-worlds.yaml")
+
+    schema_version: Literal[1]
+
+
+@dataclass(frozen=True)
+class Located:
+    path: Path
+    source: Source
+
+
+class WorldsNotFound(Exception):
+    """No worlds repository could be located."""
+
+    def __init__(self, searched_from: Path) -> None:
+        super().__init__(f"no {MARKER} in {searched_from} or above")
+        self.searched_from = searched_from
+
+
+class NotAWorldsRepository(Exception):
+    """An explicitly supplied path is not a worlds repository."""
+
+    def __init__(self, path: Path, source: Source, missing: bool) -> None:
+        reason = "does not exist" if missing else f"has no {MARKER}"
+        super().__init__(f"{path} {reason}")
+        self.path = path
+        self.source = source
+        self.missing = missing
+
+
+def locate(explicit: str | None, env: Mapping[str, str], cwd: Path) -> Located:
+    candidates: list[tuple[str | None, Source]] = [(explicit, "flag"), (env.get(ENV_VAR), "env")]
+    for value, source in candidates:
+        if value:
+            path = Path(value).expanduser().resolve()
+            if not path.is_dir():
+                raise NotAWorldsRepository(path, source, missing=True)
+            if not (path / MARKER).is_file():
+                raise NotAWorldsRepository(path, source, missing=False)
+            return Located(path, source)
+    start = cwd.resolve()
+    for folder in (start, *start.parents):
+        if (folder / MARKER).is_file():
+            return Located(folder, "search")
+    raise WorldsNotFound(start)
+
+
+@dataclass
+class CheckResult:
+    path: Path
+    problems: list[str] = field(default_factory=list)
+
+    @property
+    def valid(self) -> bool:
+        return not self.problems
+
+
+def check(path: Path) -> CheckResult:
+    result = CheckResult(path)
+    try:
+        raw: Any = YAML(typ="safe").load((path / MARKER).read_text(encoding="utf-8"))
+    except YAMLError as error:
+        result.problems.append(f"{MARKER} is not valid YAML: {_first_line(error)}")
+        return result
+    if not isinstance(raw, dict):
+        result.problems.append(f"{MARKER} must be a mapping of settings")
+        return result
+    version = raw.get("schema_version")
+    if version is None:
+        result.problems.append(f"{MARKER} has no schema_version")
+        return result
+    if version != SCHEMA_VERSION:
+        result.problems.append(
+            f"{MARKER} has schema_version {version}; this version of "
+            f"minecraft-assistant reads {SCHEMA_VERSION}"
+        )
+        return result
+    try:
+        WorldsConfig.model_validate(raw)
+    except ValidationError as error:
+        for issue in error.errors():
+            where = ".".join(str(part) for part in issue["loc"])
+            message = "unknown setting" if issue["type"] == "extra_forbidden" else issue["msg"]
+            result.problems.append(f"{MARKER}: {where}: {message}")
+    return result
+
+
+def _first_line(error: YAMLError) -> str:
+    return str(error).strip().splitlines()[0]

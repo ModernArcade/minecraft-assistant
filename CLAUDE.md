@@ -76,4 +76,14 @@ The planned layout and stack are in [architecture: Implementation Structure](doc
 
 ## Testing
 
-Commands are defined when the project is scaffolded (roadmap M0). Until then there is no code to test.
+- Run the tests: `uv run pytest`
+- Type-check: `uv run mypy`
+- Run the CLI from source: `uv run minecraft-assistant <command>`
+- Regenerate JSON Schemas after changing a model: `uv run python -m minecraft_assistant.schemas`
+
+Rules:
+
+- **Tests never touch real worlds or the real environment.** `tests/conftest.py` clears `MINECRAFT_WORLDS` and runs every test in a temporary directory. World tests use small fixture worlds.
+- **Help pages are hand-written** (`help_page=` on each command). Tests check that each page lists exactly the registered subcommands and flags, and that every example names real commands and flags.
+- **Prove new checks fail.** Break the thing a new test guards, watch the test fail, then restore it.
+- **Every refusal and report gets a test of its exact shape**, covering stream, lines, and exit code.

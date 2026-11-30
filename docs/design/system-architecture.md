@@ -463,7 +463,7 @@ If ownership is unclear, keep the data out of `minecraft-assistant` until it has
 | Language | Python 3.12+ |
 | Project, environments, lock file | uv |
 | CLI framework | Click |
-| Data models and validation | pydantic v2. JSON Schema files are generated from the models and checked in. A test fails when they drift. |
+| Data models and validation | pydantic v2. JSON Schema files are generated from the models (`uv run python -m minecraft_assistant.schemas`) and checked in. A test fails when they drift. |
 | YAML | ruamel.yaml, round-trip mode, so assistant edits to worlds-repository files preserve comments and ordering |
 | TOML (packwiz) | `tomllib` for reading. packwiz itself performs writes. |
 | HTTP (Modrinth) | httpx |
@@ -498,13 +498,13 @@ Directories are created when their first real content arrives, not before. Modul
 
 ## Worlds Repository Contract
 
-A worlds repository is any directory containing a `minecraft-worlds.yaml` marker file. The marker declares a `schema_version` and optional shared defaults.
+A worlds repository is any directory containing a `minecraft-worlds.yaml` marker file. The marker currently holds only `schema_version: 1`. Unknown settings are rejected, so a typo can't pass silently. Shared defaults are added to the schema when a command first uses them. `minecraft-assistant worlds check` validates the marker. Its JSON Schema is `schemas/minecraft-worlds.schema.json`.
 
 Proposed initial layout (confirm during roadmap M0):
 
 ```text
 minecraft-worlds/
-├── minecraft-worlds.yaml        # marker + shared defaults (schema_version, timezone, operators)
+├── minecraft-worlds.yaml        # marker: schema_version (shared defaults are added when a command uses them)
 ├── worlds/
 │   └── <id>/
 │       └── world.yaml           # identity, edition, version, location, parent world, protected regions

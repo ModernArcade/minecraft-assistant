@@ -1,0 +1,16 @@
+{
+  "additionalProperties": false,
+  "description": "The minecraft-worlds.yaml marker file that identifies a worlds repository.",
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version"
+  ],
+  "title": "minecraft-worlds.yaml",
+  "type": "object"
+}

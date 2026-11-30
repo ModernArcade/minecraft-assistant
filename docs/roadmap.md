@@ -88,6 +88,7 @@ Each milestone is a working vertical slice. Verification levels use the terms in
 
 | | |
 |---|---|
+| Status | **Done** (2026-11-30). Exception: the Docker-missing refusal wording lands with the first command that needs Docker (M2). The runner already detects a missing Docker installation. |
 | Deliverables | `uv` project using the [implementation stack](design/system-architecture.md#implementation-structure). CLI skeleton covering help layout, the exit-code table, stdout/stderr discipline, and `--json`. Worlds-repository contract and discovery ([architecture: Worlds Repository Contract](design/system-architecture.md#worlds-repository-contract)). `minecraft-assistant worlds check`. Container runner for pinned tools, with only explicit mounts ([ADR-0014](decisions/ADR-0014-java-tools-in-docker.md)). Path-safety checks: no writes outside explicit outputs, and no symlink escapes. A documentation link check runs in the test suite, so broken links and anchors fail it. |
 | Acceptance | `--help` matches the conventions. `worlds check` validates a fixture repository and refuses an invalid one, naming the command that resolves it. A missing Docker installation produces a refusal with install guidance. |
 | Verification | Unit tests. Schema validation. Tests of CLI output shape. |

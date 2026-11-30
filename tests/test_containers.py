@@ -1,0 +1,56 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from minecraft_assistant import containers
+from minecraft_assistant.containers import Mount, UnpinnedImage, run_args
+
+IMAGE = "eclipse-temurin:21.0.5_11-jre"
+
+
+@pytest.mark.parametrize(
+    "image", ["eclipse-temurin", "eclipse-temurin:latest", "ghcr.io/example/tool:latest"]
+)
+def test_unpinned_images_are_refused(image: str) -> None:
+    with pytest.raises(UnpinnedImage):
+        run_args(image, ["java", "-version"], [])
+
+
+@pytest.mark.parametrize(
+    "image", [IMAGE, "registry.example.com:5000/tool:1.2.3", "tool@sha256:" + "a" * 64]
+)
+def test_pinned_images_are_accepted(image: str) -> None:
+    assert image in run_args(image, [], [])
+
+
+def test_mounts_are_explicit_and_read_only_by_default(tmp_path: Path) -> None:
+    source, output = tmp_path / "world", tmp_path / "out"
+    args = run_args(
+        IMAGE,
+        ["java", "-jar", "/tool.jar"],
+        [Mount(source, "/input"), Mount(output, "/output", read_only=False)],
+    )
+    mounts = [args[i + 1] for i, arg in enumerate(args) if arg == "--mount"]
+    assert mounts == [
+        f"type=bind,source={source.resolve()},target=/input,readonly",
+        f"type=bind,source={output.resolve()},target=/output",
+    ]
+
+
+def test_network_is_off_unless_requested() -> None:
+    assert "none" in run_args(IMAGE, [], [])
+    assert "--network" not in run_args(IMAGE, [], [], network=True)
+
+
+def test_command_follows_image() -> None:
+    args = run_args(IMAGE, ["java", "-version"], [])
+    assert args[:3] == ["docker", "run", "--rm"]
+    assert args[-3:] == [IMAGE, "java", "-version"]
+
+
+def test_missing_docker_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(containers.shutil, "which", lambda _: None)
+    with pytest.raises(containers.DockerUnavailable, match="not installed"):
+        containers.require_docker()
