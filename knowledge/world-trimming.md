@@ -1,0 +1,61 @@
+# Trimming Java worlds
+
+Trimming deletes chunks from a world copy. The next time a player comes near
+a deleted chunk, Minecraft generates it fresh. That removes clutter such as
+stray pillars and abandoned dirt huts, and lets old terrain catch up with
+newer world generation.
+
+This page collects what we know so far. The MCA Selector research for
+roadmap M4 will add the tool walkthrough.
+
+## Minecraft doesn't record who changed a chunk
+
+There is no "edited by a player" flag. A chunk stores which blocks it holds,
+not whether a player or world generation placed them. A village door and a
+door you placed look identical. Every keep rule is therefore a heuristic.
+
+## Keep rules
+
+| Rule | Keeps | Misses |
+|---|---|---|
+| Protected regions (coordinates plus a buffer) | Exactly what you marked | Anything you didn't mark |
+| Time spent nearby (`InhabitedTime`) | Bases, farms, places people spent time | Things built in passing. Also counts chunks people only lingered near. |
+| Player-made blocks | Builds that contain those blocks | Edits made only with natural blocks: dug holes, dirt pillars, removed grass |
+
+### Generated structures contain "player" blocks
+
+Villages generate beds, doors and chests. Dungeons, temples and shipwrecks
+generate chests. Mineshafts generate plain rails across huge underground
+areas. A block rule on its own keeps all of these.
+
+The fix is to count player-made blocks only in chunks where players have
+spent at least a little time. Placing a block requires a player nearby, which
+raises `InhabitedTime`. A never-visited village has none, so it gets trimmed.
+A visited village keeps its generated blocks.
+
+Blocks that never generate naturally are the strongest signals: powered,
+detector and activator rails, signs, and shulker boxes. Name block families
+by pattern (`*_bed`, `*_sign`) rather than listing each wood type, so new
+variants are caught without updating a list.
+
+## Converted worlds: time-based rules may not work
+
+A world converted from Bedrock may not carry reliable `InhabitedTime`.
+Bedrock tracks it differently, and converters may reset it.
+
+- **Before relying on time-based rules for a converted world, check whether
+  it has any time data at all.** If every chunk reports zero, the time rules
+  would delete everything that isn't protected or doesn't hold a player-made
+  block.
+- **For a converted world, protected regions are the safe choice.**
+- Which `InhabitedTime` Chunker writes is still to be checked (roadmap M4
+  research).
+
+## After trimming
+
+- Deleted chunks regenerate with the current Minecraft version. Where new
+  terrain meets old terrain there can be seams: a cliff edge or an abrupt
+  biome change. Protected-region buffers keep the seams away from builds.
+- Trim a working copy, load-test it with `minecraft-assistant world test`,
+  and keep the snapshot of the original until the trimmed world has been
+  played on.
