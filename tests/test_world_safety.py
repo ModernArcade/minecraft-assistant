@@ -221,3 +221,11 @@ def test_cli_add_refuses_world_outside_storage(
     code, _, err = add(capsys, repo, world, "--id", "family-survival", "--storage", str(other))
     assert code == EXIT_CANNOT_RUN
     assert err.splitlines()[0] == "World is outside the storage root"
+
+
+@pytest.mark.parametrize("version", ["1.21", "26.1", "1.21.1"])
+def test_versions_survive_a_round_trip(tmp_path: Path, version: str) -> None:
+    record = records.WorldRecord(id="family-survival", edition="java", minecraft_version=version)
+    path = records.write_new(tmp_path, record)
+    assert f'minecraft_version: "{version}"' in path.read_text()
+    assert records.load(path).minecraft_version == version

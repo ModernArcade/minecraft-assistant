@@ -14,6 +14,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 from ruamel.yaml import YAML
+from ruamel.yaml.scalarstring import DoubleQuotedScalarString
 
 from minecraft_assistant.world.coords import ChunkBox, chunks_covering
 
@@ -92,7 +93,11 @@ def dump(record: WorldRecord) -> str:
     yaml = YAML()
     yaml.default_flow_style = None
     buffer = io.StringIO()
-    yaml.dump(record.model_dump(mode="json", exclude_defaults=False, exclude_none=True), buffer)
+    data = record.model_dump(mode="json", exclude_defaults=False, exclude_none=True)
+    if "minecraft_version" in data:
+        # Quote versions: unquoted, 1.21 or 26.1 would read back as a number.
+        data["minecraft_version"] = DoubleQuotedScalarString(data["minecraft_version"])
+    yaml.dump(data, buffer)
     return buffer.getvalue()
 
 
