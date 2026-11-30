@@ -556,10 +556,13 @@ worlds: ~/minecraft-worlds            # flag --worlds;   env MINECRAFT_WORLDS
 storage: ~/minecraft/worlds           # flag --storage;  env MINECRAFT_STORAGE
 tmp_dir: /Volumes/scratch             # flag --tmp-dir
 minecraft_eula: accepted              # instead of --accept-eula on every command
+
+trim:
+  min_inhabited_minutes: 5            # keep chunks players spent at least this long near; 0 turns the rule off
+  buffer_blocks: 32                   # buffer around protected areas that don't set their own
 ```
 
-Every setting is optional. Unknown settings are rejected, so a typo can't pass silently. Everything has a default except the storage root, which is needed only to record a world's location, and EULA acceptance, which only the user can give. A `trim` section will be added once its defaults are signed off.
-
+Every setting is optional. Unknown settings are rejected, so a typo can't pass silently. Everything has a default except the storage root, which is needed only to record a world's location, and EULA acceptance, which only the user can give. 
 ## Read and Write Behavior
 
 | Location | Normal Write Behavior |
@@ -911,9 +914,14 @@ protected_regions:
     dimension: minecraft:overworld
     corner_a: [-500, -500]       # inclusive block x, z
     corner_b: [500, 500]
-    buffer: 32                   # extra blocks kept on every side
+    buffer_blocks: 64            # optional; otherwise the settings default (trim.buffer_blocks)
     note: Main village and farms # optional
+  - id: rail-line
+    dimension: minecraft:overworld
+    selection: protected/rail-line.csv   # painted in MCA Selector; instead of corners
 ```
+
+An area is either two corners or a painted selection, never both. A selection is stored beside the record in MCA Selector's own format, so it can be reopened and edited there. `world protect` adds areas. An area's own `buffer_blocks` wins over the settings default. Buffers are in blocks and rounded up to whole chunks, because trimming works in chunks.
 
 Each conversion or trim produces a new record whose `parent` links back, so a world's history is a chain of records. Block corners convert to chunks by floor division (block -1 is in chunk -1). Dimensions use namespaced ids such as `minecraft:the_nether`.
 
@@ -988,6 +996,67 @@ The fields work as follows:
 - `version`, `data_version`, `last_played` and `last_modified` describe the world at that moment. `last_played` comes from `level.dat` and is updated by Minecraft whenever it saves. `last_modified` is the newest file modification time, so it also catches offline edits by other tools. Both are hints. `content_sha256` is the exact identity.
 - A snapshot manifest records the same world fields as the load-test `world` section.
 - `messages` lists what tools reported, in order. Each entry has `level` (`error` or `warning`; `info` and `debug` are reserved), `source` (`minecraft-server`, `chunker`, or `minecraft-assistant`), an optional `check` id it relates to, and the `text`, verbatim when it comes from a tool.
+
+### Trim plan
+
+`world trim plan` decides what to delete without deleting anything. It writes a folder holding `plan.json` and one MCA Selector selection file per dimension, which shows the planned deletion on MCA Selector's map. Trimming always keeps:
+
+- protected areas, computed by the assistant from coordinates or painted selections;
+- chunks players spent at least `min_inhabited_minutes` near;
+- chunks MCA Selector couldn't evaluate.
+
+The time rule is refused, with a message, for a world that has no time data.
+
+```json
+{
+  "format": 1,
+  "kind": "world-trim-plan",
+  "assistant_version": "0.1.0",
+  "created_at": "2026-11-30T23:10:00Z",
+  "world": { "record": "family-java", "edition": "java", "version": "26.3", "data_version": 5023, "content_sha256": "9f2c…" },
+  "rules": { "protected_regions": ["town", "rail-line"], "min_inhabited_minutes": 5 },
+  "dimensions": [
+    { "name": "minecraft:overworld", "chunks": 12840, "delete": 9310, "keep": 3120, "unevaluated": 410,
+      "kept_by": { "protected": 1880, "inhabited": 1430 }, "selection": "minecraft_overworld.csv" }
+  ],
+  "tool": { "name": "mcaselector", "version": "2.9", "sha256": "8e35…", "runtime_image": "eclipse-temurin:21.0.13_9-jre" },
+  "messages": []
+}
+```
+
+- `delete` + `keep` + `unevaluated` = `chunks`. `kept_by` counts can overlap, because a chunk can be both protected and played in.
+- A plan is tied to `world.content_sha256`. It can't be applied to a world that has changed since.
+
+### Trim record
+
+`world trim apply` checks the plan against the world, trims a verified copy, confirms every protected chunk survived, and load-tests the result. It requires a verified snapshot of the source and never trims in place. With `--id`, it records the trimmed world with `parent` set to the source's record. Separate plan and apply steps are the confirmation, so there is no deletion-percentage limit.
+
+```json
+{
+  "format": 1,
+  "kind": "world-trim",
+  "assistant_version": "0.1.0",
+  "result": "passed",
+  "source": { "record": "family-java", "edition": "java", "version": "26.3", "data_version": 5023,
+              "last_played": "…", "last_modified": "…", "content_sha256": "9f2c…", "snapshot_sha256": "7c50…" },
+  "output": { "record": "family-java-trimmed", "edition": "java", "version": "26.3", "data_version": 5023, "content_sha256": "b81e…" },
+  "plan": { "created_at": "2026-11-30T23:10:00Z", "sha256": "4d2a…" },
+  "dimensions": [ { "name": "minecraft:overworld", "chunks_before": 12840, "deleted": 9310, "chunks_after": 3530 } ],
+  "tool": { "name": "mcaselector", "version": "2.9", "sha256": "8e35…", "runtime_image": "…", "runtime_digest": "sha256:…" },
+  "checks": [
+    { "id": "source-snapshot", "name": "source snapshot verified" },
+    { "id": "plan-current", "name": "plan matches the world as it is now" },
+    { "id": "deleted", "name": "planned chunks deleted", "detail": "9,310 chunks" },
+    { "id": "protected-intact", "name": "every protected chunk is still present" },
+    { "id": "output-loads", "name": "trimmed world loads" }
+  ],
+  "messages": []
+}
+```
+
+### Play time in inspection
+
+`world inspect --play-time` reads every chunk, so it is opt-in. It adds the number of chunks with any recorded play time to each dimension: a `played in` column, and `"inhabited_chunks"` in `--json`.
 
 ### Conversion record
 

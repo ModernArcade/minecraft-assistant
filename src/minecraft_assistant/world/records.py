@@ -10,14 +10,18 @@ relative to a storage root that each machine supplies.
 from __future__ import annotations
 
 import io
+import shutil
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from ruamel.yaml import YAML
+from ruamel.yaml.comments import CommentedMap, CommentedSeq
 
-from minecraft_assistant.world.coords import ChunkBox, chunks_covering
+from minecraft_assistant.paths import resolve_within
+from minecraft_assistant.world import selection
+from minecraft_assistant.world.coords import chunks_covering
 
 RECORD = "world.yaml"
 STORAGE_ENV_VAR = "MINECRAFT_STORAGE"
@@ -25,19 +29,45 @@ ID_PATTERN = r"^[a-z0-9]+(-[a-z0-9]+)*$"
 
 
 class ProtectedRegion(BaseModel):
-    """An area that destructive operations must keep. Corners are inclusive block (x, z)."""
+    """An area that destructive operations must keep.
+
+    Either two inclusive block corners (x, z), or a selection painted in MCA
+    Selector and stored beside the record. ``buffer_blocks`` widens it on every
+    side; when absent, the settings default applies (the area's own value wins).
+    """
 
     model_config = ConfigDict(extra="forbid")
 
     id: str = Field(pattern=ID_PATTERN)
     dimension: str = "minecraft:overworld"
-    corner_a: tuple[int, int]
-    corner_b: tuple[int, int]
-    buffer: int = Field(default=0, ge=0, description="Extra blocks kept on every side")
+    corner_a: tuple[int, int] | None = None
+    corner_b: tuple[int, int] | None = None
+    selection: str | None = Field(
+        default=None, description="Selection file, relative to the world record's folder"
+    )
+    buffer_blocks: int | None = Field(default=None, ge=0, description="Extra blocks kept on every side")
     note: str | None = None
 
-    def chunks(self) -> ChunkBox:
-        return chunks_covering(self.corner_a, self.corner_b, self.buffer)
+    @model_validator(mode="after")
+    def corners_or_selection(self) -> ProtectedRegion:
+        has_corners = self.corner_a is not None and self.corner_b is not None
+        partial = (self.corner_a is None) != (self.corner_b is None)
+        if partial or has_corners == (self.selection is not None):
+            raise ValueError("give either corner_a and corner_b, or selection")
+        return self
+
+    def chunks(self, record_dir: Path, default_buffer_blocks: int) -> set[tuple[int, int]]:
+        buffer = self.buffer_blocks if self.buffer_blocks is not None else default_buffer_blocks
+        if self.corner_a is not None and self.corner_b is not None:
+            box = chunks_covering(self.corner_a, self.corner_b, buffer)
+            return {
+                (x, z)
+                for x in range(box.min_x, box.max_x + 1)
+                for z in range(box.min_z, box.max_z + 1)
+            }
+        assert self.selection is not None
+        path = resolve_within(record_dir, self.selection)
+        return selection.widen(selection.read(path), buffer)
 
 
 class WorldRecord(BaseModel):
@@ -113,3 +143,62 @@ def write_new(worlds_repo: Path, record: WorldRecord) -> Path:
 def load(path: Path) -> WorldRecord:
     return WorldRecord.model_validate(YAML(typ="safe").load(path.read_text(encoding="utf-8")))
 
+
+
+class NoRecord(Exception):
+    def __init__(self, path: Path) -> None:
+        super().__init__(f"{path} does not exist")
+        self.path = path
+
+
+class DuplicateArea(Exception):
+    def __init__(self, world_id: str, area_id: str) -> None:
+        super().__init__(f"{world_id} already has a protected area named {area_id}")
+        self.world_id = world_id
+        self.area_id = area_id
+
+
+def add_protected_region(
+    worlds_repo: Path, world_id: str, area: ProtectedRegion, selection_source: Path | None = None
+) -> Path:
+    """Append a protected area to a world record, keeping its comments and layout.
+
+    A painted selection is validated, then copied to ``protected/<area id>.csv``
+    beside the record.
+    """
+    path = record_path(worlds_repo, world_id)
+    if not path.is_file():
+        raise NoRecord(path)
+    yaml = YAML()
+    data = yaml.load(path.read_text(encoding="utf-8"))
+    existing = data.get("protected_regions") or []
+    if any(entry.get("id") == area.id for entry in existing):
+        raise DuplicateArea(world_id, area.id)
+    target = None
+    if selection_source is not None:
+        selection.read(selection_source)
+        target = path.parent / "protected" / f"{area.id}.csv"
+        if target.exists():
+            raise DuplicateArea(world_id, area.id)
+        area = area.model_copy(update={"selection": f"protected/{area.id}.csv"})
+    entry = CommentedMap()
+    for key, value in area.model_dump(mode="json", exclude_none=True).items():
+        if isinstance(value, list):
+            value = CommentedSeq(value)
+            value.fa.set_flow_style()
+        entry[key] = value
+    if "protected_regions" not in data or data["protected_regions"] is None:
+        data["protected_regions"] = CommentedSeq()
+    data["protected_regions"].append(entry)
+    WorldRecord.model_validate(YAML(typ="safe").load(_dump(yaml, data)))
+    if target is not None and selection_source is not None:
+        target.parent.mkdir(exist_ok=True)
+        shutil.copyfile(selection_source, target)
+    path.write_text(_dump(yaml, data), encoding="utf-8")
+    return path
+
+
+def _dump(yaml: YAML, data: Any) -> str:
+    buffer = io.StringIO()
+    yaml.dump(data, buffer)
+    return buffer.getvalue()

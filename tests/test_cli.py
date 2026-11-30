@@ -82,7 +82,7 @@ def test_help_examples_name_real_commands_and_flags(
         while isinstance(target, click.Group) and args and args[0] in target.commands:
             target = target.commands[args.pop(0)]
         known = {opt for param in target.params for opt in param.opts}
-        assert all(arg in known for arg in args if arg.startswith("-")), example
+        assert all(arg in known for arg in args if re.match(r"--?[a-z]", arg)), example
 
 
 def test_unknown_command_suggests_and_cannot_run(capsys: pytest.CaptureFixture[str]) -> None:

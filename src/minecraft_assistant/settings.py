@@ -12,11 +12,24 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 
 CONFIG_ENV_VAR = "MINECRAFT_ASSISTANT_CONFIG"
+
+
+class TrimSettings(BaseModel):
+    """Defaults for world trimming."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    min_inhabited_minutes: float = Field(
+        default=5, ge=0, description="Keep chunks players spent at least this long near; 0 turns the rule off"
+    )
+    buffer_blocks: int = Field(
+        default=32, ge=0, description="Buffer around protected areas that don't set their own"
+    )
 
 
 class Settings(BaseModel):
@@ -29,6 +42,7 @@ class Settings(BaseModel):
     storage: str | None = None
     tmp_dir: str | None = None
     minecraft_eula: Literal["accepted"] | None = None
+    trim: TrimSettings = Field(default_factory=TrimSettings)
 
     def path(self, value: str | None) -> Path | None:
         return Path(value).expanduser() if value else None

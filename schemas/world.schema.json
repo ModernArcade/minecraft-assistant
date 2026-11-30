@@ -2,42 +2,65 @@
   "$defs": {
     "ProtectedRegion": {
       "additionalProperties": false,
-      "description": "An area that destructive operations must keep. Corners are inclusive block (x, z).",
+      "description": "An area that destructive operations must keep.\n\nEither two inclusive block corners (x, z), or a selection painted in MCA\nSelector and stored beside the record. ``buffer_blocks`` widens it on every\nside; when absent, the settings default applies (the area's own value wins).",
       "properties": {
-        "buffer": {
-          "default": 0,
+        "buffer_blocks": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
           "description": "Extra blocks kept on every side",
-          "minimum": 0,
-          "title": "Buffer",
-          "type": "integer"
+          "title": "Buffer Blocks"
         },
         "corner_a": {
-          "maxItems": 2,
-          "minItems": 2,
-          "prefixItems": [
+          "anyOf": [
             {
-              "type": "integer"
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
             },
             {
-              "type": "integer"
+              "type": "null"
             }
           ],
-          "title": "Corner A",
-          "type": "array"
+          "default": null,
+          "title": "Corner A"
         },
         "corner_b": {
-          "maxItems": 2,
-          "minItems": 2,
-          "prefixItems": [
+          "anyOf": [
             {
-              "type": "integer"
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
             },
             {
-              "type": "integer"
+              "type": "null"
             }
           ],
-          "title": "Corner B",
-          "type": "array"
+          "default": null,
+          "title": "Corner B"
         },
         "dimension": {
           "default": "minecraft:overworld",
@@ -60,12 +83,23 @@
           ],
           "default": null,
           "title": "Note"
+        },
+        "selection": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Selection file, relative to the world record's folder",
+          "title": "Selection"
         }
       },
       "required": [
-        "id",
-        "corner_a",
-        "corner_b"
+        "id"
       ],
       "title": "ProtectedRegion",
       "type": "object"

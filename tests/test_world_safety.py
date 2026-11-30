@@ -49,11 +49,46 @@ def test_box_across_region_boundary_lists_both_regions() -> None:
     assert chunks_covering((-16, 0), (16, 0)).regions() == {(-1, 0), (0, 0)}
 
 
-def test_protected_region_converts_to_chunks() -> None:
-    region = records.ProtectedRegion(id="town", corner_a=(-500, -500), corner_b=(500, 500), buffer=32)
-    box = region.chunks()
-    assert (box.min_x, box.max_x) == (-34, 33)
-    assert box.contains(0, 0) and not box.contains(34, 0)
+def test_protected_region_converts_to_chunks(tmp_path: Path) -> None:
+    region = records.ProtectedRegion(id="town", corner_a=(-500, -500), corner_b=(500, 500), buffer_blocks=32)
+    chunks = region.chunks(tmp_path, default_buffer_blocks=0)
+    assert min(x for x, _ in chunks) == -34 and max(x for x, _ in chunks) == 33
+    assert (0, 0) in chunks and (34, 0) not in chunks
+
+
+def test_area_buffer_wins_over_the_default(tmp_path: Path) -> None:
+    tight = records.ProtectedRegion(id="cliff", corner_a=(0, 0), corner_b=(15, 15), buffer_blocks=0)
+    loose = records.ProtectedRegion(id="town", corner_a=(0, 0), corner_b=(15, 15))
+    assert tight.chunks(tmp_path, default_buffer_blocks=32) == {(0, 0)}
+    assert len(loose.chunks(tmp_path, default_buffer_blocks=32)) == 25
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [{}, {"corner_a": (0, 0)}, {"corner_a": (0, 0), "corner_b": (1, 1), "selection": "protected/x.csv"}],
+)
+def test_area_needs_corners_or_selection_not_both(fields: dict[str, object]) -> None:
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        records.ProtectedRegion(id="town", **fields)  # type: ignore[arg-type]
+
+
+def test_painted_selection_is_read_and_widened(tmp_path: Path) -> None:
+    (tmp_path / "protected").mkdir()
+    (tmp_path / "protected" / "rail.csv").write_text("0;0;5;5\n-1;0;-1;3\n")
+    area = records.ProtectedRegion(id="rail", selection="protected/rail.csv", buffer_blocks=16)
+    chunks = area.chunks(tmp_path, default_buffer_blocks=0)
+    assert {(5, 5), (-1, 3), (4, 4), (6, 6), (-2, 2), (0, 4)} <= chunks
+    assert len(chunks) == 18
+
+
+def test_selection_cannot_escape_the_record_folder(tmp_path: Path) -> None:
+    from minecraft_assistant.paths import PathEscape
+
+    area = records.ProtectedRegion(id="x", selection="../../etc/passwd")
+    with pytest.raises(PathEscape):
+        area.chunks(tmp_path, default_buffer_blocks=0)
 
 
 # --- snapshots and copies --------------------------------------------------

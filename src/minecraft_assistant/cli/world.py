@@ -30,7 +30,7 @@ from minecraft_assistant.containers import (
     require_docker,
 )
 from minecraft_assistant import tools
-from minecraft_assistant.world import convert, loadtest, records, snapshot
+from minecraft_assistant.world import convert, loadtest, records, selection, snapshot
 from minecraft_assistant.world.inspection import NotAWorld, WorldReport, inspect
 
 GROUP_HELP = """
@@ -47,6 +47,7 @@ COMMANDS
   test        Check that a world loads on a disposable server
   convert     Convert a Bedrock world to Java, then check it loads
   add         Record a world in the worlds repository
+  protect     Mark an area of a recorded world to keep when trimming
 
 FLAGS
   -h, --help  Show help for a command
@@ -251,6 +252,37 @@ NOTES
 
 EXIT CODES
   0 converted and loads   1 a check failed   2 could not run
+"""
+
+PROTECT_HELP = """
+Mark an area of a recorded world to keep when trimming
+
+USAGE
+  minecraft-assistant world protect <world-id> --name <id> (--from <x,z> --to <x,z> | --selection <file>) [flags]
+
+FLAGS
+  --name <id>            Name the area, in lowercase words joined by hyphens
+  --from <x,z>           One corner, in block coordinates
+  --to <x,z>             The opposite corner, in block coordinates
+  --selection <file>     Use a selection painted and exported in MCA Selector
+  --dimension <id>       Protect an area in this dimension (default minecraft:overworld)
+  --buffer-blocks <n>    Keep this many extra blocks around the area (default from settings)
+  --note <text>          Say what the area is
+  --worlds <path>        Use this worlds repository instead of searching for one
+  -h, --help             Show help for this command
+
+EXAMPLES
+  $ minecraft-assistant world protect family-java --name town --from -500,-500 --to 500,500 --note "Main village"
+  $ minecraft-assistant world protect family-java --name rail-line --selection ~/Downloads/rail-line.csv
+  $ minecraft-assistant world protect family-java --name nether-hub --from -40,-40 --to 40,40 --dimension minecraft:the_nether
+
+NOTES
+  The area is added to worlds/<world-id>/world.yaml; comments there are kept.
+  A painted selection is copied to worlds/<world-id>/protected/<id>.csv, so it
+  can be reopened in MCA Selector. To remove an area, delete it from world.yaml.
+
+EXIT CODES
+  0 protected   1 refused   2 could not run
 """
 
 MARKS = {"passed": "[x]", "failed": "[!]", "skipped": "[-]"}
@@ -871,3 +903,118 @@ def convert_command(
         say(heading, lines)
     if record.result != "passed":
         ctx.exit(EXIT_FAILED)
+
+
+def parse_xz(value: str, flag: str) -> tuple[int, int]:
+    try:
+        x, z = (int(part) for part in value.split(","))
+    except ValueError:
+        raise Refusal(
+            f"{flag} needs block coordinates",
+            [f"got {value!r}"],
+            condition=f"Give x and z separated by a comma, such as {flag} -500,-500.",
+            code=EXIT_CANNOT_RUN,
+        ) from None
+    return x, z
+
+
+@group.command("protect", help_page=PROTECT_HELP)
+@click.argument("world_id", metavar="<world-id>")
+@click.option("--name", "area_id", required=True, metavar="<id>")
+@click.option("--from", "corner_from", metavar="<x,z>")
+@click.option("--to", "corner_to", metavar="<x,z>")
+@click.option("--selection", "selection_file", metavar="<file>", type=click.Path(path_type=Path))
+@click.option("--dimension", default="minecraft:overworld", metavar="<id>")
+@click.option("--buffer-blocks", "buffer_blocks", type=click.IntRange(min=0), metavar="<n>")
+@click.option("--note", metavar="<text>")
+@worlds_option
+@click.pass_context
+def protect_command(
+    ctx: click.Context,
+    world_id: str,
+    area_id: str,
+    corner_from: str | None,
+    corner_to: str | None,
+    selection_file: Path | None,
+    dimension: str,
+    buffer_blocks: int | None,
+    note: str | None,
+    worlds_path: str | None,
+) -> None:
+    corners = corner_from is not None or corner_to is not None
+    if corners == (selection_file is not None) or (corners and not (corner_from and corner_to)):
+        raise Refusal(
+            "Give the area as corners or as a selection",
+            [],
+            lead_in="Use one of",
+            commands=[
+                f"{ctx.command_path} {world_id} --name {area_id} --from <x,z> --to <x,z>",
+                f"{ctx.command_path} {world_id} --name {area_id} --selection <file>",
+            ],
+            code=EXIT_CANNOT_RUN,
+        )
+    if selection_file is not None and not selection_file.is_file():
+        raise Refusal("No such selection file", [str(selection_file.resolve())], code=EXIT_CANNOT_RUN)
+    repo = locate_or_refuse(ctx, worlds_path).path
+    try:
+        area = records.ProtectedRegion(
+            id=area_id,
+            dimension=dimension,
+            corner_a=parse_xz(corner_from, "--from") if corner_from else None,
+            corner_b=parse_xz(corner_to, "--to") if corner_to else None,
+            selection="pending" if selection_file else None,
+            buffer_blocks=buffer_blocks,
+            note=note,
+        )
+        written = records.add_protected_region(repo, world_id, area, selection_file)
+    except ValidationError as error:
+        raise Refusal(
+            "Invalid protected area",
+            [f"{'.'.join(map(str, i['loc']))}: {i['msg']}" for i in error.errors()],
+            condition="Names are lowercase letters and digits, joined by single hyphens.",
+            code=EXIT_CANNOT_RUN,
+        ) from error
+    except records.NoRecord as error:
+        raise Refusal(
+            f"No recorded world {world_id}",
+            [f"looked for {error.path}"],
+            lead_in="Record it first with",
+            commands=[f"{ctx.command_path.rsplit(' ', 1)[0]} add <path> --id {world_id}"],
+        ) from error
+    except records.DuplicateArea as error:
+        raise Refusal(
+            f"{world_id} already has an area named {area_id}",
+            [str(records.record_path(repo, world_id))],
+            condition="Choose another --name, or remove the existing area from world.yaml first.",
+        ) from error
+    except selection.SelectionInvalid as error:
+        raise Refusal(
+            "Selection file can't be used",
+            [str(error.path), f"line {error.line}: {error.reason}"],
+            condition="Export the selection again from MCA Selector without inverting it.",
+            code=EXIT_CANNOT_RUN,
+        ) from error
+    stored = records.load(written)
+    saved = next(a for a in stored.protected_regions if a.id == area_id)
+    default_buffer = current_settings().trim.buffer_blocks
+    chunks = saved.chunks(written.parent, default_buffer)
+    buffer_text = (
+        f"{saved.buffer_blocks} blocks" if saved.buffer_blocks is not None else f"{default_buffer} blocks (default)"
+    )
+    where = (
+        f"{saved.corner_a[0]},{saved.corner_a[1]} to {saved.corner_b[0]},{saved.corner_b[1]}"
+        if saved.corner_a and saved.corner_b
+        else str(saved.selection)
+    )
+    say(
+        f"Protected {area_id} in {world_id}",
+        columns(
+            [
+                ("area", where),
+                ("dimension", saved.dimension),
+                ("buffer", buffer_text),
+                ("chunks", f"{len(chunks):,} kept"),
+                ("updated", str(written.relative_to(repo))),
+            ]
+        ),
+    )

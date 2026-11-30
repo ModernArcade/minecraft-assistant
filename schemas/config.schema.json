@@ -1,4 +1,28 @@
 {
+  "$defs": {
+    "TrimSettings": {
+      "additionalProperties": false,
+      "description": "Defaults for world trimming.",
+      "properties": {
+        "buffer_blocks": {
+          "default": 32,
+          "description": "Buffer around protected areas that don't set their own",
+          "minimum": 0,
+          "title": "Buffer Blocks",
+          "type": "integer"
+        },
+        "min_inhabited_minutes": {
+          "default": 5,
+          "description": "Keep chunks players spent at least this long near; 0 turns the rule off",
+          "minimum": 0,
+          "title": "Min Inhabited Minutes",
+          "type": "number"
+        }
+      },
+      "title": "TrimSettings",
+      "type": "object"
+    }
+  },
   "additionalProperties": false,
   "description": "~/.config/minecraft-assistant/config.yaml. Every setting is optional.",
   "properties": {
@@ -44,6 +68,9 @@
       ],
       "default": null,
       "title": "Tmp Dir"
+    },
+    "trim": {
+      "$ref": "#/$defs/TrimSettings"
     },
     "worlds": {
       "anyOf": [
