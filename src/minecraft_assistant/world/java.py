@@ -44,6 +44,7 @@ class Level:
     version: str | None
     data_version: int | None
     last_played_ms: int | None
+    seed: int | None
 
 
 @dataclass
@@ -65,6 +66,7 @@ def read_level(world: Path) -> Level:
         version=_value(_get(data, "Version"), "Name"),
         data_version=_value(data, "DataVersion"),
         last_played_ms=_value(data, "LastPlayed"),
+        seed=_value(_get(data, "WorldGenSettings"), "seed") or _value(data, "RandomSeed"),
     )
 
 

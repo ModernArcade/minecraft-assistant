@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+import json
 import os
 from pathlib import Path
 from typing import Any
@@ -21,7 +22,9 @@ from minecraft_assistant.cli.output import (
 )
 from minecraft_assistant.cli.worlds import locate_or_refuse
 from minecraft_assistant.paths import OutputNotEmpty, prepare_output_dir
-from minecraft_assistant.world import records, snapshot
+from minecraft_assistant import worlds as worlds_repo
+from minecraft_assistant.containers import DockerUnavailable, require_docker
+from minecraft_assistant.world import loadtest, records, snapshot
 from minecraft_assistant.world.inspection import NotAWorld, WorldReport, inspect
 
 GROUP_HELP = """
@@ -35,6 +38,7 @@ COMMANDS
   snapshot    Archive a world with checksums, then verify the archive
   verify      Check a snapshot against its manifest
   copy        Make a verified working copy of a world
+  test        Check that a world loads on a disposable server
   add         Record a world in the worlds repository
 
 FLAGS
@@ -45,6 +49,7 @@ EXAMPLES
   $ minecraft-assistant world snapshot ~/worlds/family-survival --output ~/snapshots
   $ minecraft-assistant world copy ~/worlds/family-survival --output ~/work/family-survival
   $ minecraft-assistant world add ~/worlds/family-survival --id family-survival
+  $ minecraft-assistant world test ~/work/family-survival --accept-eula
 """
 
 INSPECT_HELP = """
@@ -159,6 +164,39 @@ NOTES
 EXIT CODES
   0 recorded   1 refused   2 could not run
 """
+
+TEST_HELP = """
+Check that a world loads on a disposable server
+
+USAGE
+  minecraft-assistant world test <path> --accept-eula [flags]
+
+FLAGS
+  --accept-eula          Accept the Minecraft EULA for the disposable server
+  --minecraft <version>  Test on this Minecraft version instead of the world's own
+  --report <file>        Also write the evidence to this new file
+  --timeout <seconds>    Give up if the server is not ready by then (default 300)
+  --json                 Print the evidence as JSON
+  -h, --help             Show help for this command
+
+EXAMPLES
+  $ minecraft-assistant world test ~/work/family-survival --accept-eula
+  $ minecraft-assistant world test ~/work/family-survival --accept-eula --minecraft 1.21.4
+  $ minecraft-assistant world test ~/work/family-survival --accept-eula --report ~/evidence/load.json
+
+NOTES
+  The server runs on a verified copy in a temporary folder; the world itself is
+  only read. Nothing connects to it: no ports are published.
+  The server downloads Minecraft on first use, so it needs network access.
+  A load test proves the world opened and loaded around spawn without errors.
+  It does not test gameplay, entity behaviour, or chunks away from spawn.
+  The Minecraft EULA is at https://aka.ms/MinecraftEULA.
+
+EXIT CODES
+  0 loads   1 failed a check   2 could not run
+"""
+
+MARKS = {"passed": "[x]", "failed": "[!]", "skipped": "[-]"}
 
 
 @click.group("world", cls=HelpGroup, help_page=GROUP_HELP)
@@ -419,3 +457,119 @@ def add_command(
             ]
         ),
     )
+
+
+@group.command("test", help_page=TEST_HELP)
+@click.argument("path", metavar="<path>", type=click.Path(path_type=Path))
+@click.option("--accept-eula", is_flag=True)
+@click.option("--minecraft", "minecraft_version", metavar="<version>")
+@click.option("--report", "report_file", metavar="<file>", type=click.Path(path_type=Path))
+@click.option("--timeout", default=300, type=click.IntRange(min=10), metavar="<seconds>")
+@json_option
+@click.pass_context
+def test_command(
+    ctx: click.Context,
+    path: Path,
+    accept_eula: bool,
+    minecraft_version: str | None,
+    report_file: Path | None,
+    timeout: int,
+    as_json: bool,
+) -> None:
+    report = world_or_refuse(path)
+    if report.edition != "java":
+        raise Refusal(
+            "Only Java worlds can be load-tested",
+            [f"{report.path} is a Bedrock world"],
+            condition="Convert it to Java first, then test the converted world.",
+            code=EXIT_CANNOT_RUN,
+        )
+    if not accept_eula:
+        raise Refusal(
+            "Minecraft EULA not accepted",
+            ["a Minecraft server only starts after you accept https://aka.ms/MinecraftEULA"],
+            lead_in="Accept it for this test with",
+            commands=[f"{ctx.command_path} {path} --accept-eula"],
+            code=EXIT_CANNOT_RUN,
+        )
+    target = minecraft_version or report.version
+    if target is None:
+        raise Refusal(
+            "The world's Minecraft version is unknown",
+            [f"{report.path}/level.dat has no version name"],
+            lead_in="Choose the version to test on with",
+            commands=[f"{ctx.command_path} {path} --accept-eula --minecraft <version>"],
+            code=EXIT_CANNOT_RUN,
+        )
+    try:
+        loadtest.check_not_older(report.version, target)
+    except loadtest.UnsupportedVersion as error:
+        raise Refusal(
+            "Cannot test on that Minecraft version",
+            [str(error)],
+            condition="Test on the world's own version or a newer release.",
+            code=EXIT_CANNOT_RUN,
+        ) from error
+    if report_file and report_file.exists():
+        raise Refusal(
+            "Report file already exists",
+            [str(report_file.resolve())],
+            condition="Evidence is never overwritten. Choose a new file name.",
+            code=EXIT_CANNOT_RUN,
+        )
+    try:
+        require_docker()
+    except DockerUnavailable as error:
+        raise Refusal(
+            "Docker is not available",
+            [str(error)],
+            condition="Install Docker from https://docs.docker.com/get-docker/ and start it, then run this again.",
+            code=EXIT_CANNOT_RUN,
+        ) from error
+    evidence = loadtest.run(path, report, target, record=matching_record(path), timeout=timeout)
+    payload = evidence.to_json()
+    if report_file:
+        report_file.parent.mkdir(parents=True, exist_ok=True)
+        with open(report_file, "x", encoding="utf-8") as handle:
+            json.dump(payload, handle, indent=2)
+            handle.write("\n")
+    if as_json:
+        emit_json(payload)
+    else:
+        heading = (
+            f"World loads on Minecraft {target}"
+            if evidence.result == "passed"
+            else f"World failed the load test on Minecraft {target}"
+        )
+        width = max(len(c.name) for c in evidence.checks)
+        lines = [
+            f"{MARKS[c.result]} {c.name.ljust(width)}  {c.detail or ''}".rstrip()
+            for c in evidence.checks
+        ]
+        lines += [f"    {line}" for line in evidence.errors[:10]]
+        if report_file:
+            lines.append(f"evidence  {report_file.resolve()}")
+        say(heading, lines)
+        click.echo("Not tested:\n  " + ", ".join(loadtest.NOT_TESTED), err=True)
+    if evidence.result != "passed":
+        ctx.exit(EXIT_FAILED)
+
+
+def matching_record(path: Path) -> str | None:
+    """The id of the recorded world stored at ``path``, when one can be found."""
+    root = records.storage_root(None, os.environ)
+    try:
+        repo = worlds_repo.locate(None, os.environ, Path.cwd()).path
+    except (worlds_repo.WorldsNotFound, worlds_repo.NotAWorldsRepository):
+        return None
+    if root is None:
+        return None
+    target = path.resolve()
+    for record_file in sorted((repo / "worlds").glob(f"*/{records.RECORD}")):
+        try:
+            record = records.load(record_file)
+        except (ValidationError, OSError):
+            continue
+        if record.location and (root / record.location).resolve() == target:
+            return record.id
+    return None

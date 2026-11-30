@@ -54,13 +54,40 @@ def run_args(
     if hasattr(os, "getuid"):
         args += ["--user", f"{os.getuid()}:{os.getgid()}"]
     for mount in mounts:
-        spec = f"type=bind,source={mount.source.resolve()},target={mount.target}"
-        if mount.read_only:
-            spec += ",readonly"
-        args += ["--mount", spec]
+        args += ["--mount", mount_spec(mount)]
     if workdir:
         args += ["--workdir", workdir]
     return [*args, image, *command]
+
+
+LABEL = "minecraft-assistant"
+
+
+def mount_spec(mount: Mount) -> str:
+    spec = f"type=bind,source={mount.source.resolve()},target={mount.target}"
+    return spec + ",readonly" if mount.read_only else spec
+
+
+def server_args(
+    image: str,
+    name: str,
+    mounts: Sequence[Mount],
+    env: dict[str, str],
+    *,
+    purpose: str,
+) -> list[str]:
+    """Build ``docker run`` arguments for a detached, disposable server.
+
+    No ports are published. Containers carry a label so leftovers can be
+    found and removed.
+    """
+    check_pinned(image)
+    args = ["docker", "run", "--detach", "--name", name, "--label", f"{LABEL}={purpose}"]
+    for key, value in sorted(env.items()):
+        args += ["--env", f"{key}={value}"]
+    for mount in mounts:
+        args += ["--mount", mount_spec(mount)]
+    return [*args, image]
 
 
 def require_docker() -> None:

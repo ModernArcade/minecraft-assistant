@@ -108,6 +108,7 @@ Each milestone is a working vertical slice. Verification levels use the terms in
 
 | | |
 |---|---|
+| Status | **Done** (2026-11-30). `world test` runs a pinned `itzg/minecraft-server` image (`2026.11.1`, Java chosen per Minecraft version) on a verified copy, with no published ports, and records the signed-off evidence. Verified live: a real 1.21.1 world passed all four checks and no containers were left behind. Departure: no server definition model yet. The disposable server is configured in code, so no unapproved data structure was needed ([ADR-0016](decisions/ADR-0016-owner-signs-off-data-structures.md)); the definition model arrives when M5 or S1 needs it. |
 | Deliverables | Minimal server definition model and a bundled `core:vanilla` reference definition. `world test <path> --minecraft <version>` copies the world into a temporary volume, starts a disposable server on a non-conflicting port, waits for readiness, scans the log for world-load errors, stops the server, and writes a JSON evidence report. |
 | Acceptance | A valid world passes. A corrupted fixture fails. The original world is untouched. The evidence states that gameplay was not tested. |
 | Verification | Runtime startup tests. These do not establish gameplay correctness. |
@@ -237,7 +238,6 @@ Write an additional component design only when implementation needs more detail 
 |---|---|---|
 | Worlds-repository layout, including `worlds/<id>/world.yaml` | M0 | Draft: [ADR-0009](decisions/ADR-0009-worlds-repository-layout.md); confirm before implementation |
 | CLI exit codes and output streams | M0 | Draft: [ADR-0010](decisions/ADR-0010-exit-codes.md), [ADR-0011](decisions/ADR-0011-messages-on-stderr.md) |
-| Readiness and load-error detection from itzg logs | M2 | Investigate: log markers versus RCON queries |
 | Chunker and MCA Selector headless use in a container | M3, M4 | Verify CLI flags against current releases. MCA Selector is a JavaFX application. |
 | WorldEdit build resolution per Minecraft version | M5 | Resolve from Modrinth by game version and loader |
 | Server mod list source | S2 | Draft: [ADR-0008](decisions/ADR-0008-server-mods-from-packwiz.md); `PACKWIZ_URL` evaluated later |

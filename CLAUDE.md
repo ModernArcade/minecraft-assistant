@@ -83,6 +83,7 @@ The planned layout and stack are in [architecture: Implementation Structure](doc
 - Type-check: `uv run mypy`
 - Run the CLI from source: `uv run minecraft-assistant <command>`
 - Regenerate JSON Schemas after changing a model: `uv run python -m minecraft_assistant.schemas`
+- Run the live tests (real Docker, pulls `itzg/minecraft-server`): `MINECRAFT_ASSISTANT_LIVE_TESTS=1 uv run pytest -k live`
 
 Rules:
 

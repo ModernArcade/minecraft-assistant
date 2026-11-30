@@ -52,6 +52,7 @@ def make_java_world(
     version: str = "1.21.1",
     data_version: int = 3955,
     last_played_ms: int = 1_796_000_000_000,
+    seed: int = 1234,
     chunks: Mapping[str, int] | None = None,
     entities: Mapping[str, Sequence[Entity]] | None = None,
 ) -> Path:
@@ -65,6 +66,7 @@ def make_java_world(
                     "LevelName": TAG_String(name),
                     "DataVersion": TAG_Int(data_version),
                     "LastPlayed": TAG_Long(last_played_ms),
+                    "WorldGenSettings": TAG_Compound({"seed": TAG_Long(seed)}),
                     "Version": TAG_Compound({"Name": TAG_String(version)}),
                 }
             )
