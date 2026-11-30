@@ -23,7 +23,12 @@ from minecraft_assistant.cli.output import (
 from minecraft_assistant.cli.worlds import locate_or_refuse
 from minecraft_assistant.paths import OutputNotEmpty, prepare_output_dir
 from minecraft_assistant import worlds as worlds_repo
-from minecraft_assistant.containers import DockerUnavailable, require_docker
+from minecraft_assistant.containers import (
+    DockerUnavailable,
+    UnpinnedImage,
+    check_pinned,
+    require_docker,
+)
 from minecraft_assistant.world import loadtest, records, snapshot
 from minecraft_assistant.world.inspection import NotAWorld, WorldReport, inspect
 
@@ -175,6 +180,8 @@ FLAGS
   --accept-eula          Accept the Minecraft EULA for the disposable server
   --minecraft <version>  Test on this Minecraft version instead of the world's own
   --report <file>        Also write the evidence to this new file
+  --tmp-dir <path>       Put the temporary world copy here instead of the system temp folder
+  --server-image <ref>   Run this pinned server image instead of the default
   --timeout <seconds>    Give up if the server is not ready by then (default 300)
   --json                 Print the evidence as JSON
   -h, --help             Show help for this command
@@ -183,6 +190,7 @@ EXAMPLES
   $ minecraft-assistant world test ~/work/family-survival --accept-eula
   $ minecraft-assistant world test ~/work/family-survival --accept-eula --minecraft 1.21.4
   $ minecraft-assistant world test ~/work/family-survival --accept-eula --report ~/evidence/load.json
+  $ minecraft-assistant world test ~/work/family-survival --accept-eula --tmp-dir /Volumes/scratch
 
 NOTES
   The server runs on a verified copy in a temporary folder; the world itself is
@@ -190,6 +198,10 @@ NOTES
   The server downloads Minecraft on first use, so it needs network access.
   A load test proves the world opened and loaded around spawn without errors.
   It does not test gameplay, entity behaviour, or chunks away from spawn.
+  The copy needs as much free space as the world. It is deleted afterwards.
+  The default server image is a fixed itzg/minecraft-server release with the
+  Java version the Minecraft version needs. It changes only when
+  minecraft-assistant is updated.
   The Minecraft EULA is at https://aka.ms/MinecraftEULA.
 
 EXIT CODES
@@ -464,6 +476,8 @@ def add_command(
 @click.option("--accept-eula", is_flag=True)
 @click.option("--minecraft", "minecraft_version", metavar="<version>")
 @click.option("--report", "report_file", metavar="<file>", type=click.Path(path_type=Path))
+@click.option("--tmp-dir", "tmp_dir", metavar="<path>", type=click.Path(path_type=Path))
+@click.option("--server-image", "server_image", metavar="<ref>")
 @click.option("--timeout", default=300, type=click.IntRange(min=10), metavar="<seconds>")
 @json_option
 @click.pass_context
@@ -473,6 +487,8 @@ def test_command(
     accept_eula: bool,
     minecraft_version: str | None,
     report_file: Path | None,
+    tmp_dir: Path | None,
+    server_image: str | None,
     timeout: int,
     as_json: bool,
 ) -> None:
@@ -517,6 +533,23 @@ def test_command(
             condition="Evidence is never overwritten. Choose a new file name.",
             code=EXIT_CANNOT_RUN,
         )
+    if tmp_dir is not None and not tmp_dir.is_dir():
+        raise Refusal(
+            "Temporary folder does not exist",
+            [str(tmp_dir.resolve())],
+            condition="Create it first, or leave out --tmp-dir to use the system temp folder.",
+            code=EXIT_CANNOT_RUN,
+        )
+    if server_image is not None:
+        try:
+            check_pinned(server_image)
+        except UnpinnedImage as error:
+            raise Refusal(
+                "Server image is not pinned",
+                [server_image],
+                condition="Name an exact tag or digest, such as itzg/minecraft-server:2026.11.1-java21; latest is refused.",
+                code=EXIT_CANNOT_RUN,
+            ) from error
     try:
         require_docker()
     except DockerUnavailable as error:
@@ -526,7 +559,15 @@ def test_command(
             condition="Install Docker from https://docs.docker.com/get-docker/ and start it, then run this again.",
             code=EXIT_CANNOT_RUN,
         ) from error
-    evidence = loadtest.run(path, report, target, record=matching_record(path), timeout=timeout)
+    evidence = loadtest.run(
+        path,
+        report,
+        target,
+        record=matching_record(path),
+        image=server_image,
+        timeout=timeout,
+        work_root=tmp_dir.resolve() if tmp_dir else None,
+    )
     payload = evidence.to_json()
     if report_file:
         report_file.parent.mkdir(parents=True, exist_ok=True)

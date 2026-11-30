@@ -81,6 +81,22 @@ def test_server_args_are_pinned_unpublished_and_labelled(world: Path) -> None:
     assert "EULA=TRUE" in args and "VERSION=1.21.1" in args
 
 
+def test_tmp_dir_holds_the_copy_and_is_cleaned(world: Path, tmp_path: Path) -> None:
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    docker = FakeDocker(READY)
+    run_with(world, docker, work_root=scratch)
+    assert docker.data is not None and docker.data.is_relative_to(scratch)
+    assert list(scratch.iterdir()) == []
+
+
+def test_server_image_override_is_used_and_recorded(world: Path) -> None:
+    docker = FakeDocker(READY)
+    evidence = run_with(world, docker, image="itzg/minecraft-server:2026.10.1-java21")
+    assert docker.started[0][-1] == "itzg/minecraft-server:2026.10.1-java21"
+    assert evidence.server["image"] == "itzg/minecraft-server:2026.10.1-java21"
+
+
 def test_errors_while_loading_fail_the_last_check(world: Path) -> None:
     log = "[Server thread/ERROR]: Couldn't load chunk [3, 4]\n" + READY
     evidence = run_with(world, FakeDocker(log))
@@ -166,6 +182,16 @@ def test_cli_refuses_bedrock(capsys: pytest.CaptureFixture[str], tmp_path: Path)
 def test_cli_refuses_older_version(capsys: pytest.CaptureFixture[str], world: Path) -> None:
     code, err = invoke(capsys, "world", "test", str(world), "--accept-eula", "--minecraft", "1.20.1")
     assert code == EXIT_CANNOT_RUN and err.startswith("Cannot test on that Minecraft version")
+
+
+def test_cli_refuses_unpinned_server_image(capsys: pytest.CaptureFixture[str], world: Path) -> None:
+    code, err = invoke(capsys, "world", "test", str(world), "--accept-eula", "--server-image", "itzg/minecraft-server:latest")
+    assert code == EXIT_CANNOT_RUN and err.startswith("Server image is not pinned")
+
+
+def test_cli_refuses_missing_tmp_dir(capsys: pytest.CaptureFixture[str], world: Path, tmp_path: Path) -> None:
+    code, err = invoke(capsys, "world", "test", str(world), "--accept-eula", "--tmp-dir", str(tmp_path / "nope"))
+    assert code == EXIT_CANNOT_RUN and err.startswith("Temporary folder does not exist")
 
 
 def test_cli_never_overwrites_a_report(capsys: pytest.CaptureFixture[str], world: Path, tmp_path: Path) -> None:

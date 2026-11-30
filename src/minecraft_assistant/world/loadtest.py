@@ -25,6 +25,9 @@ from minecraft_assistant import containers
 from minecraft_assistant.world import java, snapshot
 from minecraft_assistant.world.inspection import WorldReport
 
+# The itzg wrapper release used by default. It versions itzg's scripts only;
+# the Minecraft version is chosen separately. Bump it deliberately and run the
+# live tests (MINECRAFT_ASSISTANT_LIVE_TESTS=1) before committing the bump.
 IMAGE_RELEASE = "2026.11.1"
 READY = re.compile(r'Done \([\d.,]+s\)! For help, type "help"')
 LOG_ERROR = re.compile(r"\[[^\]]*/(ERROR|FATAL)\]")
@@ -169,6 +172,7 @@ def run(
     minecraft_version: str,
     *,
     record: str | None = None,
+    image: str | None = None,
     docker: Docker | None = None,
     timeout: float = 300,
     poll: float = 2,
@@ -176,7 +180,7 @@ def run(
     work_root: Path | None = None,
 ) -> Evidence:
     docker = docker or DockerCLI()
-    image = image_for(minecraft_version)
+    image = image or image_for(minecraft_version)
     evidence = Evidence(
         world={
             **({"record": record} if record else {}),

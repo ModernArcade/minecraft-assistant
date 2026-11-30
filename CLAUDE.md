@@ -84,6 +84,7 @@ The planned layout and stack are in [architecture: Implementation Structure](doc
 - Run the CLI from source: `uv run minecraft-assistant <command>`
 - Regenerate JSON Schemas after changing a model: `uv run python -m minecraft_assistant.schemas`
 - Run the live tests (real Docker, pulls `itzg/minecraft-server`): `MINECRAFT_ASSISTANT_LIVE_TESTS=1 uv run pytest -k live`
+- **Pinned images are bumped deliberately.** The default server image release is `IMAGE_RELEASE` in `world/loadtest.py`. Bump it in its own change, and only after the live tests pass on the new release. Tests always use fixed Minecraft and image versions.
 
 Rules:
 
