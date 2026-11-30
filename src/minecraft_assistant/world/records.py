@@ -73,8 +73,10 @@ class RecordExists(Exception):
         self.path = path
 
 
-def storage_root(explicit: str | None, env: Mapping[str, str]) -> Path | None:
-    value = explicit or env.get(STORAGE_ENV_VAR)
+def storage_root(
+    explicit: str | None, env: Mapping[str, str], configured: str | None = None
+) -> Path | None:
+    value = explicit or env.get(STORAGE_ENV_VAR) or configured
     return Path(value).expanduser().resolve() if value else None
 
 

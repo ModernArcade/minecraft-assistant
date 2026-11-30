@@ -191,7 +191,8 @@ def test_cli_requires_explicit_eula(capsys: pytest.CaptureFixture[str], world: P
     code, err = invoke(capsys, "world", "test", str(world))
     assert code == EXIT_CANNOT_RUN
     assert err.splitlines()[0] == "Minecraft EULA not accepted"
-    assert err.splitlines()[-1] == f"  minecraft-assistant world test {world} --accept-eula"
+    assert f"  minecraft-assistant world test {world} --accept-eula" in err.splitlines()
+    assert err.splitlines()[-1].startswith("Or accept it once for every command by adding minecraft_eula: accepted to ")
 
 
 def test_cli_refuses_bedrock(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:

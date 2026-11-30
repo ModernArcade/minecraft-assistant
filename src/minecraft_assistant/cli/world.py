@@ -11,7 +11,7 @@ from typing import Any
 import click
 from pydantic import ValidationError
 
-from minecraft_assistant.cli.base import HelpGroup, json_option, worlds_option
+from minecraft_assistant.cli.base import HelpGroup, current_settings, json_option, worlds_option
 from minecraft_assistant.cli.output import (
     EXIT_CANNOT_RUN,
     EXIT_FAILED,
@@ -156,7 +156,7 @@ FLAGS
   --id <id>         Name the record, in lowercase words joined by hyphens
   --name <name>     Give the world a display name
   --parent <id>     Link to the recorded world this one was made from
-  --storage <path>  Use this storage root instead of MINECRAFT_STORAGE
+  --storage <path>  Use this storage root instead of MINECRAFT_STORAGE or the settings file
   --worlds <path>   Use this worlds repository instead of searching for one
   -h, --help        Show help for this command
 
@@ -181,9 +181,11 @@ USAGE
 
 FLAGS
   --accept-eula          Accept the Minecraft EULA for the disposable server
+                         (or set minecraft_eula: accepted in the settings file)
   --minecraft <version>  Test on this Minecraft version instead of the world's own
   --report <file>        Also write the evidence to this new file
-  --tmp-dir <path>       Put the temporary world copy here instead of the system temp folder
+  --tmp-dir <path>       Put the temporary world copy here instead of the settings file's tmp_dir
+                         or the system temp folder
   --server-image <ref>   Run this pinned server image instead of the default
   --timeout <seconds>    Give up if the server is not ready by then (default 300)
   --json                 Print the evidence as JSON
@@ -221,11 +223,12 @@ FLAGS
   --output <dir>         Write the Java world into this new or empty folder
   --minecraft <version>  Convert to this Java version, such as 1.21.1
   --accept-eula          Accept the Minecraft EULA for the load test's disposable server
+                         (or set minecraft_eula: accepted in the settings file)
   --snapshot <archive>   Use this verified snapshot of the world as it is now
   --snapshot-dir <dir>   Snapshot the world into this folder first
   --id <id>              Record the converted world under this id, linked to its source
   --name <name>          Give the recorded world a display name
-  --storage <path>       Use this storage root instead of MINECRAFT_STORAGE
+  --storage <path>       Use this storage root instead of MINECRAFT_STORAGE or the settings file
   --worlds <path>        Use this worlds repository instead of searching for one
   --report <file>        Also write the conversion record to this new file
   --tmp-dir <path>       Put the temporary working copies here
@@ -330,6 +333,19 @@ def human_size(size: int) -> str:
             return f"{value:,.0f} {unit}" if unit == "bytes" else f"{value:,.1f} {unit}"
         value /= 1000
     return f"{value:,.1f} TB"
+
+
+def eula_refusal(commands: list[str]) -> Refusal:
+    from minecraft_assistant.settings import config_path
+
+    return Refusal(
+        "Minecraft EULA not accepted",
+        ["a Minecraft server only starts after you accept https://aka.ms/MinecraftEULA"],
+        lead_in="Accept it for this command with",
+        commands=commands,
+        condition=f"Or accept it once for every command by adding minecraft_eula: accepted to {config_path(os.environ)}.",
+        code=EXIT_CANNOT_RUN,
+    )
 
 
 def world_or_refuse(path: Path) -> WorldReport:
@@ -455,7 +471,7 @@ def add_command(
 ) -> None:
     repo = locate_or_refuse(ctx, worlds_path).path
     report = world_or_refuse(path)
-    root = records.storage_root(storage, os.environ)
+    root = records.storage_root(storage, os.environ, current_settings().storage)
     if root is None:
         raise Refusal(
             "No storage root",
@@ -542,14 +558,10 @@ def test_command(
             condition="Convert it to Java first, then test the converted world.",
             code=EXIT_CANNOT_RUN,
         )
-    if not accept_eula:
-        raise Refusal(
-            "Minecraft EULA not accepted",
-            ["a Minecraft server only starts after you accept https://aka.ms/MinecraftEULA"],
-            lead_in="Accept it for this test with",
-            commands=[f"{ctx.command_path} {path} --accept-eula"],
-            code=EXIT_CANNOT_RUN,
-        )
+    config = current_settings()
+    if not (accept_eula or config.minecraft_eula == "accepted"):
+        raise eula_refusal([f"{ctx.command_path} {path} --accept-eula"])
+    tmp_dir = tmp_dir or config.path(config.tmp_dir)
     target = minecraft_version or report.version
     if target is None:
         raise Refusal(
@@ -640,9 +652,10 @@ def test_command(
 
 def matching_record(path: Path) -> str | None:
     """The id of the recorded world stored at ``path``, when one can be found."""
-    root = records.storage_root(None, os.environ)
+    config = current_settings()
+    root = records.storage_root(None, os.environ, config.storage)
     try:
-        repo = worlds_repo.locate(None, os.environ, Path.cwd()).path
+        repo = worlds_repo.locate(None, os.environ, Path.cwd(), config.worlds).path
     except (worlds_repo.WorldsNotFound, worlds_repo.NotAWorldsRepository):
         return None
     if root is None:
@@ -696,14 +709,12 @@ def convert_command(
             [f"{source.path} is already a Java world"],
             code=EXIT_CANNOT_RUN,
         )
-    if not accept_eula:
-        raise Refusal(
-            "Minecraft EULA not accepted",
-            ["the converted world is load-tested on a server, which only starts after you accept https://aka.ms/MinecraftEULA"],
-            lead_in="Accept it with",
-            commands=[f"{ctx.command_path} {path} --output {output} --minecraft {minecraft_version} --accept-eula"],
-            code=EXIT_CANNOT_RUN,
+    config = current_settings()
+    if not (accept_eula or config.minecraft_eula == "accepted"):
+        raise eula_refusal(
+            [f"{ctx.command_path} {path} --output {output} --minecraft {minecraft_version} --accept-eula"]
         )
+    tmp_dir = tmp_dir or config.path(config.tmp_dir)
     try:
         convert.output_format(minecraft_version)
     except loadtest.UnsupportedVersion as error:
@@ -742,7 +753,7 @@ def convert_command(
     repo = None
     if world_id:
         repo = locate_or_refuse(ctx, worlds_path).path
-        root = records.storage_root(storage, os.environ)
+        root = records.storage_root(storage, os.environ, current_settings().storage)
         if root is None:
             raise Refusal(
                 "No storage root",

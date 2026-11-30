@@ -12,6 +12,7 @@ from typing import Any
 
 import click
 
+from minecraft_assistant import settings as settings_file
 from minecraft_assistant.cli.output import EXIT_CANNOT_RUN, Refusal
 
 CONTEXT_SETTINGS: dict[str, Any] = {"help_option_names": ["-h", "--help"]}
@@ -80,3 +81,16 @@ def json_option(function: Any) -> Any:
     return click.option("--json", "as_json", is_flag=True, help="Print the result as JSON")(
         function
     )
+
+
+def current_settings() -> settings_file.Settings:
+    """The user's settings, or a refusal naming the file and what's wrong with it."""
+    try:
+        return settings_file.load()
+    except settings_file.SettingsInvalid as error:
+        raise Refusal(
+            "Settings file has problems",
+            [str(error.path), *error.problems],
+            condition="Fix the file, or move it aside to use the defaults.",
+            code=EXIT_CANNOT_RUN,
+        ) from error

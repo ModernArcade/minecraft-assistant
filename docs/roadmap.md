@@ -126,12 +126,15 @@ Each milestone is a working vertical slice. Verification levels use the terms in
 
 #### M4 — Java trimming
 
+Two supported modes: a guided desktop workflow you run yourself, and a command-line trim if research shows it can be done reliably.
+
 | | |
 |---|---|
-| Deliverables | `world protect` adds coordinate-based protected regions with buffers. `world trim plan` turns the protected regions into an MCA Selector selection and writes a deletion manifest, a summary (chunks kept and deleted, percentage, per dimension), and a reviewable preview. `world trim apply --plan` checks that the plan still matches the world, deletes on a fresh working copy, defragments, then confirms that every protected chunk is still present. The skill helps decide what to protect and reviews the plan with the user. |
-| Acceptance | A plan that touches a protected chunk is refused. A plan made for a different world state is refused. The trimmed copy passes `world test`. A deletion above the configured threshold requires an explicit flag. |
-| Verification | Unit tests on chunk math and manifests. Live integration test on a fixture world. Runtime startup test. |
-| Depends on | M2 (M3 is not required) |
+| Deliverables | **M4a research:** a dated MCA Selector evaluation covering the release, the desktop workflow, headless capabilities and reliability, and whether it runs in a container. **M4b knowledge:** `knowledge/world-trimming.md`, covering how trimming works (regeneration, seams), keep rules, and a desktop walkthrough. **M4c skill:** `minecraft-world-trimming` guides the desktop app, with `world snapshot`, `world copy`, `world test`, and `world add --parent` around the manual steps. **M4d command line:** a trim mode, only if M4a shows it is reliable. |
+| Keep rules | Protected regions always apply. Time spent nearby defaults to keeping chunks with 5 minutes or more; `0` turns it off. Player-made blocks default to on, with a small, stable default block list that the owner approves, which users can extend. Defaults live in the settings file's `trim` section, which is signed off with the list ([ADR-0018](decisions/ADR-0018-settings-precedence.md)). |
+| Acceptance | The desktop workflow is documented end to end and works on a working copy. If the command-line mode is built, a plan touching a protected chunk is refused, and so is a plan made for a different world state. The trimmed copy passes `world test`. |
+| Verification | Live trial of the desktop workflow on a generated world. If the command-line mode is built: unit tests on chunk math, a live trim, and a startup test. |
+| Depends on | M2 |
 
 #### M5 — Java → Java structure copy
 

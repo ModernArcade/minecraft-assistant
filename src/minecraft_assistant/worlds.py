@@ -1,8 +1,8 @@
 """Locate and validate the worlds repository (ADR-0009).
 
 The worlds repository is found by, in order: an explicit path, the
-``MINECRAFT_WORLDS`` environment variable, then the nearest ancestor of the
-current directory containing the marker file.
+``MINECRAFT_WORLDS`` environment variable, the settings file, then the nearest
+ancestor of the current directory containing the marker file (ADR-0018).
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ MARKER = "minecraft-worlds.yaml"
 ENV_VAR = "MINECRAFT_WORLDS"
 SCHEMA_VERSION = 1
 
-Source = Literal["flag", "env", "search"]
+Source = Literal["flag", "env", "config", "search"]
 
 
 class WorldsConfig(BaseModel):
@@ -56,8 +56,14 @@ class NotAWorldsRepository(Exception):
         self.missing = missing
 
 
-def locate(explicit: str | None, env: Mapping[str, str], cwd: Path) -> Located:
-    candidates: list[tuple[str | None, Source]] = [(explicit, "flag"), (env.get(ENV_VAR), "env")]
+def locate(
+    explicit: str | None, env: Mapping[str, str], cwd: Path, configured: str | None = None
+) -> Located:
+    candidates: list[tuple[str | None, Source]] = [
+        (explicit, "flag"),
+        (env.get(ENV_VAR), "env"),
+        (configured, "config"),
+    ]
     for value, source in candidates:
         if value:
             path = Path(value).expanduser().resolve()

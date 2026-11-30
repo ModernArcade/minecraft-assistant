@@ -539,6 +539,27 @@ Commands that need a worlds repository and cannot find one refuse. The refusal n
 
 Relative paths resolve against the file that declares them. References must not escape the worlds repository except through explicitly configured storage roots.
 
+## Settings File
+
+Settings resolve in this order, highest first ([ADR-0018](../decisions/ADR-0018-settings-precedence.md)):
+
+1. Command-line flags.
+2. Environment variables, for paths only.
+3. The settings file.
+4. Built-in defaults.
+
+The settings file is `$XDG_CONFIG_HOME/minecraft-assistant/config.yaml`, defaulting to `~/.config/minecraft-assistant/config.yaml`. `MINECRAFT_ASSISTANT_CONFIG` can point to another file. Without a file, defaults apply. The format was signed off by the owner on 2026-11-30 ([ADR-0016](../decisions/ADR-0016-owner-signs-off-data-structures.md)), and its schema is `schemas/config.schema.json`.
+
+```yaml
+schema_version: 1                     # optional
+worlds: ~/minecraft-worlds            # flag --worlds;   env MINECRAFT_WORLDS
+storage: ~/minecraft/worlds           # flag --storage;  env MINECRAFT_STORAGE
+tmp_dir: /Volumes/scratch             # flag --tmp-dir
+minecraft_eula: accepted              # instead of --accept-eula on every command
+```
+
+Every setting is optional. Unknown settings are rejected, so a typo can't pass silently. Everything has a default except the storage root, which is needed only to record a world's location, and EULA acceptance, which only the user can give. A `trim` section will be added once its defaults are signed off.
+
 ## Read and Write Behavior
 
 | Location | Normal Write Behavior |

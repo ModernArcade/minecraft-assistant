@@ -1,0 +1,75 @@
+"""The user's settings file (ADR-0018).
+
+Settings resolve as: command-line flag, then environment variable, then this
+file, then a built-in default. A missing file means every setting uses its
+default. The format was signed off by the owner (ADR-0016).
+"""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, ValidationError
+from ruamel.yaml import YAML
+from ruamel.yaml.error import YAMLError
+
+CONFIG_ENV_VAR = "MINECRAFT_ASSISTANT_CONFIG"
+
+
+class Settings(BaseModel):
+    """~/.config/minecraft-assistant/config.yaml. Every setting is optional."""
+
+    model_config = ConfigDict(extra="forbid", title="config.yaml")
+
+    schema_version: Literal[1] = 1
+    worlds: str | None = None
+    storage: str | None = None
+    tmp_dir: str | None = None
+    minecraft_eula: Literal["accepted"] | None = None
+
+    def path(self, value: str | None) -> Path | None:
+        return Path(value).expanduser() if value else None
+
+
+class SettingsInvalid(Exception):
+    def __init__(self, path: Path, problems: list[str]) -> None:
+        super().__init__(f"{path}: {'; '.join(problems)}")
+        self.path = path
+        self.problems = problems
+
+
+def config_path(env: Mapping[str, str]) -> Path:
+    if env.get(CONFIG_ENV_VAR):
+        return Path(env[CONFIG_ENV_VAR]).expanduser()
+    base = env.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
+    return Path(base) / "minecraft-assistant" / "config.yaml"
+
+
+def load(env: Mapping[str, str] | None = None) -> Settings:
+    path = config_path(os.environ if env is None else env)
+    if not path.is_file():
+        return Settings()
+    try:
+        raw: Any = YAML(typ="safe").load(path.read_text(encoding="utf-8"))
+    except YAMLError as error:
+        raise SettingsInvalid(path, [f"not valid YAML: {str(error).splitlines()[0]}"]) from error
+    if raw is None:
+        return Settings()
+    if not isinstance(raw, dict):
+        raise SettingsInvalid(path, ["must be a mapping of settings"])
+    try:
+        return Settings.model_validate(raw)
+    except ValidationError as error:
+        problems = []
+        for issue in error.errors():
+            where = ".".join(str(part) for part in issue["loc"])
+            if issue["type"] == "extra_forbidden":
+                problems.append(f"{where}: unknown setting")
+            elif where == "minecraft_eula":
+                problems.append("minecraft_eula: the only accepted value is accepted")
+            else:
+                problems.append(f"{where}: {issue['msg']}")
+        raise SettingsInvalid(path, problems) from error

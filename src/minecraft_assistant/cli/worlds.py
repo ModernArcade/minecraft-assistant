@@ -8,7 +8,7 @@ from pathlib import Path
 import click
 
 from minecraft_assistant import worlds
-from minecraft_assistant.cli.base import HelpGroup, json_option, worlds_option
+from minecraft_assistant.cli.base import HelpGroup, current_settings, json_option, worlds_option
 from minecraft_assistant.cli.output import (
     EXIT_CANNOT_RUN,
     EXIT_FAILED,
@@ -52,14 +52,20 @@ EXAMPLES
   $ minecraft-assistant worlds check --json
 
 NOTES
-  Without --worlds, the repository comes from MINECRAFT_WORLDS, then from the
-  nearest folder at or above the current one that contains minecraft-worlds.yaml.
+  Without --worlds, the repository comes from MINECRAFT_WORLDS, then the
+  settings file, then the nearest folder at or above the current one that
+  contains minecraft-worlds.yaml.
 
 EXIT CODES
   0 valid   1 problems found   2 could not run
 """
 
-SOURCE_LABEL = {"flag": "--worlds", "env": "MINECRAFT_WORLDS", "search": "found from the current folder"}
+SOURCE_LABEL = {
+    "flag": "--worlds",
+    "env": "MINECRAFT_WORLDS",
+    "config": "settings file",
+    "search": "found from the current folder",
+}
 
 
 @click.group("worlds", cls=HelpGroup, help_page=GROUP_HELP)
@@ -97,7 +103,7 @@ def locate_or_refuse(ctx: click.Context, explicit: str | None) -> worlds.Located
     """Locate the worlds repository, or refuse with the ways to supply one."""
     fix = [f"{ctx.command_path} --worlds <path>"]
     try:
-        return worlds.locate(explicit, os.environ, Path.cwd())
+        return worlds.locate(explicit, os.environ, Path.cwd(), current_settings().worlds)
     except worlds.WorldsNotFound as error:
         raise Refusal(
             "No worlds repository found",
