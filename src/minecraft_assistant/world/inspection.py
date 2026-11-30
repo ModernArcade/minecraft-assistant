@@ -30,6 +30,7 @@ class DimensionReport:
     chunks: int
     entities: dict[str, int] | None
     unreadable_chunks: int = 0
+    inhabited_chunks: int | None = None
 
 
 @dataclass
@@ -67,7 +68,7 @@ def detect_edition(path: Path) -> Edition:
     raise NotAWorld(path, "has a level.dat that is neither Java nor Bedrock")
 
 
-def inspect(path: Path) -> WorldReport:
+def inspect(path: Path, *, play_time: bool = False) -> WorldReport:
     path = path.resolve()
     edition = detect_edition(path)
     size = folder_size(path)
@@ -109,6 +110,7 @@ def inspect(path: Path) -> WorldReport:
                 chunks=dimension.chunks,
                 entities=dict(dimension.entities) if entities_supported else None,
                 unreadable_chunks=dimension.unreadable_chunks,
+                inhabited_chunks=java.count_inhabited(dimension) if play_time else None,
             )
         )
     if not entities_supported:

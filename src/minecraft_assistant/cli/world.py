@@ -16,6 +16,7 @@ from minecraft_assistant.cli.output import (
     EXIT_CANNOT_RUN,
     EXIT_FAILED,
     Refusal,
+    block,
     columns,
     emit_json,
     say,
@@ -30,7 +31,7 @@ from minecraft_assistant.containers import (
     require_docker,
 )
 from minecraft_assistant import tools
-from minecraft_assistant.world import convert, loadtest, records, selection, snapshot
+from minecraft_assistant.world import convert, loadtest, records, selection, snapshot, trim
 from minecraft_assistant.world.inspection import NotAWorld, WorldReport, inspect
 
 GROUP_HELP = """
@@ -48,6 +49,7 @@ COMMANDS
   convert     Convert a Bedrock world to Java, then check it loads
   add         Record a world in the worlds repository
   protect     Mark an area of a recorded world to keep when trimming
+  trim        Plan and apply trims that delete unwanted chunks from a copy
 
 FLAGS
   -h, --help  Show help for a command
@@ -68,11 +70,13 @@ USAGE
   minecraft-assistant world inspect <path> [flags]
 
 FLAGS
+  --play-time  Also count chunks with recorded play time (reads every chunk; slow on large worlds)
   --json       Print the report as JSON
   -h, --help   Show help for this command
 
 EXAMPLES
   $ minecraft-assistant world inspect ~/worlds/family-survival
+  $ minecraft-assistant world inspect ~/worlds/family-survival --play-time
   $ minecraft-assistant world inspect ~/worlds/family-survival --json
 
 NOTES
@@ -285,6 +289,90 @@ EXIT CODES
   0 protected   1 refused   2 could not run
 """
 
+TRIM_HELP = """
+Plan and apply trims that delete unwanted chunks from a copy
+
+USAGE
+  minecraft-assistant world trim <command> [flags]
+
+COMMANDS
+  plan        Work out which chunks a trim would delete, without deleting any
+  apply       Trim a verified copy of a world according to a plan
+
+FLAGS
+  -h, --help  Show help for a command
+
+EXAMPLES
+  $ minecraft-assistant world trim plan ~/worlds/family-java --output ~/trims/family-java
+  $ minecraft-assistant world trim apply ~/worlds/family-java --plan ~/trims/family-java --output ~/worlds/family-java-trimmed --snapshot-dir ~/snapshots
+"""
+
+TRIM_PLAN_HELP = """
+Work out which chunks a trim would delete, without deleting any
+
+USAGE
+  minecraft-assistant world trim plan <path> --output <dir> [flags]
+
+FLAGS
+  --output <dir>                 Write the plan into this new or empty folder
+  --min-inhabited-minutes <n>    Keep chunks players spent at least this long near (0 turns it off)
+  --buffer-blocks <n>            Buffer around protected areas that don't set their own
+  --worlds <path>                Use this worlds repository instead of searching for one
+  --storage <path>               Use this storage root instead of MINECRAFT_STORAGE or the settings file
+  --tmp-dir <path>               Put temporary files here
+  --json                         Print the plan as JSON
+  -h, --help                     Show help for this command
+
+EXAMPLES
+  $ minecraft-assistant world trim plan ~/worlds/family-java --output ~/trims/family-java
+  $ minecraft-assistant world trim plan ~/worlds/family-java --output ~/trims/family-java --min-inhabited-minutes 10
+
+NOTES
+  Protected areas come from the world's record (world protect). Chunks MCA
+  Selector can't read are always kept. If the world has no recorded play time
+  (typical after a conversion), the time rule is not applied.
+  Open a dimension's .csv in MCA Selector (Selection > Import selection) to see
+  the planned deletion on the map. Defaults come from the settings file.
+
+EXIT CODES
+  0 planned   1 refused   2 could not run
+"""
+
+TRIM_APPLY_HELP = """
+Trim a verified copy of a world according to a plan
+
+USAGE
+  minecraft-assistant world trim apply <path> --plan <dir> --output <dir> [flags]
+
+FLAGS
+  --plan <dir>           Use the plan in this folder
+  --output <dir>         Write the trimmed world into this new or empty folder
+  --snapshot <archive>   Use this verified snapshot of the world as it is now
+  --snapshot-dir <dir>   Snapshot the world into this folder first
+  --id <id>              Record the trimmed world under this id, linked to its source
+  --name <name>          Give the recorded world a display name
+  --accept-eula          Accept the Minecraft EULA for the load test's disposable server
+                         (or set minecraft_eula: accepted in the settings file)
+  --report <file>        Also write the trim record to this new file
+  --worlds <path>        Use this worlds repository instead of searching for one
+  --storage <path>       Use this storage root instead of MINECRAFT_STORAGE or the settings file
+  --tmp-dir <path>       Put temporary files here
+  --json                 Print the trim record as JSON
+  -h, --help             Show help for this command
+
+EXAMPLES
+  $ minecraft-assistant world trim apply ~/worlds/family-java --plan ~/trims/family-java --output ~/worlds/family-java-trimmed --snapshot-dir ~/snapshots
+  $ minecraft-assistant world trim apply ~/worlds/family-java --plan ~/trims/family-java --output ~/worlds/family-java-trimmed --snapshot-dir ~/snapshots --id family-java-trimmed
+
+NOTES
+  The world itself is never changed: a verified copy is trimmed. The plan is
+  refused if the world changed since it was made, or if it would delete a
+  chunk that is protected now. Stop the server first.
+
+EXIT CODES
+  0 trimmed and loads   1 a check failed   2 could not run
+"""
+
 MARKS = {"passed": "[x]", "failed": "[!]", "skipped": "[-]"}
 
 
@@ -295,10 +383,11 @@ def group() -> None:
 
 @group.command("inspect", help_page=INSPECT_HELP)
 @click.argument("path", metavar="<path>", type=click.Path(path_type=Path))
+@click.option("--play-time", "play_time", is_flag=True)
 @json_option
-def inspect_command(path: Path, as_json: bool) -> None:
+def inspect_command(path: Path, as_json: bool, play_time: bool) -> None:
     try:
-        report = inspect(path)
+        report = inspect(path, play_time=play_time)
     except NotAWorld as error:
         raise Refusal(
             "Not a Minecraft world",
@@ -322,7 +411,11 @@ def to_json(report: WorldReport) -> dict[str, Any]:
     payload = dataclasses.asdict(report)
     payload["path"] = str(report.path)
     payload["dimensions"] = [
-        {key: value for key, value in dimension.items() if key != "path"}
+        {
+            key: value
+            for key, value in dimension.items()
+            if key != "path" and not (key == "inhabited_chunks" and value is None)
+        }
         for dimension in payload["dimensions"]
     ]
     payload["entity_totals"] = report.entity_totals
@@ -344,10 +437,17 @@ def render(report: WorldReport) -> str:
     ]
     if report.dimensions:
         width = max(len(d.name) for d in report.dimensions)
-        lines += ["", f"  {'dimension'.ljust(width)}  {'regions':>8}  {'chunks':>9}  {'entities':>9}"]
+        played = any(d.inhabited_chunks is not None for d in report.dimensions)
+        header = f"  {'dimension'.ljust(width)}  {'regions':>8}  {'chunks':>9}  {'entities':>9}"
+        lines += ["", header + (f"  {'played in':>9}" if played else "")]
         for d in report.dimensions:
             entities = "—" if d.entities is None else f"{sum(d.entities.values()):,}"
-            lines.append(f"  {d.name.ljust(width)}  {d.region_files:>8,}  {d.chunks:>9,}  {entities:>9}")
+            row = f"  {d.name.ljust(width)}  {d.region_files:>8,}  {d.chunks:>9,}  {entities:>9}"
+            if played:
+                row += f"  {d.inhabited_chunks or 0:>9,}"
+            lines.append(row)
+        if played and not any(d.inhabited_chunks for d in report.dimensions):
+            lines.append("  no chunk has recorded play time; time-based trim rules can't be used")
     totals = report.entity_totals
     if totals:
         width = max(len(name) for name in totals)
@@ -682,12 +782,14 @@ def test_command(
         ctx.exit(EXIT_FAILED)
 
 
-def matching_record(path: Path) -> str | None:
+def matching_record(
+    path: Path, worlds_path: str | None = None, storage: str | None = None
+) -> str | None:
     """The id of the recorded world stored at ``path``, when one can be found."""
     config = current_settings()
-    root = records.storage_root(None, os.environ, config.storage)
+    root = records.storage_root(storage, os.environ, config.storage)
     try:
-        repo = worlds_repo.locate(None, os.environ, Path.cwd(), config.worlds).path
+        repo = worlds_repo.locate(worlds_path, os.environ, Path.cwd(), config.worlds).path
     except (worlds_repo.WorldsNotFound, worlds_repo.NotAWorldsRepository):
         return None
     if root is None:
@@ -1018,3 +1120,243 @@ def protect_command(
             ]
         ),
     )
+
+
+def find_record(
+    path: Path, worlds_path: str | None, storage: str | None
+) -> tuple[records.WorldRecord | None, Path | None]:
+    """The world record whose location is ``path``, when one can be found."""
+    world_id = matching_record(path, worlds_path, storage)
+    if world_id is None:
+        return None, None
+    config = current_settings()
+    repo = worlds_repo.locate(worlds_path, os.environ, Path.cwd(), config.worlds).path
+    record_file = records.record_path(repo, world_id)
+    return records.load(record_file), record_file.parent
+
+
+def require_tools() -> None:
+    try:
+        require_docker()
+        tools.ensure(tools.MCA_SELECTOR)
+    except DockerUnavailable as error:
+        raise Refusal(
+            "Docker is not available",
+            [str(error)],
+            condition="Install Docker from https://docs.docker.com/get-docker/ and start it, then run this again.",
+            code=EXIT_CANNOT_RUN,
+        ) from error
+    except (tools.ToolDownloadFailed, tools.ToolChecksumMismatch) as error:
+        raise Refusal("MCA Selector could not be prepared", [str(error)], code=EXIT_CANNOT_RUN) from error
+
+
+def java_world_or_refuse(path: Path) -> WorldReport:
+    report = world_or_refuse(path)
+    if report.edition != "java":
+        raise Refusal(
+            "Only Java worlds can be trimmed",
+            [f"{report.path} is a Bedrock world"],
+            condition="Convert it to Java first.",
+            code=EXIT_CANNOT_RUN,
+        )
+    return report
+
+
+@group.group("trim", cls=HelpGroup, help_page=TRIM_HELP)
+def trim_group() -> None:
+    pass
+
+
+@trim_group.command("plan", help_page=TRIM_PLAN_HELP)
+@click.argument("path", metavar="<path>", type=click.Path(path_type=Path))
+@click.option("--output", "output", required=True, metavar="<dir>", type=click.Path(path_type=Path))
+@click.option("--min-inhabited-minutes", "min_inhabited", type=click.FloatRange(min=0), metavar="<n>")
+@click.option("--buffer-blocks", "buffer_blocks", type=click.IntRange(min=0), metavar="<n>")
+@worlds_option
+@click.option("--storage", metavar="<path>")
+@click.option("--tmp-dir", "tmp_dir", metavar="<path>", type=click.Path(path_type=Path))
+@json_option
+def trim_plan_command(
+    path: Path,
+    output: Path,
+    min_inhabited: float | None,
+    buffer_blocks: int | None,
+    worlds_path: str | None,
+    storage: str | None,
+    tmp_dir: Path | None,
+    as_json: bool,
+) -> None:
+    import tempfile
+
+    report = java_world_or_refuse(path)
+    config = current_settings()
+    record, record_dir = find_record(path, worlds_path, storage)
+    try:
+        snapshot.check_separate(path, output)
+        folder = prepare_output_dir(output)
+    except snapshot.OverlappingPaths as error:
+        raise overlap_refusal(error) from error
+    except OutputNotEmpty as error:
+        raise Refusal("Output folder is not empty", [str(error.path)], condition="Write the plan into a new or empty folder.", code=EXIT_CANNOT_RUN) from error
+    require_tools()
+    tmp_root = tmp_dir or config.path(config.tmp_dir)
+    with tempfile.TemporaryDirectory(prefix="minecraft-assistant-trim-", dir=tmp_root) as work:
+        try:
+            plan = trim.make_plan(
+                path.resolve(),
+                report,
+                record=record,
+                record_dir=record_dir,
+                min_inhabited_minutes=config.trim.min_inhabited_minutes if min_inhabited is None else min_inhabited,
+                default_buffer=config.trim.buffer_blocks if buffer_blocks is None else buffer_blocks,
+                work=Path(work),
+            )
+        except trim.TrimRefused as error:
+            raise Refusal(
+                "Trim plan refused",
+                [str(error)],
+                condition="Protect the areas to keep with world protect, or turn on the time rule.",
+            ) from error
+        except trim.ToolFailed as error:
+            raise Refusal("MCA Selector failed", [str(error)], code=EXIT_FAILED) from error
+    written = trim.write_plan(plan, folder)
+    if as_json:
+        emit_json(plan.data)
+        return
+    rows = []
+    for d in plan.data["dimensions"]:
+        rows.append(
+            f"{d['name']}: delete {d['delete']:,}, keep {d['keep']:,}, "
+            f"unreadable and kept {d['unevaluated']:,} (of {d['chunks']:,})"
+        )
+    rows += [f"{m['level']}: {m['text']}" for m in plan.data["messages"]]
+    rows.append(f"plan  {written}")
+    click.echo(
+        block(
+            "Trim planned; nothing has been deleted",
+            rows,
+            lead_in="Apply it to a copy with",
+            commands=[f"minecraft-assistant world trim apply {path} --plan {folder} --output <dir> --snapshot-dir <dir>"],
+        ),
+        err=True,
+    )
+
+
+@trim_group.command("apply", help_page=TRIM_APPLY_HELP)
+@click.argument("path", metavar="<path>", type=click.Path(path_type=Path))
+@click.option("--plan", "plan_folder", required=True, metavar="<dir>", type=click.Path(path_type=Path))
+@click.option("--output", "output", required=True, metavar="<dir>", type=click.Path(path_type=Path))
+@click.option("--snapshot", "snapshot_archive", metavar="<archive>", type=click.Path(path_type=Path))
+@click.option("--snapshot-dir", "snapshot_dir", metavar="<dir>", type=click.Path(path_type=Path))
+@click.option("--id", "world_id", metavar="<id>")
+@click.option("--name", metavar="<name>")
+@click.option("--accept-eula", is_flag=True)
+@click.option("--report", "report_file", metavar="<file>", type=click.Path(path_type=Path))
+@worlds_option
+@click.option("--storage", metavar="<path>")
+@click.option("--tmp-dir", "tmp_dir", metavar="<path>", type=click.Path(path_type=Path))
+@json_option
+@click.pass_context
+def trim_apply_command(
+    ctx: click.Context,
+    path: Path,
+    plan_folder: Path,
+    output: Path,
+    snapshot_archive: Path | None,
+    snapshot_dir: Path | None,
+    world_id: str | None,
+    name: str | None,
+    accept_eula: bool,
+    report_file: Path | None,
+    worlds_path: str | None,
+    storage: str | None,
+    tmp_dir: Path | None,
+    as_json: bool,
+) -> None:
+    report = java_world_or_refuse(path)
+    config = current_settings()
+    if not (accept_eula or config.minecraft_eula == "accepted"):
+        raise eula_refusal([f"{ctx.command_path} {path} --plan {plan_folder} --output {output} --accept-eula"])
+    if not (plan_folder / trim.PLAN_FILE).is_file():
+        raise Refusal("No trim plan found", [f"looked for {plan_folder / trim.PLAN_FILE}"], code=EXIT_CANNOT_RUN)
+    if (snapshot_archive is None) == (snapshot_dir is None):
+        raise Refusal(
+            "A verified snapshot of the world is required",
+            ["a trim only starts once the world as it is now is safely archived"],
+            lead_in="Snapshot it first with",
+            commands=[f"{ctx.command_path} {path} --plan {plan_folder} --output {output} --snapshot-dir <dir>"],
+            code=EXIT_CANNOT_RUN,
+        )
+    if report_file and report_file.exists():
+        raise Refusal("Report file already exists", [str(report_file.resolve())], condition="Records are never overwritten. Choose a new file name.", code=EXIT_CANNOT_RUN)
+    record, record_dir = find_record(path, worlds_path, storage)
+    try:
+        snapshot.check_separate(path, output)
+        target = prepare_output_dir(output)
+    except snapshot.OverlappingPaths as error:
+        raise overlap_refusal(error) from error
+    except OutputNotEmpty as error:
+        raise Refusal("Output folder is not empty", [str(error.path)], condition="Trim into a new or empty folder.", code=EXIT_CANNOT_RUN) from error
+    planned = None
+    repo = None
+    if world_id:
+        repo = locate_or_refuse(ctx, worlds_path).path
+        root = records.storage_root(storage, os.environ, config.storage)
+        if root is None:
+            raise Refusal("No storage root", [f"{records.STORAGE_ENV_VAR} is not set and --storage was not given"], condition="Supply the folder that holds your worlds, or leave out --id.", code=EXIT_CANNOT_RUN)
+        try:
+            planned = records.WorldRecord(
+                id=world_id,
+                name=name or report.name,
+                edition="java",
+                location=records.relative_location(target, root),
+                parent=record.id if record else None,
+            )
+        except records.OutsideStorageRoot as error:
+            raise Refusal("Output is outside the storage root", [f"output        {error.path}", f"storage root  {error.root}"], code=EXIT_CANNOT_RUN) from error
+        except ValidationError as error:
+            raise Refusal("Invalid world record", [f"{'.'.join(map(str, i['loc']))}: {i['msg']}" for i in error.errors()], code=EXIT_CANNOT_RUN) from error
+        if records.record_path(repo, world_id).exists():
+            raise Refusal(f"World {world_id} is already recorded", [str(records.record_path(repo, world_id))], condition="Records are never overwritten. Choose another --id.", code=EXIT_CANNOT_RUN)
+    require_tools()
+    if snapshot_dir is not None:
+        made = snapshot.create(
+            path, snapshot_dir, version=report.version, data_version=report.data_version,
+            last_played=report.last_played, last_modified=report.last_modified,
+        )
+        snapshot_archive = made.archive
+    assert snapshot_archive is not None
+    tmp_root = tmp_dir or config.path(config.tmp_dir)
+
+    def load_test(world: Path, world_report: WorldReport) -> loadtest.Evidence:
+        return loadtest.run(world, world_report, world_report.version or "", work_root=tmp_root.resolve() if tmp_root else None)
+
+    try:
+        result = trim.apply_plan(
+            path.resolve(), report, plan_folder, snapshot_archive, target,
+            record=record, record_dir=record_dir, default_buffer=config.trim.buffer_blocks,
+            output_record=world_id if planned else None, load_test=load_test,
+        )
+    except trim.TrimRefused as error:
+        raise Refusal("Trim plan can't be used", [str(error)], code=EXIT_CANNOT_RUN) from error
+    written = None
+    if planned and repo and result.result == "passed":
+        written = records.write_new(repo, planned)
+    payload = result.to_json()
+    if report_file:
+        report_file.parent.mkdir(parents=True, exist_ok=True)
+        with open(report_file, "x", encoding="utf-8") as handle:
+            json.dump(payload, handle, indent=2)
+            handle.write("\n")
+    if as_json:
+        emit_json(payload)
+    else:
+        width = max(len(c.name) for c in result.checks)
+        lines = [f"{MARKS[c.result]} {c.name.ljust(width)}  {c.detail or ''}".rstrip() for c in result.checks]
+        lines += [f"    {m['level']}: {m['text']}" for m in result.messages[:10]]
+        lines.append(f"output    {target}")
+        if written and repo:
+            lines.append(f"recorded  {written.relative_to(repo)}")
+        say("Trimmed copy written; the world loads" if result.result == "passed" else "Trim failed", lines)
+    if result.result != "passed":
+        ctx.exit(EXIT_FAILED)

@@ -54,12 +54,14 @@ def make_java_world(
     last_played_ms: int = 1_796_000_000_000,
     seed: int = 1234,
     layout_26: bool = False,
+    inhabited: Mapping[tuple[int, int], int] | None = None,
     chunks: Mapping[str, int] | None = None,
     entities: Mapping[str, Sequence[Entity]] | None = None,
 ) -> Path:
     """Create a Java world. ``chunks`` maps a dimension folder ("", "DIM-1",
     "DIM1", or "dimensions/ns/name") to a chunk count."""
     root.mkdir(parents=True, exist_ok=True)
+    inhabited = inhabited or {}
     level = nbt_bytes(
         {
             "Data": TAG_Compound(
@@ -80,7 +82,12 @@ def make_java_world(
         (root / "data" / "minecraft" / "world_gen_settings.dat").write_bytes(gzip.compress(settings))
     default = {"dimensions/minecraft/overworld": 3} if layout_26 else {"": 3}
     for folder, count in (chunks or default).items():
-        terrain = {(i % 32, i // 32): nbt_bytes({"DataVersion": TAG_Int(data_version)}) for i in range(count)}
+        terrain = {
+            (i % 32, i // 32): nbt_bytes(
+                {"DataVersion": TAG_Int(data_version), "InhabitedTime": TAG_Long(inhabited.get((i % 32, i // 32), 0))}
+            )
+            for i in range(count)
+        }
         write_region(root / folder / "region" / "r.0.0.mca", terrain)
     for folder, listed in (entities or {}).items():
         payload = nbt_bytes(

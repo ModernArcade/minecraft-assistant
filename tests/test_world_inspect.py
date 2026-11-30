@@ -171,3 +171,19 @@ def test_26x_layout_dimensions_and_seed(tmp_path: Path) -> None:
     ]
     assert report.entity_totals == {"minecraft:cow": 1}
     assert java.read_level(world).seed == 42
+
+
+def test_play_time_is_counted_only_when_asked(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    world = make_java_world(tmp_path / "w", chunks={"": 4}, inhabited={(0, 0): 6000, (1, 0): 1})
+    assert inspect(world).dimensions[0].inhabited_chunks is None
+    assert inspect(world, play_time=True).dimensions[0].inhabited_chunks == 2
+    assert run(["world", "inspect", str(world), "--json"]) == EXIT_OK
+    assert "inhabited_chunks" not in capsys.readouterr().out
+    run(["world", "inspect", str(world), "--play-time", "--json"])
+    assert json.loads(capsys.readouterr().out)["dimensions"][0]["inhabited_chunks"] == 2
+
+
+def test_no_play_time_is_called_out(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    world = make_java_world(tmp_path / "w")
+    run(["world", "inspect", str(world), "--play-time"])
+    assert "no chunk has recorded play time" in capsys.readouterr().out

@@ -187,3 +187,17 @@ def _value(tag: Any, key: str) -> Any:
 def _list(tag: Any, key: str) -> list[Any]:
     found = _get(tag, key)
     return list(found.value) if found is not None else []
+
+
+def count_inhabited(dimension: Dimension) -> int:
+    """Chunks with any recorded play time (InhabitedTime > 0). Reads every chunk."""
+    total = 0
+    for region in region_files(dimension.path / "region"):
+        for chunk in iter_chunk_nbt(region):
+            if chunk is None:
+                continue
+            level = _get(chunk, "Level")
+            ticks = _value(chunk, "InhabitedTime") or _value(level, "InhabitedTime") or 0
+            if ticks > 0:
+                total += 1
+    return total
