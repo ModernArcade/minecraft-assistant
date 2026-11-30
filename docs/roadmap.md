@@ -141,6 +141,7 @@ Two supported modes: a guided desktop workflow you run yourself, and a command-l
 
 | | |
 |---|---|
+| Status | **Done** (2026-11-30). `world workbench start`, `stop` and `status`, with Fabric API and WorldEdit pinned from Modrinth per world version. Modded worlds are refused, detected by their data packs. Settings `minecraft_player` and `schematics_dir`, defaulting to `structures/` in the worlds repository. The skill `minecraft-structure-management` and a knowledge page are included. Verified live: WorldEdit loads, schematics are shared, the original is unchanged, nothing is left behind, and the edited copy loads. Not verified: an actual in-game copy and paste with a player. |
 | Deliverables | A bundled `core:worldedit-workbench` definition: Fabric, Fabric API, and WorldEdit, all server-side, so vanilla clients can join. The Minecraft version matches the world, and WorldEdit's build is resolved for that version. `workbench start <world> --op <player>` runs it on a working copy with a schematics directory shared between sessions. `workbench stop` returns the modified copy and its evidence. The `minecraft-structure-management` skill guides the in-game procedure: `//pos1`, `//pos2`, `//copy`, `//schem save` on the source, then `//schem load`, `//paste`, check, and `//undo` if needed on the destination. It also covers when to use `-a` and `-e`. |
 | Acceptance | The workbench refuses to open a world with a newer Minecraft version than the world's own, since opening a world upgrades it irreversibly. The modified destination copy passes `world test`. The source world is untouched. |
 | Verification | Runtime startup test of the workbench. A manual functional test copying one building, with evidence recorded. |
@@ -178,6 +179,8 @@ The previous MVP plan ([ADR-0004](decisions/archived/ADR-0004-thin-mvp.md), supe
 
 ### Later extensions
 
+- Workbench for modded worlds: the world's own loader and mods plus WorldEdit, using the server definitions and mod lists from S1 and S2.
+- Resetting `WasModded` (and the server brands) in a world copy, after a workbench or on request. The design is undecided: part of the workbench, or its own command.
 - Trim rules based on blocks: player-made blocks, and marker blocks such as lodestone. Revisit once MCA Selector reads Minecraft 26.x chunks' block lists ([trial](evals/mca-selector.md#hands-on-trial)), and only with a self-check that the block filter works for the world.
 - Structure copying across editions, and Bedrock-native trimming. See [evals/structure-migration.md](evals/structure-migration.md) and [evals/world-trimming-tools.md](evals/world-trimming-tools.md).
 - Offline world editing with Amulet (licensing to verify).

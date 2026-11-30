@@ -556,6 +556,8 @@ worlds: ~/minecraft-worlds            # flag --worlds;   env MINECRAFT_WORLDS
 storage: ~/minecraft/worlds           # flag --storage;  env MINECRAFT_STORAGE
 tmp_dir: /Volumes/scratch             # flag --tmp-dir
 minecraft_eula: accepted              # instead of --accept-eula on every command
+minecraft_player: you                 # made operator on workbench servers; flag --op
+schematics_dir: ~/minecraft/schematics  # shared WorldEdit schematics; default structures/ in the worlds repository
 
 trim:
   min_inhabited_minutes: 5            # keep chunks players spent at least this long near; 0 turns the rule off
@@ -1057,6 +1059,45 @@ The time rule is refused, with a message, for a world that has no time data.
 ### Play time in inspection
 
 `world inspect --play-time` reads every chunk, so it is opt-in. It adds the number of chunks with any recorded play time to each dimension: a `played in` column, and `"inhabited_chunks"` in `--json`.
+
+### Workbench
+
+`world workbench start` copies a world and opens the copy on a disposable
+Fabric server with only Fabric API and WorldEdit. Both are pinned from
+Modrinth for exactly the world's own version. The server listens on localhost
+only, and the player is made operator. Every session shares one schematics
+folder, which is how structures move between worlds. Sessions are tracked
+only through container labels; the server's own files live in a Docker volume
+removed at stop.
+
+Worlds with content from mods are refused. The check reads the enabled data
+packs in `level.dat`, where content mods register themselves (`biomesoplenty`,
+`mod:create`), and it does not use `WasModded`, because any non-vanilla
+server, including the workbench, sets it.
+
+```json
+// workbench start --json
+{
+  "session": "old-world-3f2a",
+  "world": "/Users/you/work/old-world",
+  "address": "localhost:25571",
+  "minecraft_version": "1.21.1",
+  "op": "you",
+  "schematics": "/Users/you/minecraft-worlds/structures",
+  "server": { "image": "itzg/minecraft-server:2026.11.1-java21", "image_digest": "sha256:…" },
+  "mods": [
+    { "project": "fabric-api", "version": "0.116.18+1.21.1", "version_id": "…" },
+    { "project": "worldedit", "version": "7.3.8", "version_id": "WTAFvuRx" }
+  ]
+}
+
+// workbench stop --json
+{ "session": "old-world-3f2a", "world": "/Users/you/work/old-world", "content_sha256": "…" }
+```
+
+A structure copy has no record of its own. The edit is made by hand in game,
+and `world test` and `world add --parent` cover checking and recording the
+result.
 
 ### Conversion record
 
