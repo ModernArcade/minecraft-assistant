@@ -237,7 +237,7 @@ Write an additional component design only when implementation needs more detail 
 | Where world files live, and how the assistant finds them per machine | M1 | Proposed: `world.yaml` records a location relative to a storage root. Each machine supplies the root (`--storage` or `MINECRAFT_STORAGE`), so machine paths never enter the worlds repository. |
 | NBT and Bedrock LevelDB reading for inspection | M1 | Investigate: a Python NBT library for Java, and LevelDB access for Bedrock entity counts |
 | Readiness and load-error detection from itzg logs | M2 | Investigate: log markers versus RCON queries |
-| Converter: Chunker or je2be (one, not both) | Before M3 | Desk evaluation in progress, without running either tool; becomes a dated eval and then an ADR |
+| Converter: Chunker or je2be (one, not both) | Before M3 | Desk evaluation done: [evals/bedrock-to-java-converters.md](evals/bedrock-to-java-converters.md). Depends on the target Java version and whether mobs matter; becomes an ADR |
 | Chunker and MCA Selector headless use in a container | M3, M4 | Verify CLI flags against current releases. MCA Selector is a JavaFX application. |
 | WorldEdit build resolution per Minecraft version | M5 | Resolve from Modrinth by game version and loader |
 | Server mod list source | S2 | Draft: [ADR-0008](decisions/ADR-0008-server-mods-from-packwiz.md); `PACKWIZ_URL` evaluated later |
