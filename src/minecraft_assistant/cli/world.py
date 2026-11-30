@@ -30,8 +30,8 @@ from minecraft_assistant.containers import (
     check_pinned,
     require_docker,
 )
-from minecraft_assistant import tools
-from minecraft_assistant.world import convert, loadtest, records, selection, snapshot, trim
+from minecraft_assistant import containers, modrinth, tools
+from minecraft_assistant.world import content, convert, loadtest, records, selection, snapshot, trim, workbench
 from minecraft_assistant.world.inspection import NotAWorld, WorldReport, inspect
 
 GROUP_HELP = """
@@ -50,6 +50,7 @@ COMMANDS
   add         Record a world in the worlds repository
   protect     Mark an area of a recorded world to keep when trimming
   trim        Plan and apply trims that delete unwanted chunks from a copy
+  workbench   Open a world copy on a disposable WorldEdit server to copy structures
 
 FLAGS
   -h, --help  Show help for a command
@@ -371,6 +372,95 @@ NOTES
 
 EXIT CODES
   0 trimmed and loads   1 a check failed   2 could not run
+"""
+
+WORKBENCH_HELP = """
+Open a world copy on a disposable WorldEdit server to copy structures
+
+USAGE
+  minecraft-assistant world workbench <command> [flags]
+
+COMMANDS
+  start       Copy a world and open the copy on a WorldEdit server you can join
+  stop        Stop a workbench, saving its world copy
+  status      List running workbenches
+
+FLAGS
+  -h, --help  Show help for a command
+
+EXAMPLES
+  $ minecraft-assistant world workbench start ~/worlds/old-world --output ~/work/old-world
+  $ minecraft-assistant world workbench status
+  $ minecraft-assistant world workbench stop ~/work/old-world
+"""
+
+WORKBENCH_START_HELP = """
+Copy a world and open the copy on a WorldEdit server you can join
+
+USAGE
+  minecraft-assistant world workbench start <path> --output <dir> [flags]
+
+FLAGS
+  --output <dir>         Put the world copy in this new or empty folder; it is kept
+  --op <player>          Make this player operator (or set minecraft_player in the settings file)
+  --schematics <dir>     Share schematics through this folder (default: settings, then structures/ in the worlds repository)
+  --accept-eula          Accept the Minecraft EULA for the workbench server
+                         (or set minecraft_eula: accepted in the settings file)
+  --allow-pack <name>    Treat this data pack as vanilla content; can be repeated
+  --worlds <path>        Use this worlds repository instead of searching for one
+  --json                 Print the session as JSON
+  -h, --help             Show help for this command
+
+EXAMPLES
+  $ minecraft-assistant world workbench start ~/worlds/old-world --output ~/work/old-world
+  $ minecraft-assistant world workbench start ~/worlds/family-java --output ~/work/family-java --op you
+
+NOTES
+  The server runs exactly the world's own Minecraft version, with Fabric API and
+  WorldEdit only, so a normal client can join. It listens on localhost only.
+  Worlds containing blocks from mods are refused: a server without those mods
+  would delete them. Stop the workbench when done; the edited copy stays in
+  --output.
+
+EXIT CODES
+  0 ready   1 refused or failed to start   2 could not run
+"""
+
+WORKBENCH_STOP_HELP = """
+Stop a workbench, saving its world copy
+
+USAGE
+  minecraft-assistant world workbench stop <world-copy> [flags]
+
+FLAGS
+  --json       Print the result as JSON
+  -h, --help   Show help for this command
+
+EXAMPLES
+  $ minecraft-assistant world workbench stop ~/work/old-world
+
+NOTES
+  The server saves the world before it stops. Check the edited copy with
+  minecraft-assistant world test before using it.
+
+EXIT CODES
+  0 stopped   1 no workbench for that world   2 could not run
+"""
+
+WORKBENCH_STATUS_HELP = """
+List running workbenches
+
+USAGE
+  minecraft-assistant world workbench status
+
+FLAGS
+  -h, --help   Show help for this command
+
+EXAMPLES
+  $ minecraft-assistant world workbench status
+
+EXIT CODES
+  0 listed   2 could not run
 """
 
 MARKS = {"passed": "[x]", "failed": "[!]", "skipped": "[-]"}
@@ -1360,3 +1450,164 @@ def trim_apply_command(
         say("Trimmed copy written; the world loads" if result.result == "passed" else "Trim failed", lines)
     if result.result != "passed":
         ctx.exit(EXIT_FAILED)
+
+
+@group.group("workbench", cls=HelpGroup, help_page=WORKBENCH_HELP)
+def workbench_group() -> None:
+    pass
+
+
+@workbench_group.command("start", help_page=WORKBENCH_START_HELP)
+@click.argument("path", metavar="<path>", type=click.Path(path_type=Path))
+@click.option("--output", "output", required=True, metavar="<dir>", type=click.Path(path_type=Path))
+@click.option("--op", "player", metavar="<player>")
+@click.option("--schematics", "schematics", metavar="<dir>", type=click.Path(path_type=Path))
+@click.option("--accept-eula", is_flag=True)
+@click.option("--allow-pack", "allowed_packs", multiple=True, metavar="<name>")
+@worlds_option
+@json_option
+@click.pass_context
+def workbench_start_command(
+    ctx: click.Context,
+    path: Path,
+    output: Path,
+    player: str | None,
+    schematics: Path | None,
+    accept_eula: bool,
+    allowed_packs: tuple[str, ...],
+    worlds_path: str | None,
+    as_json: bool,
+) -> None:
+    report = java_world_or_refuse(path)
+    config = current_settings()
+    version = report.version or ""
+    try:
+        loadtest.parse_version(version)
+    except loadtest.UnsupportedVersion as error:
+        raise Refusal("The world's Minecraft version can't be used", [str(error)], code=EXIT_CANNOT_RUN) from error
+    found_mods = content.mod_packs(path.resolve(), set(allowed_packs))
+    if found_mods:
+        raise Refusal(
+            "World has content from mods",
+            [f"data packs from mods: {', '.join(found_mods)}"],
+            condition=(
+                "A workbench without those mods would delete their blocks. Copying structures in "
+                "modded worlds comes later. If a listed pack is vanilla, pass --allow-pack <name>."
+            ),
+        )
+    if not (accept_eula or config.minecraft_eula == "accepted"):
+        raise eula_refusal([f"{ctx.command_path} {path} --output {output} --accept-eula"])
+    player = player or config.minecraft_player
+    if not player:
+        raise Refusal(
+            "No player to make operator",
+            ["WorldEdit only works for operators"],
+            lead_in="Name your Minecraft account with",
+            commands=[f"{ctx.command_path} {path} --output {output} --op <player>"],
+            condition="Or set minecraft_player in the settings file.",
+            code=EXIT_CANNOT_RUN,
+        )
+    if schematics is None:
+        if config.schematics_dir:
+            schematics = Path(config.schematics_dir).expanduser()
+        else:
+            schematics = locate_or_refuse(ctx, worlds_path).path / "structures"
+    schematics.mkdir(parents=True, exist_ok=True)
+    try:
+        snapshot.check_separate(path, output)
+        target = prepare_output_dir(output)
+    except snapshot.OverlappingPaths as error:
+        raise overlap_refusal(error) from error
+    except OutputNotEmpty as error:
+        raise Refusal("Output folder is not empty", [str(error.path)], condition="Use a new or empty folder; existing files are never overwritten.", code=EXIT_CANNOT_RUN) from error
+    try:
+        require_docker()
+        mods = workbench.resolve_mods(version)
+        port = workbench.free_port()
+    except DockerUnavailable as error:
+        raise Refusal("Docker is not available", [str(error)], condition="Install Docker from https://docs.docker.com/get-docker/ and start it, then run this again.", code=EXIT_CANNOT_RUN) from error
+    except modrinth.NoCompatibleVersion as error:
+        raise Refusal("No WorldEdit build for this world's version", [str(error)], condition="The workbench runs only the world's own version, so it can't be used for this world yet.") from error
+    except (modrinth.ModrinthUnavailable, workbench.NoFreePort) as error:
+        raise Refusal("The workbench can't start", [str(error)], code=EXIT_CANNOT_RUN) from error
+    snapshot.copy(path, target)
+    name = workbench.session_name(target)
+    args = workbench.start_args(name, target, schematics.resolve(), version, player, port, mods)
+    container = f"minecraft-assistant-workbench-{name}"
+    docker = loadtest.DockerCLI()
+    docker.start(args)
+    try:
+        workbench.wait_until_ready(container, docker, timeout=300)
+    except workbench.WorkbenchFailed as error:
+        workbench.stop(container)
+        lines = [line for line in error.log_tail.splitlines() if "ERROR" in line or "Exception" in line][-5:]
+        raise Refusal("The workbench server did not start", lines or ["no error lines in its log"], condition=f"The world copy is kept in {target}.") from error
+    session = workbench.Session(name, target, f"localhost:{port}")
+    image = args[-1]
+    if as_json:
+        emit_json(workbench.start_payload(session, version, player, schematics.resolve(), image, containers.image_digest(image), mods))
+        return
+    worldedit = next(m for m in mods if m.project == "worldedit")
+    click.echo(
+        block(
+            f"Workbench ready: join {session.address}",
+            columns([
+                ("session", name),
+                ("world", f"{target} (a verified copy; the original is untouched)"),
+                ("minecraft", f"{version} with WorldEdit {worldedit.version}"),
+                ("operator", player),
+                ("schematics", str(schematics.resolve())),
+            ]),
+            lead_in="Stop it, saving the world, with",
+            commands=[f"minecraft-assistant world workbench stop {target}"],
+        ),
+        err=True,
+    )
+
+
+@workbench_group.command("stop", help_page=WORKBENCH_STOP_HELP)
+@click.argument("world_copy", metavar="<world-copy>", type=click.Path(path_type=Path))
+@json_option
+def workbench_stop_command(world_copy: Path, as_json: bool) -> None:
+    target = str(world_copy.resolve())
+    sessions = workbench.running_sessions()
+    match = next((s for s in sessions if s["world"] == target), None)
+    if match is None:
+        raise Refusal(
+            "No workbench is running for that world",
+            [target],
+            lead_in="See running workbenches with",
+            commands=["minecraft-assistant world workbench status"],
+        )
+    workbench.stop(match["container"])
+    fingerprint = snapshot.fingerprint_folder(world_copy.resolve())
+    if as_json:
+        emit_json({"session": match["session"], "world": target, "content_sha256": fingerprint})
+        return
+    click.echo(
+        block(
+            "Workbench stopped; the world copy is saved",
+            columns([("session", match["session"]), ("world", target)]),
+            lead_in="Check it loads with",
+            commands=[f"minecraft-assistant world test {target}"],
+        ),
+        err=True,
+    )
+
+
+@workbench_group.command("status", help_page=WORKBENCH_STATUS_HELP)
+def workbench_status_command() -> None:
+    try:
+        require_docker()
+    except DockerUnavailable as error:
+        raise Refusal("Docker is not available", [str(error)], code=EXIT_CANNOT_RUN) from error
+    sessions = workbench.running_sessions()
+    if not sessions:
+        click.echo(
+            block("No workbenches running", lead_in="Start one with", commands=["minecraft-assistant world workbench start <path> --output <dir>"]),
+            err=True,
+        )
+        return
+    width = max(len(s["session"]) for s in sessions)
+    for s in sessions:
+        click.echo(f"{s['session'].ljust(width)}  {s['address']:<16}  {s['world']}")

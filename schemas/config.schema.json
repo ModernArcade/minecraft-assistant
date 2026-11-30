@@ -39,11 +39,38 @@
       "default": null,
       "title": "Minecraft Eula"
     },
+    "minecraft_player": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Za-z0-9_]{3,16}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Made operator on workbench servers",
+      "title": "Minecraft Player"
+    },
     "schema_version": {
       "const": 1,
       "default": 1,
       "title": "Schema Version",
       "type": "integer"
+    },
+    "schematics_dir": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Shared WorldEdit schematics; defaults to structures/ in the worlds repository",
+      "title": "Schematics Dir"
     },
     "storage": {
       "anyOf": [

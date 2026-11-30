@@ -42,6 +42,12 @@ class Settings(BaseModel):
     storage: str | None = None
     tmp_dir: str | None = None
     minecraft_eula: Literal["accepted"] | None = None
+    minecraft_player: str | None = Field(
+        default=None, pattern=r"^[A-Za-z0-9_]{3,16}$", description="Made operator on workbench servers"
+    )
+    schematics_dir: str | None = Field(
+        default=None, description="Shared WorldEdit schematics; defaults to structures/ in the worlds repository"
+    )
     trim: TrimSettings = Field(default_factory=TrimSettings)
 
     def path(self, value: str | None) -> Path | None:
