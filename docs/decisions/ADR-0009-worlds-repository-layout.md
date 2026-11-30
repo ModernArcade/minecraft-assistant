@@ -2,7 +2,7 @@
 type: decision
 title: A worlds repository keeps each server's content in one folder, and records worlds separately
 decided: 2026-11-30
-stage: draft
+stage: provisional
 reopen_trigger: a server's content needs to be shared across folders, or worlds become first-class records separate from servers
 ---
 

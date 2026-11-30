@@ -2,7 +2,7 @@
 type: decision
 title: Messages go to stderr, data to stdout
 decided: 2026-11-30
-stage: draft
+stage: provisional
 reopen_trigger: someone needs a human report from a command as machine-readable data
 ---
 

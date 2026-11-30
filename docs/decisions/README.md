@@ -35,9 +35,9 @@ number it was decided under.
 | [ADR-0006 The CLI is named minecraft-assistant](ADR-0006-cli-name.md) | provisional |
 | [ADR-0007 One roadmap in docs/roadmap.md; documents reference rather than repeat](ADR-0007-single-roadmap.md) | provisional |
 | [ADR-0008 Generate the server mod list from the packwiz pack](ADR-0008-server-mods-from-packwiz.md) | draft |
-| [ADR-0009 A worlds repository keeps each server's content in one folder, and records worlds separately](ADR-0009-worlds-repository-layout.md) | draft |
-| [ADR-0010 Exit codes are 0 fine, 1 failed, 2 could not run](ADR-0010-exit-codes.md) | draft |
-| [ADR-0011 Messages go to stderr, data to stdout](ADR-0011-messages-on-stderr.md) | draft |
+| [ADR-0009 A worlds repository keeps each server's content in one folder, and records worlds separately](ADR-0009-worlds-repository-layout.md) | provisional |
+| [ADR-0010 Exit codes are 0 fine, 1 failed, 2 could not run](ADR-0010-exit-codes.md) | provisional |
+| [ADR-0011 Messages go to stderr, data to stdout](ADR-0011-messages-on-stderr.md) | provisional |
 | [ADR-0012 Designs stay current with the implementation; evaluations are dated snapshots](ADR-0012-living-designs-dated-evals.md) | provisional |
 | [ADR-0013 The MVP delivers Java world workflows first; server migration follows](ADR-0013-world-workflows-first.md) | provisional |
 | [ADR-0014 Run external Java tools in pinned Docker containers](ADR-0014-java-tools-in-docker.md) | provisional |

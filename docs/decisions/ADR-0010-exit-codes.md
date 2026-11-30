@@ -2,7 +2,7 @@
 type: decision
 title: Exit codes are 0 fine, 1 failed, 2 could not run
 decided: 2026-11-30
-stage: draft
+stage: provisional
 reopen_trigger: a caller needs to tell two outcomes apart that currently share a code
 ---
 
