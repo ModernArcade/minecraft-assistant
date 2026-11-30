@@ -1,15 +1,16 @@
 # Minecraft Agent Skills, MCP Servers, and Agentic Tooling — Technology Evaluation
 
 **Category:** Gaming Infrastructure / Minecraft / Agentic Engineering  
-**Status:** Evaluation
-**Last reviewed:** November 30, 2026  
+**Status:** Evaluation — dated snapshot, findings as of 2026-11-30 (not updated as implementation proceeds; see [ADR-0012](../decisions/ADR-0012-living-designs-dated-evals.md))  
+**Delivery scope:** [roadmap.md](../roadmap.md) · **Decisions:** [decisions/](../decisions/README.md)
 
 **Related documents:**
 
-- Minecraft World Converters — Tool Evaluation
-- Minecraft World Trimming Tools — Tool Evaluation
-- Minecraft Structure Migration — Moving Buildings Between Worlds
-- Minecraft Modded Clients and Launchers — Tool Evaluation
+- [Minecraft World Converters — Tool Evaluation](world-converter-tools.md)
+- [Minecraft World Trimming Tools — Tool Evaluation](world-trimming-tools.md)
+- [Minecraft Structure Migration — Moving Buildings Between Worlds](structure-migration.md)
+- [Minecraft Modded Clients and Launchers — Tool Evaluation](client-launchers.md)
+- [Overall System Architecture](../design/system-architecture.md) and [Roadmap](../roadmap.md)
 
 # Part I — Evaluation Scope
 
@@ -1138,26 +1139,26 @@ Enforcement mechanisms include:
 - Approval gates.
 - Execution isolation.
 
-## 22. Adoption Priorities
+## 22. Adoption Dispositions
 
-| Priority | Technology | Type | Disposition |
-|---:|---|---|---|
-| 1 | Established Minecraft CLI tooling | Tools | Adopt |
-| 2 | AIKUSAN and Jahrome907 collections | Skills | Selectively adopt after review |
-| 3 | Custom world-management skills | Skills | Develop |
-| 4 | Prism Launcher and packwiz | Client / CLI | Adopt |
-| 5 | Minecraft Wiki MCP | MCP | Evaluate |
-| 6 | Minecraft MCP — aomarai | MCP | Evaluate |
-| 7 | MC-World-MCP | MCP | Evaluate |
-| 8 | Minecraft Modding Workbench | Skill | Evaluate when needed |
-| 9 | Minecraft Modding MCP | MCP | Evaluate when needed |
-| 10 | VibeCraft | MCP | Evaluate |
-| 11 | Blockbench MCP | MCP | Evaluate when needed |
-| 12 | Yuniko Minecraft MCP | MCP | Evaluate |
-| 13 | Mine AI MCP | MCP | Monitor |
-| 14 | Haksnbot | Agent ecosystem | Monitor |
+| Technology | Type | Disposition |
+|---|---|---|
+| Established Minecraft CLI tooling | Tools | Adopt |
+| AIKUSAN and Jahrome907 collections | Skills | Selectively adopt after review |
+| Custom world-management skills | Skills | Develop |
+| Prism Launcher and packwiz | Client / CLI | Adopt |
+| Minecraft Wiki MCP | MCP | Evaluate |
+| Minecraft MCP — aomarai | MCP | Evaluate |
+| MC-World-MCP | MCP | Evaluate |
+| Minecraft Modding Workbench | Skill | Evaluate when needed |
+| Minecraft Modding MCP | MCP | Evaluate when needed |
+| VibeCraft | MCP | Evaluate |
+| Blockbench MCP | MCP | Evaluate when needed |
+| Yuniko Minecraft MCP | MCP | Evaluate |
+| Mine AI MCP | MCP | Monitor |
+| Haksnbot | Agent ecosystem | Monitor |
 
-Priorities reflect the infrastructure and Minecraft engineering objectives rather than overall popularity or autonomous gameplay performance.
+Rows are listed in the evaluation's order of relative value. That order reflects the infrastructure and Minecraft engineering objectives rather than overall popularity or autonomous gameplay performance. It is not a delivery sequence: what is built, and when, is defined only in [roadmap.md](../roadmap.md).
 
 ---
 
@@ -1550,36 +1551,12 @@ Agent-driven operations should generate structured execution evidence.
 
 Operational records should exclude credentials, account tokens, and other sensitive authentication material.
 
-## 28. Proposed Repository Organization
+## 28. Repository Organization
 
-```text
-minecraft-agent-toolkit/
-├── README.md
-├── skills/
-│   ├── minecraft-server-management/
-│   ├── minecraft-world-conversion/
-│   ├── minecraft-world-trimming/
-│   ├── minecraft-world-inspection/
-│   ├── minecraft-world-backup/
-│   ├── minecraft-structure-management/
-│   ├── minecraft-client-management/
-│   ├── minecraft-modpack-management/
-│   └── minecraft-compatibility/
-├── registry/
-│   ├── capabilities.yaml
-│   ├── mcp-servers.yaml
-│   ├── cli-tools.yaml
-│   └── knowledge-sources.yaml
-├── workflows/
-│   ├── migrate-world.md
-│   ├── trim-world.md
-│   ├── migrate-structure.md
-│   ├── deploy-server.md
-│   └── publish-modpack.md
-├── policies/
-├── scripts/
-└── tests/
-```
+An earlier draft proposed a separate `minecraft-agent-toolkit/` repository here. It is superseded by the two-repository model ([ADR-0002](../decisions/ADR-0002-two-repositories.md)):
+
+- **`minecraft-assistant`** holds skills, workflow procedures, policies, capability and tool registries (where justified), scripts, knowledge and tests. See [architecture §23](../design/system-architecture.md#23-implementation-structure).
+- **The user's worlds repository** holds per-world configuration, retention policies, manifests and protected regions. See [architecture §24](../design/system-architecture.md#24-worlds-repository-contract).
 
 ### Organization Principles
 
@@ -1595,61 +1572,9 @@ The initial implementation should remain small.
 
 Introduce additional provider directories and abstractions only when they address demonstrated requirements.
 
-## 29. Phased Implementation
+## 29. Delivery Sequencing
 
-| Phase | Focus | Expected Outcome |
-|---|---|---|
-| 1 | Foundational tooling | Deterministic Minecraft operations |
-| 2 | Skills and knowledge | Reusable Minecraft engineering guidance |
-| 3 | Structured administration | Controlled live and offline agent operations |
-| 4 | Development and creative workflows | Agent-assisted engineering and construction |
-| 5 | Autonomous gameplay | Controlled programmatic players |
-
-### Phase 1 — Foundational Tooling
-
-Establish:
-
-- Prism Launcher.
-- packwiz.
-- Docker Minecraft Server.
-- Chunker.
-- MCA Selector.
-- WorldEdit.
-- Chunky.
-- Backup and recovery tooling.
-
-### Phase 2 — Skills and Knowledge
-
-- Review existing Minecraft skill collections.
-- Select high-quality individual skills.
-- Develop missing world-management skills.
-- Document preferred tools.
-- Establish authoritative knowledge sources.
-- Evaluate Minecraft Wiki MCP.
-
-### Phase 3 — Structured Administration
-
-- Evaluate aomarai Minecraft MCP.
-- Evaluate MC-World-MCP.
-- Establish scoped execution identities.
-- Enable read-only inspection.
-- Introduce approval-controlled writes.
-- Record execution and validation evidence.
-
-### Phase 4 — Development and Creative Workflows
-
-- Evaluate Minecraft Modding Workbench.
-- Evaluate Minecraft Modding MCP.
-- Evaluate Blockbench MCP.
-- Evaluate VibeCraft.
-- Establish a reusable structure library.
-
-### Phase 5 — Autonomous Gameplay
-
-- Evaluate Yuniko Minecraft MCP.
-- Evaluate Mine AI MCP.
-- Evaluate Mineflayer.
-- Investigate Haksnbot.
+Implementation phases and sequencing are not defined in this evaluation. See [roadmap.md](../roadmap.md): agentic capabilities in scope are listed in its MVP milestones and later extensions, and autonomous gameplay is an advanced future capability ([roadmap §3.4](../roadmap.md#34-advanced-future)).
 
 Keep autonomous gameplay environments separate from privileged infrastructure administration.
 
@@ -1813,7 +1738,7 @@ Skills explain how to perform operations. Tools implement operations. Workflows 
 - Custom skills are proposed implementations.
 - Registry schemas are illustrative.
 - The proposed architecture is not an existing standardized Minecraft integration framework.
-- Implementation phases are suggested sequencing rather than committed delivery milestones.
+- This evaluation does not define delivery phases or milestones; see [roadmap.md](../roadmap.md).
 - Repository structures and operational controls should be adapted to actual requirements.
 
 The findings can be maintained independently as the Minecraft tooling ecosystem evolves. Recommendations and implementation decisions can be revised separately when requirements, project maturity, or technology preferences change.

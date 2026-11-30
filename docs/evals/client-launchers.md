@@ -1,8 +1,8 @@
 # Minecraft Modded Clients and Launchers — Tool Evaluation
 
 **Category:** Gaming Infrastructure / Minecraft / Client Management  
-**Status:** Evaluation
-**Last reviewed:** November 30, 2026  
+**Status:** Evaluation — dated snapshot, findings as of 2026-11-30 (not updated as implementation proceeds; see [ADR-0012](../decisions/ADR-0012-living-designs-dated-evals.md))  
+**Delivery scope:** [roadmap.md](../roadmap.md) · **Decisions:** [decisions/](../decisions/README.md)
 
 ## 1. Overview
 
@@ -1605,44 +1605,14 @@ The preferred design is:
 
 Avoid opening the same writable Minecraft instance or saved world simultaneously from multiple computers.
 
-## 24. Recommended Repository Structure
+## 24. Repository Placement
 
-```text
-minecraft-client-management/
-├── README.md
-├── documentation/
-│   ├── launcher-setup.md
-│   ├── modpack-management.md
-│   ├── compatibility.md
-│   └── troubleshooting.md
-├── modpacks/
-│   ├── family-survival/
-│   │   ├── pack.toml
-│   │   ├── index.toml
-│   │   ├── mods/
-│   │   └── config/
-│   ├── creative-workshop/
-│   │   ├── pack.toml
-│   │   ├── index.toml
-│   │   ├── mods/
-│   │   └── config/
-│   └── performance-client/
-├── profiles/
-│   ├── linux.yaml
-│   ├── windows.yaml
-│   └── macos.yaml
-├── scripts/
-│   ├── install-launcher.sh
-│   ├── install-instance.sh
-│   ├── update-modpack.sh
-│   ├── pre-launch.sh
-│   ├── post-exit.sh
-│   ├── backup-worlds.sh
-│   └── validate.sh
-├── manifests/
-├── tests/
-└── .gitignore
-```
+An earlier draft proposed a separate `minecraft-client-management/` repository here. It is superseded by the two-repository model ([ADR-0002](../decisions/ADR-0002-two-repositories.md)):
+
+- **`minecraft-assistant`** holds launcher documentation and knowledge, scripts (install, update, validate, lifecycle hooks), Agent Skills and tests. See [architecture §23](../design/system-architecture.md#23-implementation-structure).
+- **The user's worlds repository** holds each server's packwiz modpack, shared configuration and client launcher metadata, one folder per server. See [architecture §24](../design/system-architecture.md#24-worlds-repository-contract) and [ADR-0009](../decisions/ADR-0009-worlds-repository-layout.md).
+
+The data classification below still applies.
 
 ### Version-Controlled Data
 

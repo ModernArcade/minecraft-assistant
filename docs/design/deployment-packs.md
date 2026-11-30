@@ -1,9 +1,10 @@
 # Minecraft Deployment Packs — Architecture and Implementation Design
 
-**Version:** 0.1 
+**Version:** 0.2  
 **Category:** Minecraft / Infrastructure / Agentic Engineering  
-**Status:** Proposed — Ready for Implementation  
-**Working terminology:** Deployment Pack (name pending)
+**Status:** Proposed  
+**Working terminology:** Deployment Pack (name pending; see [roadmap §4](../roadmap.md#4-open-decisions-and-investigations))  
+**Delivery scope:** [roadmap.md](../roadmap.md) · **Decisions:** [decisions/](../decisions/README.md)
 
 ---
 
@@ -47,7 +48,11 @@ The preferred initial deployment target is Docker Compose using the itzg Minecra
 
 Prism Launcher remains the preferred Minecraft Java client.
 
-Software discovery, cataloging, evaluation, and modpack management are provided by the separate Hybrid Mod Management system.
+Software discovery, cataloging, evaluation, and modpack management are provided by the separate Hybrid Mod Management component ([design/mod-management.md](mod-management.md)).
+
+`minecraft-assistant` owns the Deployment Pack contract: schemas, validation, resolution, rendering, and testing. The packs themselves are bundled reference definitions or live in the user's worlds repository ([architecture §26](system-architecture.md#26-deployment-pack-sources)). In the MVP a Deployment Pack takes the minimal form `servers/<id>/server.yaml` in the worlds repository ([ADR-0009](../decisions/ADR-0009-worlds-repository-layout.md), draft).
+
+This document describes the full intended capability, including profiles, releases, instances, and hooks. [roadmap.md](../roadmap.md) decides what is built and when.
 
 ---
 
@@ -275,8 +280,9 @@ The Deployment Pack system will not initially attempt to:
 - Require an MCP server.
 - Automatically deploy to production infrastructure without authorization.
 - Automatically upgrade production worlds without validation.
+- Know about, detect, or write into any particular consumer's deployment repository, host, scheduler, or control panel ([ADR-0003](../decisions/ADR-0003-consumer-independence.md)).
 
-Software discovery and management remain the responsibility of the Hybrid Mod Management system.
+Software discovery and management remain the responsibility of the Hybrid Mod Management system ([design/mod-management.md](mod-management.md)).
 
 ---
 
@@ -349,15 +355,15 @@ An approved Deployment Pack release must not silently change.
 
 Updates require a new release or an explicitly identified revision.
 
+Separate releases are a later extension; [roadmap §3.3](../roadmap.md#33-later-extensions) decides when they are built.
+
 ### 7.10. Safe Operations
 
-Production deployment, upgrades, rollback, and destructive operations must be governed by independent authorization and validation.
+See [architecture §105 Operational Authorization](system-architecture.md#105-operational-authorization).
 
 ### 7.11. Progressive Complexity
 
-Start with a small number of working packs and providers.
-
-Avoid creating a large general-purpose deployment framework before demonstrating practical value.
+See [architecture §16 Progressive Complexity](system-architecture.md#16-progressive-complexity). For this component: start with a small number of working packs and providers.
 
 ---
 
@@ -382,6 +388,8 @@ A Deployment Pack may reference:
 - Validation requirements.
 
 The Deployment Pack is the authoritative definition of the intended environment.
+
+In its first form, a Deployment Pack is minimal: one server's definition, `servers/<id>/server.yaml`, in the worlds repository. It sits beside that server's packwiz pack, configuration, datapacks, and client metadata ([ADR-0009](../decisions/ADR-0009-worlds-repository-layout.md), draft; [architecture §24](system-architecture.md#24-worlds-repository-contract)). The MVP form describes one particular server rather than an environment reusable across installations.
 
 ## 9. Terminology
 
@@ -419,6 +427,8 @@ Potential alternatives include:
 | Server Pack | Server deployment, but potentially confused with modpack server distributions |
 
 Use `pack` and `packs/` as provisional implementation terminology.
+
+> **Note:** The first form names the definition `server.yaml` under `servers/<id>/` ([ADR-0009](../decisions/ADR-0009-worlds-repository-layout.md), draft), and the roadmap uses the `pack` command group for the packwiz modpack ([roadmap §2.5](../roadmap.md#25-milestones), M2). The final terminology is an open item in [roadmap §4](../roadmap.md#4-open-decisions-and-investigations).
 
 Avoid embedding product-specific branding into core data contracts until naming is finalized.
 
@@ -465,6 +475,8 @@ One release can be deployed into multiple instances.
 
 Each instance maintains its own persistent state.
 
+In its first form the chain is shorter: a server definition and its packwiz pack produce a lock and rendered artifacts. [roadmap.md](../roadmap.md) decides when profiles, releases, and instances are built.
+
 ## 12. Collection vs. Modpack vs. Deployment Pack
 
 | Characteristic | Collection | Modpack | Deployment Pack |
@@ -503,7 +515,7 @@ A Deployment Pack answers:
 
 ## 13. Integration with Hybrid Mod Management
 
-The Hybrid Mod Management system is an independent foundational capability.
+The Hybrid Mod Management system ([design/mod-management.md](mod-management.md)) is an independent foundational capability.
 
 Deployment Packs consume its interfaces.
 
@@ -577,11 +589,7 @@ The Deployment Pack system uses that result to construct the complete runtime co
 
 ## 15. Architectural Independence
 
-The systems may reside in the same repository and share implementation libraries.
-
-Separate microservices are not required.
-
-The architectural boundary is defined by responsibility and interface ownership rather than physical deployment.
+Both components live in `minecraft-assistant` and share one Python package ([architecture §8](system-architecture.md#8-separation-by-ownership-and-lifecycle), [§23](system-architecture.md#23-implementation-structure)). The boundary between them is one of responsibility and interface ownership.
 
 The Hybrid Mod Management system must remain independently usable.
 
@@ -656,120 +664,37 @@ Operational integrations, authorization, verification, and observability apply t
 
 # Part VII — Repository Architecture
 
-## 18. Proposed Repository Organization
+## 18. Where Deployment Pack Content Lives
 
-The Deployment Pack system should extend the broader Minecraft repository.
+The system uses two repositories ([ADR-0002](../decisions/ADR-0002-two-repositories.md)). Ownership rules are in [architecture Part V](system-architecture.md#part-v--repositories-and-ownership).
 
-```text
-minecraft/
-├── README.md
-│
-├── knowledge/
-│   ├── design/
-│   │   ├── minecraft-hybrid-mod-management.md
-│   │   └── minecraft-deployment-packs.md
-│   ├── servers/
-│   ├── infrastructure/
-│   └── operations/
-│
-├── data/
-│   ├── mods/
-│   ├── modpacks/
-│   ├── plugins/
-│   └── collections/
-│
-├── modpacks/
-│   └── managed-modpack-example/
-│
-├── packs/
-│   ├── vanilla-survival/
-│   ├── fabric-performance/
-│   ├── paper-crossplay/
-│   ├── creative-workshop/
-│   └── technology-survival/
-│
-├── profiles/
-│   ├── servers/
-│   ├── clients/
-│   └── operations/
-│
-├── providers/
-│   ├── containers/
-│   └── integrations/
-│
-├── templates/
-│   ├── compose/
-│   └── configuration/
-│
-├── schemas/
-│   ├── deployment-pack.schema.json
-│   ├── deployment-lock.schema.json
-│   ├── deployment-instance.schema.json
-│   └── profile.schema.json
-│
-├── skills/
-│   ├── minecraft-deployment-pack-design/
-│   ├── minecraft-deployment-pack-management/
-│   ├── minecraft-server-deployment/
-│   └── minecraft-server-upgrade/
-│
-├── src/
-│   └── minecraft_toolkit/
-│       └── deployment/
-│
-├── examples/
-│   └── instances/
-│
-├── tests/
-│   ├── unit/
-│   ├── integration/
-│   ├── fixtures/
-│   └── deployment/
-│
-└── releases/
-```
+**In `minecraft-assistant`** ([architecture §23](system-architecture.md#23-implementation-structure)):
 
-The implementation agent should adapt this organization to existing repository conventions.
+- Models and generated JSON Schemas for Deployment Packs (in the first form, the server definition), locks, and, when they are built, profiles and instances.
+- Resolution and rendering code, and container providers such as `itzg-java`, in `src/minecraft_assistant/`.
+- Bundled reference definitions, addressed as `core:` ([architecture §26](system-architecture.md#26-deployment-pack-sources)).
+- Deployment-related Agent Skills.
 
-Do not create speculative directories or duplicate the structures already introduced by Hybrid Mod Management.
+**In the worlds repository** ([architecture §24](system-architecture.md#24-worlds-repository-contract)), addressed as `worlds:`:
 
-## 19. Directory Responsibilities
+- The user's Deployment Packs. In the first form, each is `servers/<id>/server.yaml` ([ADR-0009](../decisions/ADR-0009-worlds-repository-layout.md), draft).
+- Each server's packwiz pack, which is its single mod list ([ADR-0008](../decisions/ADR-0008-server-mods-from-packwiz.md), draft).
+- Server and mod configuration files, datapacks (including datapacks shared across servers), and client launcher metadata.
+- Instance values, if instances are introduced.
 
-| Directory | Responsibility |
-|---|---|
-| `data/` | Curated software metadata |
-| `modpacks/` | Actual managed modpack definitions |
-| `packs/` | Reusable complete environment definitions |
-| `profiles/` | Reusable configuration defaults |
-| `providers/` | Concrete integration implementations |
-| `templates/` | Generated artifact templates |
-| `schemas/` | Structured data contracts |
-| `skills/` | Agent procedures |
-| `releases/` | Generated or published deployment artifacts |
-| `examples/instances/` | Example installation-specific configurations |
+**At an explicit output path** supplied by the caller ([ADR-0003](../decisions/ADR-0003-consumer-independence.md); [architecture §25](system-architecture.md#25-read-and-write-behavior)):
 
-The actual private instance configuration may reside in a separate infrastructure repository.
+- Locks, rendered builds, and releases.
 
-Generic Deployment Packs should not require access to private infrastructure configuration.
+Host-specific values, such as data paths, are never stored by the assistant. They stay variables the consumer supplies ([architecture §27](system-architecture.md#27-deployment-artifacts-remain-independent)).
 
-## 20. Individual Pack Organization
+Additional pack directories beyond these two sources are a later extension ([architecture §26](system-architecture.md#26-deployment-pack-sources); [roadmap §3.3](../roadmap.md#33-later-extensions)). Pack trust and the declarative-only rule are defined in architecture §26.
+
+## 19. Individual Pack Organization
 
 A simple pack may consist of only one YAML file.
 
-A more complex pack may include configuration, files, and validation requirements.
-
-```text
-packs/
-└── family-survival/
-    ├── pack.yaml
-    ├── README.md
-    ├── config/
-    │   ├── server/
-    │   └── client/
-    ├── files/
-    │   └── datapacks/
-    └── tests/
-```
+A more complex pack may include configuration, files, and validation requirements. In the first form these sit beside the definition in the server's folder ([architecture §24](system-architecture.md#24-worlds-repository-contract)).
 
 Use additional files only when necessary.
 
@@ -779,7 +704,7 @@ Do not create a large directory structure for packs that require only a declarat
 
 # Part VIII — Deployment Pack Schema
 
-## 21. Required Configuration Domains
+## 20. Required Configuration Domains
 
 A Deployment Pack should support the following configuration domains.
 
@@ -801,11 +726,13 @@ A Deployment Pack should support the following configuration domains.
 | Security | Authentication, exposure, permissions |
 | Validation | Required verification checks |
 
-## 22. Complete Deployment Pack Example
+## 21. Complete Deployment Pack Example
 
 The following example illustrates the intended schema.
 
 It is a candidate definition, not a validated production pack.
+
+> **Note:** In the first form the definition is `servers/<id>/server.yaml` ([ADR-0009](../decisions/ADR-0009-worlds-repository-layout.md), draft) and covers a subset of these domains ([roadmap §2.5](../roadmap.md#25-milestones), M1). Its mods come from the server's packwiz pack rather than a `content.mods` list ([ADR-0008](../decisions/ADR-0008-server-mods-from-packwiz.md), draft).
 
 ```yaml
 schema_version: 1
@@ -988,7 +915,7 @@ All version-selection strategies must resolve into exact selections before relea
 
 The example's software combination, resource allocation, and runtime configuration require independent validation.
 
-## 23. Pack Metadata
+## 22. Pack Metadata
 
 Each pack should contain enough descriptive information to support discovery.
 
@@ -1016,7 +943,7 @@ Example request:
 
 Pack discovery should be possible without resolving or deploying every pack.
 
-## 24. Pack Recommendations
+## 23. Pack Recommendations
 
 Recommendations concerning packs should remain separate from their functional definitions.
 
@@ -1036,7 +963,7 @@ The pack definition remains focused on the desired environment.
 
 # Part IX — Supported Content Modes
 
-## 25. Content Selection
+## 24. Content Selection
 
 Deployment Packs must support several ways of specifying Minecraft content.
 
@@ -1048,11 +975,13 @@ Deployment Packs must support several ways of specifying Minecraft content.
 | `managed-modpack` | Locally maintained packwiz definition |
 | `extended-modpack` | Existing modpack with explicit additions or overrides |
 
-The initial implementation should prioritize the first four modes.
-
 Extended modpacks may require additional compatibility and configuration reconciliation.
 
-## 26. Vanilla Content Mode
+[roadmap.md](../roadmap.md) decides which modes are built when.
+
+> **Note:** [ADR-0008](../decisions/ADR-0008-server-mods-from-packwiz.md) (draft) makes each server's packwiz pack its single mod list. Under it, a server's mods come from its packwiz pack (`managed-modpack` mode) rather than an `individual-projects` list in the pack definition.
+
+## 25. Vanilla Content Mode
 
 ```yaml
 content:
@@ -1063,7 +992,7 @@ Vanilla mode should not require mod discovery or modpack management.
 
 It provides the simplest reference implementation for validating the deployment architecture.
 
-## 27. Individual Projects Mode
+## 26. Individual Projects Mode
 
 ```yaml
 content:
@@ -1089,7 +1018,7 @@ The resulting manifest identifies exact software releases and artifacts.
 
 Do not install client-only projects on the dedicated server.
 
-## 28. Upstream Modpack Mode
+## 27. Upstream Modpack Mode
 
 ```yaml
 content:
@@ -1120,7 +1049,7 @@ Where available, the resolver should determine:
 
 The placeholder release identifier must be replaced before successful resolution.
 
-## 29. Managed Modpack Mode
+## 28. Managed Modpack Mode
 
 ```yaml
 content:
@@ -1138,7 +1067,9 @@ The Deployment Pack must not duplicate the entire mod list.
 
 It should reference the managed definition and preserve its exact identity in the deployment lock.
 
-## 30. Extended Modpack Mode
+> **Note:** Under [ADR-0009](../decisions/ADR-0009-worlds-repository-layout.md) (draft), the packwiz pack lives in the server's own folder, `servers/<id>/pack/`, rather than a shared `modpacks/` directory.
+
+## 29. Extended Modpack Mode
 
 ```yaml
 content:
@@ -1167,9 +1098,9 @@ The system must not silently modify upstream modpacks.
 
 Removing or replacing an existing mod may have substantial consequences for world compatibility and gameplay.
 
-Extended modpacks should remain outside the initial MVP unless the implementation can establish reliable reconciliation behavior.
+Extended modpacks should not be built until the implementation can establish reliable reconciliation behavior.
 
-## 31. Additional Content Types
+## 30. Additional Content Types
 
 The content model should support:
 
@@ -1192,25 +1123,27 @@ A shader pack should not be installed on the dedicated server.
 
 # Part X — Server Runtime
 
-## 32. Supported Server Implementations
+## 31. Supported Server Implementations
 
-| Implementation | Purpose | Initial Disposition |
-|---|---|---|
-| Vanilla | Standard Minecraft Java server | Required |
-| Fabric | Lightweight modded environment | Required |
-| Paper | Plugin-based server | Early extension |
-| NeoForge | Modern content-heavy modpacks | Early extension |
-| Forge | Forge-dependent modpacks | Early extension |
-| Purpur | Additional Paper-based configurability | Future |
-| Quilt | Quilt-dependent modpacks | Future |
-| Bedrock Dedicated Server | Native Bedrock gameplay | Future |
-| Velocity | Multi-server proxy environments | Future |
+| Implementation | Purpose |
+|---|---|
+| Vanilla | Standard Minecraft Java server |
+| Fabric | Lightweight modded environment |
+| Paper | Plugin-based server |
+| NeoForge | Modern content-heavy modpacks |
+| Forge | Forge-dependent modpacks |
+| Purpur | Additional Paper-based configurability |
+| Quilt | Quilt-dependent modpacks |
+| Bedrock Dedicated Server | Native Bedrock gameplay |
+| Velocity | Multi-server proxy environments |
+
+[roadmap.md](../roadmap.md) decides which implementations are supported when.
 
 The initial provider should not claim support for every implementation supported by an underlying container image.
 
 Only implemented and validated runtime combinations should be advertised.
 
-## 33. Runtime Requirements
+## 32. Runtime Requirements
 
 The resolved runtime should identify:
 
@@ -1224,7 +1157,7 @@ The resolved runtime should identify:
 - Required supporting software.
 - Container platform requirements.
 
-## 34. Minecraft Version Selection
+## 33. Minecraft Version Selection
 
 A pack may specify an exact Minecraft version:
 
@@ -1248,7 +1181,7 @@ However, approved releases must identify exact game versions.
 
 Do not interpret ordinary deployment as permission to select a newer Minecraft version.
 
-## 35. Runtime Compatibility Constraints
+## 34. Runtime Compatibility Constraints
 
 The environment resolver must identify incompatible combinations.
 
@@ -1267,11 +1200,13 @@ Configuration precedence must not be used to conceal runtime incompatibilities.
 
 # Part XI — Profiles and Configuration Composition
 
-## 36. Reusable Profiles
+## 35. Reusable Profiles
 
 Profiles provide shared configuration defaults.
 
 They should reduce duplication across Deployment Packs.
+
+Profiles are an early extension, introduced once duplication across server definitions is demonstrated; [roadmap §3.2](../roadmap.md#32-early-extensions) decides when. Where profiles live (bundled, in the worlds repository, or both) is not yet decided.
 
 Initial profile types:
 
@@ -1279,7 +1214,7 @@ Initial profile types:
 - Client profiles.
 - Operational profiles.
 
-## 37. Server Profiles
+## 36. Server Profiles
 
 ```text
 profiles/servers/
@@ -1324,7 +1259,7 @@ operations:
 
 Profile values are reusable defaults rather than mandatory settings unless explicitly represented as constraints.
 
-## 38. Client Profiles
+## 37. Client Profiles
 
 Example client profiles:
 
@@ -1340,7 +1275,7 @@ Profiles may reference curated project collections.
 
 Collections must not automatically become installable mod lists without explicit resolution.
 
-## 39. Operational Profiles
+## 38. Operational Profiles
 
 Example operational profiles:
 
@@ -1356,7 +1291,7 @@ Operational profiles describe expected behavior and required capabilities.
 
 They should not directly assume a particular backup or monitoring implementation.
 
-## 40. Configuration Precedence
+## 39. Configuration Precedence
 
 Define an explicit configuration precedence model.
 
@@ -1377,7 +1312,7 @@ Mandatory software requirements, security restrictions, and compatibility constr
 
 They must remain independently enforced.
 
-## 41. Configuration Merge Semantics
+## 40. Configuration Merge Semantics
 
 The implementation must define deterministic merge behavior.
 
@@ -1409,7 +1344,7 @@ Support an explicit removal mechanism for inherited optional entries.
 
 Mandatory incompatible requirements must produce errors.
 
-## 42. Configuration Provenance
+## 41. Configuration Provenance
 
 Resolved configuration should identify where relevant values originated.
 
@@ -1435,7 +1370,7 @@ Provenance is useful for:
 
 The initial implementation may use a separate provenance report rather than embedding metadata beside every configuration value.
 
-## 43. Avoid Unrestricted Inheritance
+## 42. Avoid Unrestricted Inheritance
 
 Do not initially implement arbitrary multi-level pack inheritance.
 
@@ -1447,7 +1382,7 @@ If future requirements justify pack inheritance, introduce bounded, validated be
 
 # Part XII — Container Providers
 
-## 44. Container Provider Model
+## 43. Container Provider Model
 
 A Deployment Pack describes Minecraft requirements independently of a particular container image's configuration syntax.
 
@@ -1466,7 +1401,7 @@ Container Provider
 Docker Compose + Supporting Files
 ```
 
-## 45. Preferred Initial Provider
+## 44. Preferred Initial Provider
 
 **Provider identifier:** `itzg-java`
 
@@ -1484,7 +1419,7 @@ This provider is preferred because it aligns with the existing requirement to de
 
 The implementation must verify the supported behavior of the selected image release rather than assume that all documented features apply to every image tag.
 
-## 46. Future Providers
+## 45. Future Providers
 
 | Provider | Responsibility |
 |---|---|
@@ -1494,11 +1429,11 @@ The implementation must verify the supported behavior of the selected image rele
 | `native-server` | Non-containerized Minecraft server |
 | Additional provider | Environment-specific implementation |
 
-Only the `itzg-java` provider is required for the initial MVP.
+[roadmap.md](../roadmap.md) decides which providers are built when; the first implementation uses `itzg/minecraft-server` only.
 
 Native Bedrock deployments should be implemented separately because their content, configuration, networking, and runtime requirements differ from Java.
 
-## 47. Provider Responsibilities
+## 46. Provider Responsibilities
 
 The container provider must:
 
@@ -1518,7 +1453,7 @@ The container provider must:
 - Report unsupported configuration.
 - Generate deployment instructions.
 
-## 48. Provider Capability Discovery
+## 47. Provider Capability Discovery
 
 Providers should expose machine-readable capability information.
 
@@ -1551,9 +1486,9 @@ capabilities:
 
 This example represents an initial implementation capability declaration.
 
-The provider should advertise only capabilities implemented by the toolkit, even if the underlying Docker image supports additional functionality.
+The provider should advertise only capabilities implemented by the assistant, even if the underlying Docker image supports additional functionality.
 
-## 49. Image Selection
+## 48. Image Selection
 
 Image selection should consider:
 
@@ -1569,7 +1504,7 @@ An image tag may be used during resolution.
 
 A released environment should record the resolved image digest and applicable architecture.
 
-## 50. Provider-Specific Options
+## 49. Provider-Specific Options
 
 Prefer normalized configuration fields.
 
@@ -1606,7 +1541,7 @@ Provider-specific options must:
 
 # Part XIII — Resource Management
 
-## 51. Resource Requirements
+## 50. Resource Requirements
 
 Deployment Packs should express both minimum and recommended resources.
 
@@ -1631,7 +1566,7 @@ Recommended resources represent a proposed starting configuration.
 
 These values should be supported by testing or identified as estimates.
 
-## 52. Resource Categories
+## 51. Resource Categories
 
 | Resource | Purpose |
 |---|---|
@@ -1643,7 +1578,7 @@ These values should be supported by testing or identified as estimates.
 | Temporary storage | Downloads, extraction, generation |
 | Backup storage | Retained recovery copies |
 
-## 53. Resource Validation
+## 52. Resource Validation
 
 Validate that:
 
@@ -1658,7 +1593,7 @@ The provider must translate normalized resource units into valid Docker configur
 
 Do not assume that every Minecraft deployment requires the same resource allocation.
 
-## 54. Resource Recommendations
+## 53. Resource Recommendations
 
 Resource recommendations may vary according to:
 
@@ -1679,7 +1614,7 @@ Resource recommendations should be refined using actual measurements.
 
 # Part XIV — Networking and Storage
 
-## 55. Network Requirements
+## 54. Network Requirements
 
 A Deployment Pack should declare required container-level connectivity.
 
@@ -1701,7 +1636,7 @@ The Deployment Instance determines host-level port mappings.
 
 Generic packs should not contain real host addresses.
 
-## 56. Additional Network Capabilities
+## 55. Additional Network Capabilities
 
 Packs may declare requirements for:
 
@@ -1718,7 +1653,7 @@ Only explicitly required ports should be exposed.
 
 Management and metrics endpoints should remain private unless an authorized deployment configuration specifies otherwise.
 
-## 57. Persistent Storage Requirements
+## 56. Persistent Storage Requirements
 
 ```yaml
 storage:
@@ -1745,7 +1680,9 @@ Examples include:
 
 Storage compatibility must be validated against the selected runtime and deployment environment.
 
-## 58. Persistent State
+Actual host paths are never known to the assistant. They are rendered as variables the consumer supplies ([ADR-0003](../decisions/ADR-0003-consumer-independence.md)).
+
+## 57. Persistent State
 
 Persistent state may include:
 
@@ -1762,7 +1699,7 @@ Persistent state may include:
 
 Persistent state must not be embedded into generic Deployment Pack definitions.
 
-## 59. Storage Protection
+## 58. Storage Protection
 
 Deployment operations must not:
 
@@ -1779,7 +1716,7 @@ Destructive storage operations require separate authorization.
 
 # Part XV — World Management
 
-## 60. World Source
+## 59. World Source
 
 A Deployment Pack should describe the supported method of obtaining its initial world.
 
@@ -1791,7 +1728,7 @@ A Deployment Pack should describe the supported method of obtaining its initial 
 | `restore` | Restore a previously captured backup |
 | `existing` | Reuse an existing instance's world |
 
-## 61. New World Configuration
+## 60. New World Configuration
 
 ```yaml
 world:
@@ -1810,7 +1747,7 @@ A null seed allows the runtime to generate a seed.
 
 The actual generated seed belongs to the deployed instance's state.
 
-## 62. Existing World Import
+## 61. Existing World Import
 
 ```yaml
 world:
@@ -1832,7 +1769,7 @@ World conversion and trimming should use established world-management workflows,
 
 The Deployment Pack system should orchestrate or reference those capabilities rather than implement Minecraft world conversion.
 
-## 63. World Templates
+## 62. World Templates
 
 A reusable pack may optionally reference a world template.
 
@@ -1855,7 +1792,7 @@ World templates should retain:
 
 Templates must not include private production player data.
 
-## 64. Terrain Pre-generation
+## 63. Terrain Pre-generation
 
 Packs may declare terrain pre-generation requirements.
 
@@ -1883,7 +1820,7 @@ Resource requirements and completion status should be recorded.
 
 # Part XVI — Server Configuration
 
-## 65. Configuration Domains
+## 64. Configuration Domains
 
 Deployment Packs may define:
 
@@ -1897,7 +1834,7 @@ Deployment Packs may define:
 - World-generation settings.
 - Logging settings.
 
-## 66. Server Properties
+## 65. Server Properties
 
 Example:
 
@@ -1920,7 +1857,7 @@ A particular property must have one authoritative management mechanism.
 
 Avoid simultaneously configuring the same property through incompatible environment-variable and file-based methods.
 
-## 67. Configuration Ownership
+## 66. Configuration Ownership
 
 Distinguish between managed and runtime-owned configuration.
 
@@ -1936,13 +1873,13 @@ Distinguish between managed and runtime-owned configuration.
 | Secrets | External secret management |
 | Local administrative changes | Explicit ownership policy |
 
-## 68. Managed Configuration Policy
+## 67. Managed Configuration Policy
 
 Supported configuration ownership modes may include:
 
 | Mode | Behavior |
 |---|---|
-| `managed` | Toolkit maintains authoritative configuration |
+| `managed` | Assistant maintains authoritative configuration |
 | `initialize-only` | Apply defaults during initial setup |
 | `merge` | Apply explicitly managed fields |
 | `runtime-owned` | Runtime or operator maintains configuration |
@@ -1955,7 +1892,7 @@ Configuration changes should be explicit and reviewable.
 
 # Part XVII — Client Environment
 
-## 69. Preferred Launcher
+## 68. Preferred Launcher
 
 Prism Launcher is the preferred Minecraft Java client.
 
@@ -1963,7 +1900,7 @@ Deployment Packs should be capable of describing compatible client installations
 
 The system must not assume that every server requires a custom client.
 
-## 70. Client Compatibility Modes
+## 69. Client Compatibility Modes
 
 | Mode | Description |
 |---|---|
@@ -1974,7 +1911,7 @@ The system must not assume that every server requires a custom client.
 | `custom-client` | Explicit required and optional software |
 | `bedrock-crossplay` | Supported Bedrock connectivity |
 
-## 71. Required vs. Optional Client Software
+## 70. Required vs. Optional Client Software
 
 ```yaml
 client:
@@ -2003,7 +1940,7 @@ Recommended software improves the experience but is not necessarily required to 
 
 Optional software must not be installed automatically unless the relevant selection policy permits it.
 
-## 72. Client Artifact Generation
+## 71. Client Artifact Generation
 
 A Deployment Release may contain:
 
@@ -2019,7 +1956,9 @@ Client distribution must consume Hybrid Mod Management's resolved selections.
 
 Do not resolve required shared mods independently for client and server distributions.
 
-## 73. Client Configuration Protection
+The client artifacts built first are listed in [roadmap.md](../roadmap.md).
+
+## 72. Client Configuration Protection
 
 Client updates should preserve user-owned information.
 
@@ -2041,7 +1980,7 @@ The Deployment Pack defines requirements and managed defaults, not ownership of 
 
 # Part XVIII — Resolution and Locking
 
-## 74. Pack Lifecycle
+## 73. Pack Lifecycle
 
 ```text
 Draft Pack
@@ -2079,7 +2018,7 @@ Approved Release
 
 Resolution is distinct from rendering and deployment.
 
-## 75. Pack States
+## 74. Pack States
 
 | State | Meaning |
 |---|---|
@@ -2095,7 +2034,7 @@ States must reflect actual evidence.
 
 A pack must not be marked validated solely because its YAML schema passes.
 
-## 76. Resolution Responsibilities
+## 75. Resolution Responsibilities
 
 The environment resolver must:
 
@@ -2120,7 +2059,7 @@ The environment resolver must:
 
 The resolver should fail clearly when required inputs cannot be resolved.
 
-## 77. Version Selection Policies
+## 76. Version Selection Policies
 
 | Policy | Meaning |
 |---|---|
@@ -2135,7 +2074,7 @@ Floating policies are allowed during pack authoring and explicit update operatio
 
 They must not cause ordinary deployments to silently change versions.
 
-## 78. Deployment Lock
+## 77. Deployment Lock
 
 A Deployment Lock identifies the exact resolved environment.
 
@@ -2200,7 +2139,9 @@ Placeholder values illustrate the intended structure.
 
 They must not be accepted as resolved production values.
 
-## 79. Lock Ownership
+The first lock, `lock.yaml`, records a subset of this structure. It is written to an explicit output path ([ADR-0003](../decisions/ADR-0003-consumer-independence.md)).
+
+## 78. Lock Ownership
 
 The Deployment Lock should reference the exact software selection produced by Hybrid Mod Management.
 
@@ -2216,7 +2157,9 @@ The Deployment Lock adds:
 - Infrastructure requirements.
 - Rendering context.
 
-## 80. Reproducibility Requirements
+> **Note:** Under [ADR-0008](../decisions/ADR-0008-server-mods-from-packwiz.md) (draft), the exact software selection is the server's packwiz pack, so the lock records the pack's index hash rather than separate software manifests.
+
+## 79. Reproducibility Requirements
 
 Where applicable, preserve:
 
@@ -2243,7 +2186,7 @@ A successful lock does not guarantee that external artifacts will remain availab
 
 # Part XIX — Deployment Rendering
 
-## 81. Rendering Responsibilities
+## 80. Rendering Responsibilities
 
 The renderer consumes a resolved environment and generates deployment artifacts.
 
@@ -2261,7 +2204,7 @@ Rendering responsibilities include:
 - Generate deployment instructions.
 - Record generated artifact checksums.
 
-## 82. Docker Compose Example
+## 81. Docker Compose Example
 
 A rendered Java deployment might resemble:
 
@@ -2298,7 +2241,7 @@ This example intentionally illustrates the deployment structure rather than a co
 
 A complete provider must also render the exact loader version, resolved software installation, server properties, health checks, and other required settings using the selected image's documented interfaces.
 
-## 83. Software Installation Mechanisms
+## 82. Software Installation Mechanisms
 
 | Content Type | Preferred Integration |
 |---|---|
@@ -2310,11 +2253,13 @@ A complete provider must also render the exact loader version, resolved software
 | Datapacks | Managed world-content installation |
 | Configuration files | Validated managed files |
 
+> **Note:** [ADR-0008](../decisions/ADR-0008-server-mods-from-packwiz.md) (draft) installs a managed pack's server mods differently: the assistant generates the server's `MODRINTH_PROJECTS` and `MODS` from the pack's metafiles. itzg's `PACKWIZ_URL` is evaluated later.
+
 Installation must respect the existing software lock.
 
 Avoid uncontrolled startup-time updates.
 
-## 84. Deterministic Rendering
+## 83. Deterministic Rendering
 
 Given identical:
 
@@ -2329,10 +2274,12 @@ The renderer should produce semantically identical deployment configuration.
 
 Generated timestamps should not affect configuration identity.
 
-## 85. Generated Deployment Artifacts
+## 84. Generated Deployment Artifacts
+
+Rendered artifacts are written only to the output path supplied by the caller ([ADR-0003](../decisions/ADR-0003-consumer-independence.md)).
 
 ```text
-build/
+<output-dir>/
 └── family-survival/
     ├── pack.yaml
     ├── pack.lock.yaml
@@ -2356,7 +2303,7 @@ Generate only applicable artifacts.
 
 A vanilla-compatible server may not require a client modpack export.
 
-## 86. Deployment Documentation
+## 85. Deployment Documentation
 
 Generated documentation should describe:
 
@@ -2382,7 +2329,9 @@ The documentation should be sufficient for an administrator to deploy the releas
 
 # Part XX — Deployment Releases
 
-## 87. Release Definition
+Separate releases are a later extension; [roadmap §3.3](../roadmap.md#33-later-extensions) decides when they are built.
+
+## 86. Release Definition
 
 A Deployment Release is an immutable, versioned bundle containing a resolved environment and its generated artifacts.
 
@@ -2400,10 +2349,12 @@ A release should include:
 - Deployment instructions.
 - Known limitations.
 
-## 88. Release Organization
+## 87. Release Organization
+
+Releases are written to an explicit output path or external storage, never into either repository by default ([ADR-0003](../decisions/ADR-0003-consumer-independence.md); [architecture §20](system-architecture.md#20-ownership-model)).
 
 ```text
-releases/
+<release-output>/
 └── family-survival/
     ├── 1.0.0/
     │   ├── pack.yaml
@@ -2425,7 +2376,7 @@ Release storage may use:
 
 Do not require committing large generated binaries into the source repository.
 
-## 89. Release Versioning
+## 88. Release Versioning
 
 Use semantic versioning as the default release convention.
 
@@ -2439,7 +2390,7 @@ Minecraft upgrades and major mod changes may require a major release.
 
 Compatibility expectations must be documented rather than inferred solely from the version number.
 
-## 90. Release Immutability
+## 89. Release Immutability
 
 Once approved and published:
 
@@ -2454,7 +2405,9 @@ Changes require a new release or an explicitly versioned correction.
 
 # Part XXI — Deployment Instances
 
-## 91. Instance Definition
+[roadmap.md](../roadmap.md) decides when separate instances are built. Until then there is no separate instance: `server.yaml` declares values such as the port once, and host-specific values such as data paths stay variables the consumer supplies ([ADR-0003](../decisions/ADR-0003-consumer-independence.md)).
+
+## 90. Instance Definition
 
 A Deployment Instance represents a particular installation of a Deployment Release.
 
@@ -2466,14 +2419,14 @@ It supplies environment-specific configuration.
 | Recommended CPU | Allocated CPU |
 | Recommended memory | Allocated memory |
 | Container ports | Host port mappings |
-| Persistent storage requirements | Actual storage locations |
+| Persistent storage requirements | Storage selection; host paths supplied by the consumer |
 | Integration requirements | Selected operational providers |
 | Generic configuration | Instance overrides |
 | No private credentials | External secret references |
-| No private hostnames | Actual target references |
+| No private hostnames | Still no hostnames; host-specific values stay consumer-supplied variables ([ADR-0003](../decisions/ADR-0003-consumer-independence.md)) |
 | No gameplay state | Persistent world and player state |
 
-## 92. Instance Example
+## 91. Instance Example
 
 ```yaml
 schema_version: 1
@@ -2489,9 +2442,6 @@ deployment:
 
   project_name: family-survival-primary
 
-  target:
-    ref: minecraft-host
-
 resources:
   cpu: 4
   memory: 8GiB
@@ -2505,7 +2455,7 @@ storage:
   volumes:
     minecraft-data:
       type: bind
-      source: /srv/minecraft/family-survival
+      source: "${FAMILY_SURVIVAL_DATA_DIR}"   # supplied by the consumer
 
 configuration:
   server_properties:
@@ -2533,9 +2483,9 @@ approvals:
 
 This is an illustrative environment-specific configuration.
 
-Secret and target references require integration with the actual infrastructure environment.
+Instance values, if instances are introduced, live in the worlds repository. They never name a host or a host path: secret references and host-specific variables are resolved by the consumer ([ADR-0003](../decisions/ADR-0003-consumer-independence.md)).
 
-## 93. Instance Overrides
+## 92. Instance Overrides
 
 Instance overrides should be constrained.
 
@@ -2556,7 +2506,7 @@ Overrides affecting resolved software or runtime identities should require a new
 
 An instance must not silently become a materially different Deployment Pack.
 
-## 94. Instance Inventory
+## 93. Instance Inventory
 
 Future instance management may track:
 
@@ -2575,13 +2525,13 @@ Future instance management may track:
 
 The initial implementation does not require a centralized instance database.
 
-Instance configuration and deployment records may be maintained through YAML and existing infrastructure inventory.
+Instance configuration and deployment records may be maintained as YAML in the worlds repository ([architecture Part XI](system-architecture.md#part-xi--environment-and-instance-inventory)).
 
 ---
 
 # Part XXII — Deployment Planning and Execution
 
-## 95. Deployment Modes
+## 94. Deployment Modes
 
 The system should distinguish planning from execution.
 
@@ -2598,11 +2548,11 @@ The system should distinguish planning from execution.
 | Rollback | Restore an approved previous state |
 | Remove | Remove an instance while protecting persistent data |
 
-The initial implementation should prioritize resolve, render, validate, and test.
+[roadmap.md](../roadmap.md) decides which modes are built when.
 
-Production orchestration may be introduced after these capabilities are reliable.
+The assistant's part of Deploy, Upgrade, Rollback, and Remove ends at a plan and rendered artifacts. Applying them to a host is done by the consumer with standard tooling ([ADR-0003](../decisions/ADR-0003-consumer-independence.md); [architecture §27](system-architecture.md#27-deployment-artifacts-remain-independent)).
 
-## 96. Deployment Plan
+## 95. Deployment Plan
 
 A deployment plan should report:
 
@@ -2625,7 +2575,7 @@ A deployment plan should report:
 
 A deployment plan must not itself modify production infrastructure.
 
-## 97. Deployment Execution Requirements
+## 96. Deployment Execution Requirements
 
 Before applying a production deployment:
 
@@ -2641,21 +2591,19 @@ Before applying a production deployment:
 - Review destructive changes.
 - Record the approved deployment plan.
 
-Production execution should consume a validated plan.
+Production execution should consume a validated plan. The plan records these checks; the consumer applies it ([ADR-0003](../decisions/ADR-0003-consumer-independence.md)).
 
-## 98. Manual Deployment Support
+## 97. Manual Deployment Support
 
-Generated Docker Compose artifacts must remain usable without the toolkit.
-
-An administrator should be able to inspect the generated configuration, supply required environment-specific values, and execute standard Docker Compose operations.
-
-The toolkit should not become a mandatory proprietary runtime dependency.
+See [architecture §27 Deployment Artifacts Remain Independent](system-architecture.md#27-deployment-artifacts-remain-independent).
 
 ---
 
 # Part XXIII — Operational Integrations
 
-## 99. Provider-Independent Integration Model
+Integrations are expressed as requirements the assistant can validate and record. They never tie the assistant to a particular consumer's hosts, schedulers, or panels ([ADR-0003](../decisions/ADR-0003-consumer-independence.md)).
+
+## 98. Provider-Independent Integration Model
 
 Deployment Packs should describe operational requirements without embedding assumptions about particular infrastructure products.
 
@@ -2697,7 +2645,7 @@ integrations:
 
 The Deployment Instance selects the concrete providers.
 
-## 100. Integration Provider Examples
+## 99. Integration Provider Examples
 
 | Capability | Possible Implementations |
 |---|---|
@@ -2712,7 +2660,7 @@ The Deployment Instance selects the concrete providers.
 
 The pack should not require a specific implementation unless its functionality genuinely depends on that implementation.
 
-## 101. Lifecycle Hooks
+## 100. Lifecycle Hooks
 
 Hooks allow operational integrations to react to deployment lifecycle events.
 
@@ -2733,9 +2681,9 @@ Hooks allow operational integrations to react to deployment lifecycle events.
 
 The initial system should define lifecycle contracts without requiring a comprehensive hook execution framework.
 
-## 102. Hook Registration
+## 101. Hook Registration
 
-Hooks should be registered implementations rather than arbitrary shell commands embedded in packs.
+Hooks should be registered implementations rather than arbitrary shell commands embedded in packs. Pack definitions are declarative and untrusted until validated ([architecture §26](system-architecture.md#26-deployment-pack-sources)).
 
 Example:
 
@@ -2756,7 +2704,7 @@ The selected provider implements the action.
 
 The pack declares that the action is required.
 
-## 103. Hook Execution Requirements
+## 102. Hook Execution Requirements
 
 Hooks should be:
 
@@ -2772,9 +2720,9 @@ Required hook failures must prevent the deployment from being reported as fully 
 
 Optional hook failures should produce explicit warnings.
 
-## 104. Initial Integration Scope
+## 103. Integration Approach
 
-For the MVP:
+The first integration work should:
 
 - Define integration requirement schemas.
 - Define lifecycle event contracts.
@@ -2785,11 +2733,13 @@ Implement concrete integrations only when needed by actual deployments.
 
 Avoid recreating a general-purpose infrastructure automation framework.
 
+[roadmap.md](../roadmap.md) decides when integrations are built.
+
 ---
 
 # Part XXIV — Verification and Validation
 
-## 105. Validation Layers
+## 104. Validation Layers
 
 | Layer | Responsibility |
 |---|---|
@@ -2807,7 +2757,7 @@ Avoid recreating a general-purpose infrastructure automation framework.
 
 Each layer provides a different level of confidence.
 
-## 106. Static Validation
+## 105. Static Validation
 
 Static validation should identify:
 
@@ -2827,7 +2777,7 @@ Static validation should identify:
 - Unresolved required software.
 - Invalid deployment locks.
 
-## 107. Rendering Validation
+## 106. Rendering Validation
 
 Generated deployment artifacts should be validated using appropriate tools.
 
@@ -2847,7 +2797,7 @@ The renderer should verify:
 
 Environment-specific placeholders may remain in reusable artifacts when explicitly documented and validated before instance deployment.
 
-## 108. Isolated Test Deployment
+## 107. Isolated Test Deployment
 
 A test deployment should use disposable world data and isolated resources.
 
@@ -2870,7 +2820,7 @@ Suggested procedure:
 15. Stop the test environment cleanly.
 16. Record results.
 
-## 109. Runtime Acceptance Levels
+## 108. Runtime Acceptance Levels
 
 | Level | Description |
 |---|---|
@@ -2885,7 +2835,7 @@ Suggested procedure:
 
 Do not collapse these levels into a single ambiguous claim of compatibility.
 
-## 110. Validation Report Example
+## 109. Validation Report Example
 
 ```yaml
 schema_version: 1
@@ -2935,7 +2885,7 @@ If client connection or backup integration is required, an untested result must 
 
 This report is illustrative and does not represent an executed deployment.
 
-## 111. Validation Evidence
+## 110. Validation Evidence
 
 Retain applicable evidence:
 
@@ -2961,7 +2911,7 @@ A successful test of one release must not automatically validate another release
 
 # Part XXV — Upgrade and Rollback Management
 
-## 112. Upgrade Principles
+## 111. Upgrade Principles
 
 Minecraft upgrades may affect both executable software and persistent world data.
 
@@ -2969,7 +2919,7 @@ Upgrades must be treated as controlled changes rather than ordinary container re
 
 Do not automatically update production Minecraft installations to the latest available version.
 
-## 113. Upgrade Workflow
+## 112. Upgrade Workflow
 
 ```text
 Inspect Current Release
@@ -3002,7 +2952,7 @@ Deploy Updated Release
 Validate Updated Environment
 ```
 
-## 114. Upgrade Plan Contents
+## 113. Upgrade Plan Contents
 
 An upgrade plan should identify:
 
@@ -3021,7 +2971,7 @@ An upgrade plan should identify:
 - Backup requirements.
 - Rollback limitations.
 
-## 115. Mod Removal Risks
+## 114. Mod Removal Risks
 
 Removing mods may invalidate existing world content.
 
@@ -3037,7 +2987,7 @@ Potential consequences include:
 
 The system should flag removal of world-affecting software as a potentially destructive operation.
 
-## 116. Rollback Requirements
+## 115. Rollback Requirements
 
 Rollback must account for:
 
@@ -3054,9 +3004,9 @@ The previous runtime must not be started against incompatible upgraded world dat
 
 Restore the appropriate recovery point when required.
 
-## 117. Release Comparison
+## 116. Release Comparison
 
-The toolkit should provide a structured release comparison.
+The assistant should provide a structured release comparison.
 
 Example output categories:
 
@@ -3086,7 +3036,7 @@ The comparison should support both human-readable and machine-readable output.
 
 # Part XXVI — Agent Skills
 
-## 118. Recommended Deployment Skills
+## 117. Recommended Deployment Skills
 
 | Skill | Responsibility |
 |---|---|
@@ -3101,9 +3051,9 @@ The comparison should support both human-readable and machine-readable output.
 
 These are proposed logical skill boundaries.
 
-The implementation may consolidate overlapping responsibilities into fewer skills.
+The implementation may consolidate overlapping responsibilities into fewer skills. The skill collection is defined in [design/agentic-skills.md](agentic-skills.md), which groups these responsibilities into `minecraft-deployment-pack-management` and `minecraft-server-management`. [roadmap.md](../roadmap.md) decides which skills are built when.
 
-## 119. Deployment Pack Discovery Skill
+## 118. Deployment Pack Discovery Skill
 
 The discovery skill should help an agent locate suitable existing Deployment Packs.
 
@@ -3122,7 +3072,7 @@ It should consider:
 
 Existing validated packs should be considered before creating new pack definitions.
 
-## 120. Deployment Pack Design Skill
+## 119. Deployment Pack Design Skill
 
 The design skill should guide agents through:
 
@@ -3145,7 +3095,7 @@ The design skill should guide agents through:
 
 The skill must distinguish research findings from proposed design decisions.
 
-## 121. Deployment Pack Design Example
+## 120. Deployment Pack Design Example
 
 Example request:
 
@@ -3167,7 +3117,7 @@ The agent should:
 
 The agent should not merely return a list of mods.
 
-## 122. Deployment Skill Requirements
+## 121. Deployment Skill Requirements
 
 Deployment skills should:
 
@@ -3186,11 +3136,11 @@ Deployment skills should:
 
 # Part XXVII — CLI and Programmatic Interfaces
 
-## 123. Shared Implementation
+## 122. Shared Implementation
 
-Core functionality should reside in a shared library.
+Core functionality should reside in the shared `minecraft_assistant` package ([architecture §23](system-architecture.md#23-implementation-structure)).
 
-The Deployment Pack implementation should reuse the Hybrid Mod Management library.
+The Deployment Pack implementation should reuse the Hybrid Mod Management modules.
 
 Do not implement separate repository clients inside deployment tooling.
 
@@ -3210,43 +3160,45 @@ The library should support:
 - Deployment planning.
 - Validation reporting.
 
-## 124. Proposed CLI
+## 123. Proposed CLI
 
-Use the existing provisional toolkit executable name, `mctoolkit`, until a final name is selected.
+The executable is `minecraft-assistant` ([ADR-0006](../decisions/ADR-0006-cli-name.md)). Commands follow the [CLI conventions](system-architecture.md#cli-conventions).
+
+> **Note:** The roadmap drives the server definition through a `server` group (`server render <id> --output <dir>`, `server test <id>`) and uses `pack` for packwiz operations ([roadmap §2.5](../roadmap.md#25-milestones), M1, M2 and M4). The `pack` commands below predate that split. Top-level command grouping is still to be recorded as a decision ([CLI conventions](system-architecture.md#cli-conventions)).
 
 ### Pack Discovery
 
 ```bash
-mctoolkit pack list
+minecraft-assistant pack list
 ```
 
 ```bash
-mctoolkit pack search \
+minecraft-assistant pack search \
   --category survival \
   --edition java
 ```
 
 ```bash
-mctoolkit pack show family-survival
+minecraft-assistant pack show family-survival
 ```
 
 ### Pack Validation
 
 ```bash
-mctoolkit pack validate family-survival
+minecraft-assistant pack validate family-survival
 ```
 
 ### Pack Resolution
 
 ```bash
-mctoolkit pack resolve family-survival \
+minecraft-assistant pack resolve family-survival \
   --output pack.lock.yaml
 ```
 
 ### Pack Rendering
 
 ```bash
-mctoolkit pack render family-survival \
+minecraft-assistant pack render family-survival \
   --lock pack.lock.yaml \
   --output ./build/family-survival
 ```
@@ -3254,19 +3206,19 @@ mctoolkit pack render family-survival \
 ### Pack Testing
 
 ```bash
-mctoolkit pack test \
+minecraft-assistant pack test \
   ./build/family-survival
 ```
 
 ### Release Management
 
 ```bash
-mctoolkit release create family-survival \
+minecraft-assistant release create family-survival \
   --build ./build/family-survival
 ```
 
 ```bash
-mctoolkit release compare \
+minecraft-assistant release compare \
   family-survival@1.0.0 \
   family-survival@1.1.0
 ```
@@ -3274,65 +3226,48 @@ mctoolkit release compare \
 ### Instance Validation
 
 ```bash
-mctoolkit instance validate \
+minecraft-assistant instance validate \
   ./instances/family-survival-primary.yaml
 ```
 
 ### Instance Rendering
 
 ```bash
-mctoolkit instance render \
+minecraft-assistant instance render \
   ./instances/family-survival-primary.yaml
 ```
 
 ### Deployment Planning
 
 ```bash
-mctoolkit instance plan \
+minecraft-assistant instance plan \
   ./instances/family-survival-primary.yaml
 ```
 
-### Future Authorized Execution
+### Execution
 
-```bash
-mctoolkit instance deploy \
-  ./instances/family-survival-primary.yaml
-```
-
-```bash
-mctoolkit instance upgrade \
-  ./instances/family-survival-primary.yaml \
-  --release 1.1.0
-```
-
-```bash
-mctoolkit instance rollback \
-  ./instances/family-survival-primary.yaml \
-  --release 1.0.0
-```
+Applying a plan to a host (deploy, upgrade, rollback) is done by the consumer with standard tooling, not by the assistant ([ADR-0003](../decisions/ADR-0003-consumer-independence.md)).
 
 These commands are proposed interfaces, not existing implementations.
 
-The implementation agent should establish consistent command naming with the Hybrid Mod Management system.
+Command naming should be consistent with the Hybrid Mod Management commands.
 
-## 125. CLI Requirements
+## 124. CLI Requirements
 
-- Human-readable output by default.
-- Structured JSON output where applicable.
-- Non-interactive operation.
-- Meaningful exit codes.
+General CLI behavior (output streams, `--json`, exit codes, non-interactive operation, refusals) follows the [CLI conventions](system-architecture.md#cli-conventions). Deployment commands additionally require:
+
 - Explicit errors.
 - Source provenance.
-- Predictable artifact locations.
+- Artifacts written only to an explicitly supplied output path ([ADR-0003](../decisions/ADR-0003-consumer-independence.md)).
 - Dry-run support.
 - No implicit production deployment.
 - No implicit version upgrades.
 - No embedded credentials.
 - Explicit reporting of unresolved requirements.
 
-## 126. MCP Integration
+## 125. MCP Integration
 
-MCP is optional and outside the initial implementation scope.
+MCP is optional and a later extension ([roadmap §3.3](../roadmap.md#33-later-extensions)).
 
 A future MCP server may expose:
 
@@ -3346,7 +3281,7 @@ A future MCP server may expose:
 - Instance status.
 - Validation report retrieval.
 
-MCP must reuse the existing library.
+MCP must reuse the existing package.
 
 Initially, expose read-only and planning operations before introducing privileged execution.
 
@@ -3354,7 +3289,7 @@ Initially, expose read-only and planning operations before introducing privilege
 
 # Part XXVIII — Security and Operational Boundaries
 
-## 127. Software Supply Chain
+## 126. Software Supply Chain
 
 Minecraft mods, plugins, server implementations, container images, and installers may execute arbitrary code within their assigned environments.
 
@@ -3372,7 +3307,7 @@ Required considerations include:
 - Controlled updates.
 - Independent backups.
 
-## 128. Secret Management
+## 127. Secret Management
 
 Secrets must not be committed to:
 
@@ -3387,9 +3322,9 @@ Secrets must not be committed to:
 
 Deployment Instances may reference externally managed secrets.
 
-The actual secret-resolution mechanism belongs to the deployment environment.
+The actual secret-resolution mechanism belongs to the deployment environment. See also [architecture §103](system-architecture.md#103-secret-management).
 
-## 129. Authentication and Network Security
+## 128. Authentication and Network Security
 
 Default private-server configurations should prefer:
 
@@ -3404,7 +3339,7 @@ Default private-server configurations should prefer:
 
 Any exceptions must be intentional and validated.
 
-## 130. EULA Acceptance
+## 129. EULA Acceptance
 
 The system must require explicit Minecraft EULA acceptance from the operator.
 
@@ -3412,7 +3347,7 @@ Do not automatically accept the EULA on behalf of the operator.
 
 The acceptance state belongs to the deployment context rather than a generic public pack definition.
 
-## 131. Container Security
+## 130. Container Security
 
 Container deployments should:
 
@@ -3427,7 +3362,9 @@ Container deployments should:
 
 Provider-specific user and filesystem permission settings should be validated rather than applied blindly.
 
-## 132. Destructive Operations
+Pack definitions cannot authorize privileged containers or arbitrary host mounts ([architecture §26](system-architecture.md#26-deployment-pack-sources)).
+
+## 131. Destructive Operations
 
 The following require independent authorization:
 
@@ -3447,7 +3384,7 @@ Agent instructions do not constitute technical enforcement.
 
 # Part XXIX — Observability
 
-## 133. Deployment Operation Records
+## 132. Deployment Operation Records
 
 Record structured information about deployment operations.
 
@@ -3469,7 +3406,7 @@ Record structured information about deployment operations.
 | Result | Record operation outcome |
 | Validation status | Record verification outcome |
 
-## 134. Suggested Metrics
+## 133. Suggested Metrics
 
 Potential metrics include:
 
@@ -3488,9 +3425,9 @@ Potential metrics include:
 - CPU utilization.
 - Minecraft tick performance.
 
-The toolkit should integrate with existing observability providers rather than require a new monitoring platform.
+The assistant should integrate with existing observability providers rather than require a new monitoring platform.
 
-## 135. Configuration Drift
+## 134. Configuration Drift
 
 A future drift-detection capability may compare:
 
@@ -3509,7 +3446,7 @@ Runtime-generated files and user-owned configuration must be excluded from inapp
 
 # Part XXX — Reference Deployment Packs
 
-## 136. Initial Pack Catalog
+## 135. Initial Pack Catalog
 
 The initial pack catalog should contain a manageable number of representative environments.
 
@@ -3526,9 +3463,9 @@ The initial pack catalog should contain a manageable number of representative en
 | Managed Modpack Example | Demonstrate packwiz integration | Compatible loader |
 | Upstream Modpack Example | Demonstrate third-party distribution | Inherited runtime |
 
-Not all packs must be implemented during the MVP.
+These are bundled reference definitions (`core:`), which stay few; gameplay-specific packs belong in worlds repositories ([architecture §26](system-architecture.md#26-deployment-pack-sources)). [roadmap.md](../roadmap.md) decides which are built when.
 
-## 137. Reference Pack A — Vanilla Survival
+## 136. Reference Pack A — Vanilla Survival
 
 ### Purpose
 
@@ -3559,7 +3496,7 @@ Validates:
 
 This should be the first successfully implemented pack.
 
-## 138. Reference Pack B — Fabric Performance
+## 137. Reference Pack B — Fabric Performance
 
 ### Purpose
 
@@ -3588,7 +3525,7 @@ Validates:
 
 The exact content must be independently resolved and tested.
 
-## 139. Reference Pack C — Managed Modpack
+## 138. Reference Pack C — Managed Modpack
 
 ### Purpose
 
@@ -3605,7 +3542,7 @@ Validates:
 - Prism Launcher compatibility.
 - Reproducible deployment releases.
 
-## 140. Reference Pack D — Paper Crossplay
+## 139. Reference Pack D — Paper Crossplay
 
 ### Purpose
 
@@ -3633,7 +3570,7 @@ Validates:
 
 This should follow the initial validated Java and Fabric deployments.
 
-## 141. Reference Pack E — Creative Workshop
+## 140. Reference Pack E — Creative Workshop
 
 ### Purpose
 
@@ -3657,7 +3594,7 @@ Validates:
 - Optional client features.
 - Managed configuration.
 
-## 142. Reference Pack F — Upstream Modpack
+## 141. Reference Pack F — Upstream Modpack
 
 ### Purpose
 
@@ -3685,233 +3622,40 @@ Select a representative modpack with accessible, authorized server distribution 
 
 ---
 
-# Part XXXI — Implementation Specification
+# Part XXXI — Delivery and Implementation
 
-## 143. MVP Scope
+## 142. Delivery Scope
 
-| Component | MVP Requirement |
-|---|---|
-| Deployment Pack schema | Required |
-| Deployment Instance schema | Required |
-| Deployment Lock schema | Required |
-| Pack discovery | Required |
-| Basic server profiles | Required |
-| Basic client profiles | Required |
-| Configuration composition | Required |
-| Hybrid Mod Management integration | Required |
-| Runtime resolution | Required |
-| Container image resolution | Required |
-| itzg Java provider | Required |
-| Docker Compose rendering | Required |
-| Vanilla content mode | Required |
-| Individual-project content mode | Required |
-| Managed modpack mode | Required |
-| Upstream modpack mode | Early extension |
-| Server startup smoke tests | Required |
-| Validation reports | Required |
-| Basic release packaging | Required |
-| Agent Skills | Required |
-| Instance rendering | Required |
-| Production deployment orchestration | Deferred |
-| Comprehensive hook execution | Deferred |
-| Native Bedrock deployment | Deferred |
-| Advanced pack inheritance | Deferred |
-| Centralized instance database | Deferred |
-| MCP server | Deferred |
-| Graphical interface | Deferred |
+This document describes the full intended capability. It does not define delivery scope.
 
-## 144. Preferred Implementation Technologies
+What is built, in what order, and when it counts as done is defined only in [roadmap.md](../roadmap.md) ([ADR-0013](../decisions/ADR-0013-world-workflows-first.md), [ADR-0007](../decisions/ADR-0007-single-roadmap.md)):
+
+- MVP scope, milestones, and Definition of Done: [roadmap §2](../roadmap.md#2-mvp).
+- Profiles, releases, instances, additional providers, and other extensions: [roadmap §3](../roadmap.md#3-after-the-mvp).
+- Open decisions and investigations: [roadmap §4](../roadmap.md#4-open-decisions-and-investigations).
+
+## 143. Implementation Technologies
+
+The language, project tooling, CLI framework, data models, and supporting libraries are fixed by [ADR-0005](../decisions/ADR-0005-python-stack.md) and [architecture §23](system-architecture.md#23-implementation-structure). Rendering serializes Python data structures to YAML; there is no templating engine.
+
+Component-specific choices:
 
 | Responsibility | Preferred Technology |
 |---|---|
-| Implementation language | Python or existing toolkit language |
-| Structured configuration | YAML |
-| Schema validation | JSON Schema |
-| Data models | Existing shared data-model library |
 | Software resolution | Hybrid Mod Management |
 | Managed modpacks | packwiz |
 | Container execution | Docker |
 | Deployment artifacts | Docker Compose |
-| Templates | Jinja2 where necessary |
-| CLI | Existing toolkit CLI framework |
-| Testing | pytest or existing test framework |
-| Version control | Git |
 | Preferred Java container | itzg/minecraft-server |
 | Preferred Java client | Prism Launcher |
 
-Reuse the technologies selected for the Hybrid Mod Management implementation.
-
-Do not introduce separate frameworks for equivalent responsibilities.
-
-## 145. Implementation Phase 1 — Domain Foundations
-
-### Deliverables
-
-- Pack schema.
-- Instance schema.
-- Lock schema.
-- Profile schema.
-- Pack loader.
-- Reference validation.
-- Pack discovery.
-- Minimal reference pack.
-
-### Acceptance Criteria
-
-- Valid packs load successfully.
-- Invalid packs produce actionable errors.
-- Pack references are validated.
-- Generic pack definitions contain no private infrastructure configuration.
-- Vanilla Survival can be represented declaratively.
-
-## 146. Implementation Phase 2 — Profiles and Composition
-
-### Deliverables
-
-- Server profiles.
-- Client profiles.
-- Operational profiles.
-- Deterministic merge behavior.
-- Configuration provenance.
-- Override validation.
-
-### Acceptance Criteria
-
-- Referenced profiles resolve successfully.
-- Configuration precedence is documented.
-- Equivalent inputs produce equivalent effective configuration.
-- Mandatory constraints cannot be silently overridden.
-- Invalid merges produce explicit errors.
-
-## 147. Implementation Phase 3 — Runtime and Software Resolution
-
-### Deliverables
-
-- Hybrid Mod Management adapter.
-- Runtime-selection logic.
-- Minecraft version resolution.
-- Loader resolution.
-- Client/server content integration.
-- Managed modpack integration.
-- Deployment Lock generation.
-
-### Acceptance Criteria
-
-- Exact runtime identities can be recorded.
-- Resolved software selections are reused.
-- Required dependency conflicts prevent release.
-- Client-only software is excluded from server manifests.
-- Unknown required compatibility prevents successful resolution.
-- Resolution produces a structured immutable lock.
-
-## 148. Implementation Phase 4 — Container Provider and Rendering
-
-### Deliverables
-
-- itzg Java provider.
-- Image resolution.
-- Provider capability declarations.
-- Environment configuration translation.
-- Docker Compose generation.
-- Storage configuration.
-- Network configuration.
-- Resource configuration.
-- Deployment documentation.
-
-### Acceptance Criteria
-
-- Generated Compose files validate.
-- Container identities match the deployment lock.
-- Runtime settings match resolved requirements.
-- Software installation respects resolved selections.
-- Required storage is configured.
-- No secrets are committed.
-- EULA acceptance remains explicit.
-
-## 149. Implementation Phase 5 — Deployment Testing
-
-### Deliverables
-
-- Disposable deployment environments.
-- Server startup smoke tests.
-- Log inspection.
-- Software inventory verification.
-- Validation reporting.
-- Artifact checksums.
-- Cleanup procedures.
-
-### Acceptance Criteria
-
-- Vanilla Survival starts successfully.
-- Fabric Performance starts successfully.
-- Required software loading is verified.
-- Tests use isolated world data.
-- Failed startup produces actionable evidence.
-- Validation reports distinguish tested and untested functionality.
-
-## 150. Implementation Phase 6 — Releases and Instances
-
-### Deliverables
-
-- Immutable release packaging.
-- Release manifests.
-- Instance validation.
-- Instance-specific rendering.
-- Release comparison.
-- Deployment planning.
-
-### Acceptance Criteria
-
-- A validated pack can produce a versioned release.
-- Multiple instances can consume the same release.
-- Instance overrides do not modify locked software unexpectedly.
-- Release comparisons identify relevant changes.
-- Generated artifacts support manual deployment.
-
-## 151. Implementation Phase 7 — Agent Skills
-
-### Deliverables
-
-- Pack discovery skill.
-- Pack design skill.
-- Pack management skill.
-- Deployment resolution guidance.
-- Deployment validation guidance.
-- Upgrade and recovery guidance.
-
-### Acceptance Criteria
-
-- An agent can discover an existing pack.
-- An agent can generate a valid draft pack.
-- An agent can reuse Hybrid Mod Management capabilities.
-- An agent can resolve and render a deployment.
-- An agent can interpret validation failures.
-- Skills remain independent of specific infrastructure.
-
-## 152. Implementation Phase 8 — Operational Extensions
-
-Future work may include:
-
-- Production deployment orchestration.
-- Backup integration providers.
-- Monitoring integration providers.
-- DNS integration providers.
-- Additional container providers.
-- Native Bedrock support.
-- Extended modpack support.
-- Automated upgrade proposals.
-- Drift detection.
-- Deployment inventory.
-- MCP integration.
-- Additional reference packs.
-
-These are extensions rather than initial implementation prerequisites.
+Do not introduce separate frameworks for responsibilities the shared package already covers.
 
 ---
 
 # Part XXXII — Testing Requirements
 
-## 153. Unit Tests
+## 144. Unit Tests
 
 Cover:
 
@@ -3930,7 +3674,7 @@ Cover:
 - Instance overrides.
 - Release comparison.
 
-## 154. Integration Tests
+## 145. Integration Tests
 
 Cover applicable integrations:
 
@@ -3949,7 +3693,7 @@ Network- or credential-dependent tests should report their prerequisites.
 
 Do not substitute mocked API responses for claims of successful live integration.
 
-## 155. Negative Tests
+## 146. Negative Tests
 
 Verify that the system rejects or reports:
 
@@ -3968,7 +3712,7 @@ Verify that the system rejects or reports:
 - Unresolved mandatory requirements.
 - Missing approval for destructive operations.
 
-## 156. Reproducibility Tests
+## 147. Reproducibility Tests
 
 Verify:
 
@@ -3981,7 +3725,7 @@ Verify:
 - No automatic version changes during ordinary deployment.
 - Reuse of a release across multiple instance configurations.
 
-## 157. Security Tests
+## 148. Security Tests
 
 Verify:
 
@@ -3998,7 +3742,9 @@ Verify:
 
 # Part XXXIII — End-to-End Acceptance Criteria
 
-## 158. Acceptance Scenario A — Vanilla Deployment
+These scenarios describe acceptance of the full capability. The acceptance criteria for what is being built now are the milestones and Definition of Done in [roadmap §2](../roadmap.md#2-mvp). Scenarios involving releases or instances depend on later extensions ([roadmap §3.3](../roadmap.md#33-later-extensions)).
+
+## 149. Acceptance Scenario A — Vanilla Deployment
 
 The implementation must demonstrate:
 
@@ -4014,7 +3760,7 @@ The implementation must demonstrate:
 10. Generate validation evidence.
 11. Package a release.
 
-## 159. Acceptance Scenario B — Modded Deployment
+## 150. Acceptance Scenario B — Modded Deployment
 
 The implementation must demonstrate:
 
@@ -4030,7 +3776,7 @@ The implementation must demonstrate:
 10. Generate a compatible client manifest.
 11. Record validation evidence.
 
-## 160. Acceptance Scenario C — Managed Modpack
+## 151. Acceptance Scenario C — Managed Modpack
 
 The implementation must demonstrate:
 
@@ -4047,7 +3793,7 @@ Client runtime testing should be performed where the required installation and a
 
 If client execution cannot be tested, the validation report must identify that limitation.
 
-## 161. Acceptance Scenario D — Reusable Instances
+## 152. Acceptance Scenario D — Reusable Instances
 
 The implementation must demonstrate deploying or rendering the same release for two distinct instance configurations.
 
@@ -4064,7 +3810,7 @@ Example:
 
 The generic Deployment Release remains unchanged.
 
-## 162. Acceptance Scenario E — Upgrade Planning
+## 153. Acceptance Scenario E — Upgrade Planning
 
 The implementation must demonstrate:
 
@@ -4077,62 +3823,15 @@ The implementation must demonstrate:
 - Identifying required client updates.
 - Producing a non-destructive upgrade plan.
 
-Automated production upgrade execution is not required for the MVP.
-
-## 163. Definition of Done
-
-The MVP is complete when:
-
-- Deployment Packs can be authored and discovered.
-- Packs can be schema-validated.
-- Profiles compose deterministically.
-- Hybrid Mod Management integration functions.
-- Exact software selections can be consumed.
-- Runtime identities can be resolved.
-- Container image identities can be resolved.
-- Deployment Locks can be generated.
-- Valid Docker Compose deployments can be rendered.
-- Vanilla and Fabric reference deployments pass required startup tests.
-- Managed modpack integration is demonstrated.
-- Client requirements can be generated.
-- Deployment Releases can be packaged.
-- Multiple instances can consume the same release.
-- Instance overrides are validated.
-- Agent Skills can use the implemented functionality.
-- Automated tests cover critical operations.
-- Known limitations are documented.
-- The implementation does not require production deployment orchestration.
+Applying the upgrade to a host is the consumer's responsibility ([ADR-0003](../decisions/ADR-0003-consumer-independence.md)).
 
 ---
 
 # Part XXXIV — Implementation Agent Instructions
 
-## 164. Required Implementation Approach
+General instructions for implementation agents are in [design/directive.md](directive.md). Build order is defined by the milestones in [roadmap §2.5](../roadmap.md#25-milestones). The constraints below are specific to this component.
 
-The implementation agent should:
-
-1. Review the existing Minecraft repository.
-2. Review the Hybrid Mod Management design.
-3. Identify existing implemented capabilities.
-4. Reuse existing shared models and tooling.
-5. Establish minimal versioned deployment schemas.
-6. Implement a simple Vanilla Survival pack.
-7. Implement deterministic profile composition.
-8. Integrate software resolution.
-9. Implement the preferred container provider.
-10. Implement deployment rendering.
-11. Establish isolated deployment tests.
-12. Implement a modded reference pack.
-13. Implement managed modpack integration.
-14. Implement release and instance handling.
-15. Implement agent skills.
-16. Document completed functionality and remaining gaps.
-
-Prefer completing working vertical slices over extensive scaffolding.
-
-The first successful Vanilla Survival deployment should establish the foundational workflow before introducing complex modpacks.
-
-## 165. Architectural Constraints
+## 154. Architectural Constraints
 
 The implementation agent must not:
 
@@ -4143,6 +3842,7 @@ The implementation agent must not:
 - Create unnecessary database infrastructure.
 - Require MCP for deployment functionality.
 - Embed private infrastructure assumptions in generic packs.
+- Reference, detect, or write into any particular consumer, or write generated artifacts anywhere but an explicitly supplied output path ([ADR-0003](../decisions/ADR-0003-consumer-independence.md)).
 - Silently resolve newer software during rendering.
 - Claim unsupported container capabilities.
 - Commit credentials.
@@ -4153,29 +3853,31 @@ The implementation agent must not:
 - Claim validation that was not performed.
 - Create speculative abstractions without practical justification.
 
-## 166. Decisions Requiring Investigation
+## 155. Decisions Requiring Investigation
 
-| Question | Required Investigation |
-|---|---|
-| Container configuration | Verify supported itzg configuration mechanisms |
-| Minecraft runtime pinning | Establish exact server binary and build resolution |
-| Loader pinning | Establish exact supported loader installation |
-| Image digests | Determine architecture-aware image resolution |
-| Software installation | Determine exact-artifact installation strategy |
-| packwiz integration | Verify managed server and client installation |
-| Upstream modpacks | Determine authorized server distribution handling |
-| Configuration ownership | Determine safe provider-specific reconciliation |
-| Client exports | Verify Prism-compatible distribution |
-| Runtime testing | Establish reliable server readiness checks |
-| Software verification | Determine how loaded mods and plugins are verified |
-| Persistent storage | Establish safe instance initialization behavior |
-| Resource configuration | Verify provider-supported memory and CPU semantics |
-| Hook contracts | Establish minimal future integration interface |
-| Naming | Determine final terminology and executable name |
+Open investigations scheduled for a milestone are tracked in [roadmap §4](../roadmap.md#4-open-decisions-and-investigations), which is authoritative. This table lists the component's open questions and where the roadmap already tracks them.
 
-Investigation findings must remain separate from resulting architectural decisions.
+| Question | Required Investigation | Roadmap §4 |
+|---|---|---|
+| Container configuration | Verify supported itzg configuration mechanisms | — |
+| Minecraft runtime pinning | Establish exact server binary and build resolution | — |
+| Loader pinning | Establish exact supported loader installation | — |
+| Image digests | Determine architecture-aware image resolution | Image digest capture across architectures |
+| Software installation | Determine exact-artifact installation strategy | Server mod list source; itzg datapack detection |
+| packwiz integration | Verify managed server and client installation | Pinning the packwiz binary version |
+| Upstream modpacks | Determine authorized server distribution handling | — |
+| Configuration ownership | Determine safe provider-specific reconciliation | — |
+| Client exports | Verify Prism-compatible distribution | — |
+| Runtime testing | Establish reliable server readiness checks | Readiness and loaded-mod detection from itzg logs |
+| Software verification | Determine how loaded mods and plugins are verified | Readiness and loaded-mod detection from itzg logs |
+| Persistent storage | Establish safe instance initialization behavior | — |
+| Resource configuration | Verify provider-supported memory and CPU semantics | — |
+| Hook contracts | Establish minimal future integration interface | — |
+| Naming | Determine final terminology. The executable name is decided ([ADR-0006](../decisions/ADR-0006-cli-name.md)). | Deployment Pack terminology |
 
-## 167. Implementation Documentation
+Investigation findings must remain separate from resulting architectural decisions. Decisions are recorded in [decisions/](../decisions/README.md).
+
+## 156. Implementation Documentation
 
 Maintain documentation covering:
 
@@ -4200,16 +3902,21 @@ Maintain documentation covering:
 
 Avoid duplicating detailed upstream documentation.
 
-Reference the relevant upstream documentation and describe toolkit-specific behavior.
+Reference the relevant upstream documentation and describe assistant-specific behavior.
 
 ---
 
 # Part XXXV — Architectural Decisions Summary
 
-## 168. Technology Decisions
+## 157. Technology Decisions
+
+Decisions are recorded individually in [decisions/](../decisions/README.md). They take precedence over this table where the two overlap.
 
 | Responsibility | Preferred Implementation |
 |---|---|
+| Repositories | `minecraft-assistant` + one worlds repository ([ADR-0002](../decisions/ADR-0002-two-repositories.md)) |
+| Pack sources | `core:` reference definitions and `worlds:` ([architecture §26](system-architecture.md#26-deployment-pack-sources)) |
+| Consumers | Unknown to the assistant; explicit output paths only ([ADR-0003](../decisions/ADR-0003-consumer-independence.md)) |
 | Software discovery | Hybrid Mod Management |
 | Curated software knowledge | Hybrid Mod Management |
 | Modpack definitions | packwiz |
@@ -4217,7 +3924,7 @@ Reference the relevant upstream documentation and describe toolkit-specific beha
 | Reusable defaults | Profiles |
 | Configuration validation | JSON Schema and semantic validation |
 | Runtime resolution | Deployment resolver |
-| Exact software selection | Hybrid Mod Management manifests |
+| Exact software selection | Hybrid Mod Management manifests (server mod list generated from packwiz: [ADR-0008](../decisions/ADR-0008-server-mods-from-packwiz.md), draft) |
 | Complete environment locking | Deployment Lock |
 | Container translation | Container provider |
 | Java server container | itzg/minecraft-server |
@@ -4225,17 +3932,18 @@ Reference the relevant upstream documentation and describe toolkit-specific beha
 | Deployment artifacts | Docker Compose |
 | Client launcher | Prism Launcher |
 | Client distribution | `.mrpack`, packwiz, or upstream release references |
-| Published environments | Immutable Deployment Releases |
-| Environment-specific configuration | Deployment Instances |
+| Published environments | Immutable Deployment Releases (later extension) |
+| Environment-specific configuration | Deployment Instances (later extension); host-specific values supplied by the consumer |
 | Operational integrations | Provider-independent contracts |
 | Lifecycle extensions | Registered hooks |
 | Agent instructions | Agent Skills |
-| Human and agent access | Shared CLI |
+| Human and agent access | Shared CLI, `minecraft-assistant` ([ADR-0006](../decisions/ADR-0006-cli-name.md)) |
 | Structured agent access | Optional MCP |
+| Implementation stack | Python, uv, Click, pydantic ([ADR-0005](../decisions/ADR-0005-python-stack.md)) |
 | Version control | Git |
 | Runtime verification | Isolated Minecraft test deployments |
 
-## 169. Conceptual Model
+## 158. Conceptual Model
 
 ```text
 Mod
@@ -4272,7 +3980,7 @@ Validation
     = Evidence that required functionality works
 ```
 
-## 170. Final Architectural Recommendation
+## 159. Final Architectural Recommendation
 
 Implement Deployment Packs as a reusable declarative layer above the Hybrid Mod Management system.
 
@@ -4312,16 +4020,20 @@ Agents should improve discovery, decision-making, configuration, and operational
 
 # Part XXXVI — References and Design Limitations
 
-## 171. Related Internal Design
+## 160. Related Internal Design
 
-- Minecraft Hybrid Mod Management — Architecture and Implementation Design.
-- Minecraft Modded Clients and Launchers — Tool Evaluation.
-- Minecraft World Converters — Tool Evaluation.
-- Minecraft World Trimming Tools — Tool Evaluation.
-- Minecraft Structure Migration — Moving Buildings Between Worlds.
-- Minecraft Agent Skills, MCP Servers, and Agentic Tooling — Technology Evaluation.
+- [Overall System Architecture](system-architecture.md).
+- [Implementation Directive](directive.md).
+- [Roadmap](../roadmap.md) and [decisions](../decisions/README.md).
+- [Hybrid Mod Management](mod-management.md).
+- [Agent Skills](agentic-skills.md).
+- [Modded Clients and Launchers — Tool Evaluation](../evals/client-launchers.md).
+- [World Converters — Tool Evaluation](../evals/world-converter-tools.md).
+- [World Trimming Tools — Tool Evaluation](../evals/world-trimming-tools.md).
+- [Structure Migration — Moving Buildings Between Worlds](../evals/structure-migration.md).
+- [Agent Skills, MCP Servers, and Agentic Tooling — Technology Evaluation](../evals/agentic-tools.md).
 
-## 172. Upstream References
+## 161. Upstream References
 
 ### Container Deployment
 
@@ -4376,7 +4088,7 @@ Agents should improve discovery, decision-making, configuration, and operational
 - https://yaml.org/
 - https://json-schema.org/
 
-## 173. Design Limitations
+## 162. Design Limitations
 
 This document defines a proposed architecture and implementation specification.
 
@@ -4398,8 +4110,6 @@ No example deployments were executed or validated as part of this design.
 
 Exact runtime versions, software compatibility, container environment variables, image identities, supported installation mechanisms, resource requirements, and client exports require verification during implementation.
 
-The initial MVP intentionally limits implementation scope to reusable pack definitions, software integration, resolution, rendering, release packaging, instance configuration, and isolated validation.
+Delivery scope is defined in [roadmap.md](../roadmap.md), not here.
 
-Production deployment orchestration, comprehensive operational integrations, native Bedrock support, advanced inheritance, and MCP interfaces remain future extensions.
-
-The final Deployment Pack name and toolkit executable name remain open.
+The executable name is decided ([ADR-0006](../decisions/ADR-0006-cli-name.md)). The final Deployment Pack name remains open ([roadmap §4](../roadmap.md#4-open-decisions-and-investigations)).

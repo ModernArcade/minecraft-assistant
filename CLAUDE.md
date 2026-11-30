@@ -1,0 +1,78 @@
+# Minecraft Assistant — Development Guide
+
+All memories and preferences should be stored in this file, not in Claude's memory system, so they work across all machines.
+
+## Rules
+
+- **Read [docs/design/directive.md](docs/design/directive.md) before implementing anything.** It sets how work is scoped, verified, and reported.
+- **Decisions live in [docs/decisions/](docs/decisions/README.md).**
+  - Only `provisional` and `stable` records are in force.
+  - Never promote a `draft` without the owner saying so.
+  - A changed decision gets a new number. The old record moves to `archived/` with `superseded_by`.
+- **There is one roadmap: [docs/roadmap.md](docs/roadmap.md).** Documents link to each other rather than repeat each other ([ADR-0007](docs/decisions/ADR-0007-single-roadmap.md)).
+  - Design documents must not restate milestone scope. They link to the roadmap.
+- **Designs stay current; evaluations are dated snapshots** ([ADR-0012](docs/decisions/ADR-0012-living-designs-dated-evals.md)).
+  - A change that alters behavior, a contract, a schema, or ownership updates the affected `docs/design/` document in the same change.
+  - Do not update `docs/evals/` to track the implementation.
+- **Protect worlds.**
+  - Never modify the only copy of a world.
+  - Never open a world in a newer Minecraft version than its own, except on a disposable copy.
+  - Run destructive operations only on working copies made after a verified snapshot.
+  - Tests use fixture or disposable worlds only.
+- **The assistant knows nothing about its consumers** ([ADR-0003](docs/decisions/ADR-0003-consumer-independence.md)).
+  - Write generated artifacts only to explicitly supplied output paths.
+  - No code, docs, or tests reference a particular deployment repository, host, or control panel.
+- **Never use `rm` when reorganizing.** Use `git mv`, so history is kept.
+- **Always run `git status` before claiming the tree is clean.** The owner edits files outside of Claude.
+
+## Keep the maintainer's environment out
+
+The maintainer's machines, accounts, worlds, and infrastructure are not project material. Their details pass through sessions when the tool is tested on real worlds. None of it may land in anything shared.
+
+**Where this applies:**
+- code, tests, and fixtures;
+- example worlds repositories;
+- docs and ADRs;
+- help text, skills, and knowledge;
+- commit messages and branch names;
+- pull request and issue text.
+
+**Never include:**
+- usernames, home directory paths (`/Users/<name>`, `/home/<name>`), hostnames, or machine names;
+- email addresses, other than the git author's noreply address;
+- names of the maintainer's other repositories, organizations, or infrastructure, other than this project and the public `LumaStack/luma-catalog-prototype` policies it follows;
+- the maintainer's hosts, domains, IP addresses, ports, NAS paths, or storage paths;
+- player names, server names, world names, coordinates of real builds, or anything else from real worlds;
+- temp and session paths (`/private/tmp/...`, `/var/folders/...`, scratchpad paths);
+- secrets of any kind, such as API keys, RCON passwords, or tokens.
+
+**Use placeholders instead:**
+- `you` and `someone` for people;
+- `family-survival` and `creative-build` for worlds and servers;
+- `~/minecraft-worlds` for a worlds repository;
+- `/Users/you` when an absolute path is unavoidable;
+- `example.com` for hosts.
+
+**Describe real runs without their data.** "Converted a real Bedrock world: 1,842 entities before, 1,790 after" is fine. The world's name, location, and the entity list are not.
+
+**Check before every commit.** Review the staged diff and the message for the items above:
+
+```bash
+git diff --cached | grep -n -i -E "$HOME|$USER|$(hostname -s)"
+```
+
+That command can't catch names of worlds, players, or other repositories, so read the diff as well. If something already pushed is affected, stop and tell the maintainer rather than rewriting history.
+
+## Project structure
+
+The planned layout and stack are in [architecture §23](docs/design/system-architecture.md#23-implementation-structure) ([ADR-0005](docs/decisions/ADR-0005-python-stack.md): Python, uv, Click, pydantic). Create directories when their first real content arrives, not before.
+
+## Command line
+
+- The CLI, `minecraft-assistant`, follows [clig.dev](https://clig.dev) and the [command-line-interface bundle](https://github.com/LumaStack/luma-catalog-prototype/tree/main/catalog/bundles/command-line-interface). Read its policies before changing a command, flag, help page, or message.
+- Project-specific CLI choices are listed under [CLI conventions](docs/design/system-architecture.md#cli-conventions) and recorded as decisions.
+- Skills call only implemented commands. Never document or invoke a planned command as if it exists.
+
+## Testing
+
+Commands are defined when the project is scaffolded (roadmap M0). Until then there is no code to test.

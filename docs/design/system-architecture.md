@@ -1,8 +1,9 @@
-# Minecraft Toolkit — Overall System Architecture, Ownership Model, and Implementation Roadmap
+# Minecraft Assistant — Overall System Architecture and Ownership Model
 
-**Version:** 0.3  
+**Version:** 0.4  
 **Category:** Minecraft / Agentic Engineering / Infrastructure / Knowledge Management
 **Status:** Proposed Architecture  
+**Delivery scope:** [roadmap.md](../roadmap.md) · **Decisions:** [decisions/](../decisions/README.md)
 
 ---
 
@@ -10,11 +11,11 @@
 
 ## 1. Executive Summary
 
-The Minecraft Toolkit provides a reusable knowledge base, software management framework, operational toolset, and agentic assistant for managing Minecraft environments.
+The Minecraft Assistant provides a reusable knowledge base, software management framework, operational toolset, and agentic assistant for managing Minecraft environments.
 
 The project brings together existing Minecraft tools, curated knowledge, structured configuration, reusable procedures, and agentic capabilities into a cohesive system.
 
-The toolkit should support:
+The assistant should support:
 
 - Minecraft research and technical knowledge.
 - Mod and modpack discovery.
@@ -32,9 +33,9 @@ The toolkit should support:
 
 The system should be useful to both human administrators and AI agents.
 
-The toolkit must distinguish between generally reusable functionality and information belonging to individual users, families, communities, and infrastructure environments.
+The assistant must distinguish between generally reusable functionality and information belonging to individual users, families, communities, and infrastructure environments.
 
-The core project should contain portable capabilities, general knowledge, curated recommendations, and reusable examples.
+The assistant should contain portable capabilities, general knowledge, curated recommendations, and reusable examples.
 
 Personal configurations, deployment instances, world inventories, operational records, and persistent Minecraft assets should be independently maintainable.
 
@@ -42,7 +43,7 @@ The architecture should enable this separation without introducing unnecessary r
 
 ## 2. Product Vision
 
-The toolkit should eventually enable a user to make requests such as:
+The assistant should eventually enable a user to make requests such as:
 
 - Recommend the best mods for a particular gameplay experience.
 - Find a suitable modpack for a specific Minecraft version.
@@ -66,7 +67,7 @@ Advanced future capabilities may include:
 - Managing large collections of Minecraft assets.
 - Operating autonomous Minecraft gameplay agents.
 
-The toolkit should not require an AI agent to perform deterministic operations.
+The assistant should not require an AI agent to perform deterministic operations.
 
 Agents provide expertise, reasoning, coordination, and assistance. Established tools and independently usable interfaces provide execution.
 
@@ -81,7 +82,7 @@ The following priorities should guide implementation, in approximately this orde
 5. Support reproducible software configurations.
 6. Maintain portable Agent Skills.
 7. Preserve explicit data ownership.
-8. Support external definitions and libraries.
+8. Support user-owned definitions kept outside the assistant.
 9. Collect evidence rather than make unsupported compatibility claims.
 10. Introduce complexity only when demonstrated requirements justify it.
 11. Support streamlined upgrade paths
@@ -165,8 +166,7 @@ The preceding designs identify several areas requiring additional architectural 
 | Area | Remaining Gap |
 |---|---|
 | Overall architecture | Component ownership and integration boundaries |
-| Workspace management | Separation of framework and user-owned information |
-| External libraries | Discovery and consumption of independently maintained packs |
+| Repository ownership | Separation of assistant and user-owned information ([ADR-0002](../decisions/ADR-0002-two-repositories.md)) |
 | World management | First-class world identity and lifecycle |
 | Environment inventory | Tracking actual servers, clients, and worlds |
 | Artifact management | Storage, integrity, provenance, and retention |
@@ -209,13 +209,13 @@ For example:
 
 ## 9. Shared Framework, Independent User Data
 
-The Minecraft Toolkit must not assume that the repository containing its implementation is also the repository containing a user's Minecraft environment.
+The Minecraft Assistant must not assume that the repository containing its implementation is also the repository containing a user's Minecraft environment.
 
 The framework should be independently installable and updateable.
 
 User data must remain independently maintainable.
 
-Updating, reinstalling, or replacing the toolkit must not require moving or recreating personal Minecraft data.
+Updating, reinstalling, or replacing the assistant must not require moving or recreating personal Minecraft data.
 
 ## 10. Local-First Architecture
 
@@ -235,7 +235,7 @@ Avoid introducing centralized services unless a demonstrated requirement cannot 
 
 External software repositories remain authoritative for current upstream information.
 
-The toolkit should reference external software, packs, artifacts, worlds, and libraries rather than unnecessarily copy them.
+The assistant should reference external software, packs, artifacts, worlds, and libraries rather than unnecessarily copy them.
 
 ## 12. Prefer Composition Over Deep Inheritance
 
@@ -258,11 +258,11 @@ Examples:
 - Actual deployment configuration belongs to instances.
 - Actual world data belongs to world storage.
 - Runtime observations belong to operational records.
-- User preferences belong to the user workspace.
+- User preferences belong to the worlds repository.
 
 ## 14. Optional Capabilities Remain Optional
 
-The toolkit should remain useful when optional capabilities are unavailable.
+The assistant should remain useful when optional capabilities are unavailable.
 
 Examples:
 
@@ -270,7 +270,7 @@ Examples:
 - Deployment Pack authoring should not require an existing Minecraft server.
 - World conversion should not require a structure library.
 - Agent Skills should not require an MCP server.
-- Research should not require a user workspace.
+- Research should not require a worlds repository.
 - Vanilla deployment should not require CurseForge credentials.
 
 ## 15. Independent Execution and Verification
@@ -299,7 +299,7 @@ Examples:
 | CLI commands | Optional MCP interface |
 | Manual operational hooks | Automated lifecycle integration |
 | Local test containers | Dedicated compatibility lab |
-| Git-based workspace | Shared multi-user workspace |
+| One worlds repository | Additional pack directories and shared libraries |
 | External filesystem references | Artifact storage providers |
 
 Do not implement the later evolution until it solves an actual problem.
@@ -338,7 +338,7 @@ Human Administrator / AI Agent
 
 Cross-cutting responsibilities:
 
-- Workspace and library discovery
+- Worlds-repository discovery
 - Data ownership
 - Artifact management
 - Security and authorization
@@ -359,7 +359,7 @@ It does not require separate applications, network services, or runtime processe
 | Hybrid Mod Management | Discovery, compatibility, resolution | Core |
 | Deployment Pack Management | Complete environment definitions | Core |
 | Agent Skills | Reusable agent procedures | Core |
-| Workspace Management | User configuration and data locations | Core |
+| Worlds Repository Support | Discovery, validation, and maintenance of user content | Core |
 | Tool Integration | Access to established Minecraft tools | Core |
 | Testing and Verification | Validate generated and running configurations | Core |
 | World Management | Inspect and manage persistent worlds | Incremental |
@@ -372,7 +372,7 @@ It does not require separate applications, network services, or runtime processe
 
 ## 19. Relationship to Existing Agentic Engineering Architecture
 
-The toolkit may be used within a broader Agentic Engineering System.
+The assistant may be used within a broader Agentic Engineering System.
 
 It should not recreate general-purpose responsibilities such as:
 
@@ -388,614 +388,199 @@ It should not recreate general-purpose responsibilities such as:
 
 Where such capabilities already exist, integrate with them.
 
-The Minecraft Toolkit supplies domain-specific knowledge, capabilities, workflows, and providers.
+The Minecraft Assistant supplies domain-specific knowledge, capabilities, workflows, and providers.
 
 ---
 
-# Part V — Framework, Workspace, and Library Ownership
+# Part V — Repositories and Ownership
 
 ## 20. Ownership Model
 
-The architecture introduces four primary ownership categories.
+The system uses two repositories plus external storage.
 
-| Category | Responsibility |
+| Location | Owns |
 |---|---|
-| Core project | Shared software, knowledge, procedures, schemas, and reusable defaults |
-| User workspace | User-specific definitions, preferences, inventory, and operational context |
-| External libraries | Independently maintained reusable content |
-| External storage | Large binaries, persistent world data, backups, caches, and generated artifacts |
+| `minecraft-assistant` | All management behavior. This includes source code, the CLI, schemas, Agent Skills, general knowledge, the curated catalog, the taxonomy, bundled reference definitions, tests, and synthetic fixtures. |
+| Worlds repository (conventionally `minecraft-worlds`) | A user's declarative Minecraft content. This includes server definitions (Deployment Packs), packwiz modpacks, server configuration files, datapacks, personal catalog additions, world metadata, protected regions, and personal knowledge. |
+| External storage | World files, player data, backups, downloaded binaries, caches, generated releases, and logs. |
+| External secret management | Credentials. |
 
-These categories describe ownership and storage boundaries.
+Rules:
 
-They do not require four separate software applications.
+- The assistant is useful without a worlds repository.
+- One worlds repository is active at a time.
+- The worlds repository contains no management logic. It must not hold scripts that duplicate assistant behavior. Gameplay-specific executable content, such as datapacks and mod configuration, counts as content, not management logic.
+- The assistant creates, validates, and maintains supported worlds-repository content. It never silently overwrites personal configuration. It never migrates a worlds-repository schema automatically.
+- Both repositories are versioned and upgraded independently. Upgrading the assistant never requires moving or recreating worlds-repository content.
+- The assistant has no knowledge of any particular consumer, such as an infrastructure repository, host, or control panel. Consumers invoke the assistant and read from both repositories. The assistant writes generated artifacts only to an explicitly supplied output path.
 
-## 21. Core Project
+These categories describe ownership and storage boundaries. They do not imply separate applications or services.
 
-The core project contains information and functionality that is generally applicable to Minecraft users.
+## 21. Ownership Decision Framework
 
-Examples include:
-
-- Framework source code.
-- CLI implementation.
-- Agent Skills.
-- General Minecraft knowledge.
-- Curated mod and modpack recommendations.
-- Taxonomy definitions.
-- Data schemas.
-- Repository integrations.
-- Container providers.
-- Portable configuration profiles.
-- Generally useful Deployment Packs.
-- Reference deployments.
-- Documentation.
-- Tests.
-- Synthetic test fixtures.
-
-The core project should be usable by someone who has no relationship with the original development environment.
-
-## 22. User Workspace
-
-A user workspace contains information belonging to a particular user, household, organization, or Minecraft community.
-
-Examples include:
-
-- Personal Minecraft preferences.
-- Custom mod recommendations.
-- Custom collections.
-- Custom managed modpacks.
-- Custom Deployment Packs.
-- Server inventory.
-- Client inventory.
-- World inventory.
-- Protected world regions.
-- Instance configuration.
-- Infrastructure references.
-- Operational records.
-- Private validation findings.
-- Personal knowledge and notes.
-
-A workspace should remain valid independently of the particular installation location of the toolkit.
-
-Multiple users may maintain separate workspaces.
-
-A family may share one workspace when its Minecraft environments are managed collectively.
-
-The initial implementation does not need a multi-user permission-management system.
-
-## 23. External Libraries
-
-An external library is an independently maintained collection of compatible reusable definitions or assets.
-
-Examples include:
-
-- A community Deployment Pack repository.
-- A personal Deployment Pack collection.
-- An organization's approved server profiles.
-- A shared mod recommendation catalog.
-- A future Minecraft structure library.
-- A future world-template library.
-
-A library may be:
-
-- A directory.
-- A Git checkout.
-- A versioned release.
-- A locally mounted network location.
-- A downloaded archive.
-
-The toolkit should consume compatible libraries without requiring them to become part of the core project.
-
-External library support should begin with configurable local directory references.
-
-## 24. External Storage
-
-Large or operationally sensitive data should reside outside the framework source repository.
-
-Examples include:
-
-- Minecraft world files.
-- Player data.
-- World backups.
-- Downloaded mod binaries.
-- Server binaries.
-- Generated modpacks.
-- Generated deployment releases.
-- Server logs.
-- Screenshots.
-- Rendered world maps.
-- Future structure artifacts.
-
-The toolkit may retain metadata and references to these assets without owning their storage implementation.
-
-## 25. Ownership Decision Framework
-
-When deciding where new information belongs, use the following questions.
-
-| Question | Likely Destination |
+| Question | Destination |
 |---|---|
-| Is this reusable implementation code? | Core project |
-| Is this generally applicable Minecraft knowledge? | Core project |
-| Would most toolkit users benefit from this recommendation? | Core project |
-| Is this a portable, generally useful example? | Core project |
-| Does this describe a particular person's server or client? | User workspace |
-| Does this describe a particular family's Minecraft world? | User workspace |
-| Is this an independently reusable community collection? | External library |
+| Is this reusable implementation code, schema, or procedure? | `minecraft-assistant` |
+| Is this generally applicable Minecraft knowledge? | `minecraft-assistant` |
+| Would most users benefit from this recommendation? | `minecraft-assistant` catalog |
+| Is this a portable, generally useful example? | `minecraft-assistant` reference definitions |
+| Does this describe a particular person's server, client, world, or preferences? | Worlds repository |
 | Is this large binary or persistent runtime data? | External storage |
 | Is this a credential? | External secret management |
 | Can this be regenerated safely? | Generated output or cache |
-| Does this require long-term independent ownership? | User workspace or external library |
+| Is this specific to how one deployment target operates (hosts, schedulers, panels)? | The consumer, outside both repositories |
 
-If ownership is unclear, prefer keeping the data outside the core project until it is demonstrated to be generally reusable.
+If ownership is unclear, keep the data out of `minecraft-assistant` until it has been shown to be generally reusable.
 
-## 26. Ownership Examples
+## 22. Ownership Examples
 
 | Information or Asset | Location |
 |---|---|
-| Evaluation of Prism Launcher | Core knowledge base |
-| Preference for Prism Launcher | Core recommendation |
-| Actual Prism instances on household computers | User workspace |
-| General Fabric server profile | Core project |
-| Specific family's Fabric modpack | User workspace |
-| Generic vanilla survival Deployment Pack | Core project |
-| Community-maintained technology pack collection | External library |
-| Family survival Deployment Pack with custom gameplay settings | User workspace |
-| Actual Docker host address | User workspace |
-| Actual server world directory | User workspace reference |
+| Evaluation of Prism Launcher | Assistant knowledge base |
+| Preference for Prism Launcher | Assistant catalog recommendation |
+| Generic Vanilla or Fabric server definition | Assistant reference definitions |
+| A family's Fabric server definition and its packwiz modpack | Worlds repository |
+| A server's mod configuration files and custom datapacks | Worlds repository |
+| Protected regions in a family world | Worlds repository |
 | Minecraft world files | External storage |
-| General instructions for chunk trimming | Core knowledge and skills |
-| Protected regions in a family world | User workspace |
-| Exported family castle | Future external asset library |
+| General instructions for chunk trimming | Assistant knowledge and skills |
+| Docker host address and data paths | Consumer (supplied at render or deploy time) |
 | CurseForge API key | External secret management |
-| Downloaded mod JAR | Artifact cache or approved storage |
-| Successful test of a generally useful pack | Core or shared release evidence |
-| Production incident involving a private server | User workspace |
+| Downloaded mod JAR | Cache |
+| Startup-test evidence for a reference definition | Assistant (reference evidence) |
+| Startup-test evidence for a personal server | Worlds repository or configured output |
 
 ---
 
-# Part VI — Repository and Workspace Organization
+# Part VI — Repository Organization
 
-## 27. Recommended Core Repository
+## 23. Implementation Structure
 
-```text
-minecraft-toolkit/
-├── README.md
-├── knowledge/
-├── data/
-│   ├── mods/
-│   ├── modpacks/
-│   ├── plugins/
-│   ├── collections/
-│   └── taxonomy.yaml
-├── skills/
-├── packs/
-├── modpacks/
-├── profiles/
-├── schemas/
-├── src/
-├── tests/
-└── examples/
-```
+### Technology
 
-This organization combines the existing designs without unnecessarily introducing new top-level directories.
-
-The implementation agent should reconcile it with the actual repository.
-
-Existing useful conventions should be preserved.
-
-## 28. Recommended User Workspace
-
-A workspace may initially contain only a single configuration file.
-
-As the user's requirements grow, additional directories may be introduced.
-
-```text
-my-minecraft/
-├── workspace.yaml
-├── packs/
-├── modpacks/
-├── profiles/
-├── catalog/
-├── inventory/
-│   ├── servers/
-│   ├── clients/
-│   └── worlds/
-└── knowledge/
-```
-
-All directories are optional unless required by configured workflows.
-
-A workspace must not require empty directory scaffolding for unused capabilities.
-
-Actual runtime files and large binary assets may remain elsewhere.
-
-## 29. Example Physical Organization
-
-```text
-projects/
-└── minecraft-toolkit/
-    ├── knowledge/
-    ├── skills/
-    ├── data/
-    └── packs/
-
-personal/
-└── family-minecraft/
-    ├── workspace.yaml
-    ├── packs/
-    ├── inventory/
-    └── modpacks/
-
-libraries/
-└── community-minecraft-packs/
-
-storage/
-├── minecraft-worlds/
-├── minecraft-backups/
-├── minecraft-artifacts/
-└── minecraft-cache/
-```
-
-This is an illustrative arrangement.
-
-None of these directory names or physical locations should be hardcoded.
-
-## 30. Avoid Unnecessary Repository Separation
-
-The initial recommended setup is:
-
-1. One Minecraft Toolkit repository.
-2. One optional user workspace.
-3. Existing external storage.
-
-Additional repositories are optional.
-
-For example, a user may initially keep custom packs, personal knowledge, and inventory in one private workspace repository.
-
-There is no need to create independent repositories for:
-
-- Server inventory.
-- Client inventory.
-- World inventory.
-- Custom modpacks.
-- Custom Deployment Packs.
-- Personal recommendations.
-- Operational configuration.
-
-Separate repositories become useful when content requires independent sharing, ownership, permissions, or release management.
-
-## 31. Workspace Portability
-
-A workspace may be:
-
-- A local directory.
-- A private Git repository.
-- Part of an existing infrastructure repository.
-- A directory on shared storage.
-- A portable configuration bundle.
-
-Do not require users to adopt a specific filesystem layout.
-
-Paths should be relative to their owning configuration or explicitly configured storage roots where practical.
-
----
-
-# Part VII — Workspace Configuration and Discovery
-
-## 32. Workspace Configuration
-
-Introduce a lightweight workspace configuration file.
-
-The file should identify relevant user-owned content and external sources.
-
-Illustrative example:
-
-```yaml
-schema_version: 1
-
-id: family-minecraft
-name: Family Minecraft
-
-sources:
-  packs:
-    - path: ./packs
-
-    - path: ../community-minecraft-packs
-      namespace: community
-
-  modpacks:
-    - path: ./modpacks
-
-  catalogs:
-    - path: ./catalog
-
-  profiles:
-    - path: ./profiles
-
-storage:
-  worlds: /storage/minecraft/worlds
-  backups: /storage/minecraft/backups
-  artifacts: /storage/minecraft/artifacts
-  cache: /storage/minecraft/cache
-
-preferences:
-  client_launcher: prism-launcher
-  server_container: itzg-java
-```
-
-The example schema is proposed.
-
-Absolute paths are permitted in private workspace configuration but not required in portable core definitions.
-
-## 33. Workspace Requirements
-
-The toolkit should:
-
-- Operate without a workspace for general research and discovery.
-- Accept an explicitly selected workspace.
-- Discover a workspace through a documented convention.
-- Validate workspace configuration.
-- Resolve relative paths predictably.
-- Identify configured content sources.
-- Report unavailable sources.
-- Avoid silently writing to the core project when a user workspace is intended.
-
-Do not implement complex workspace inheritance initially.
-
-## 34. Workspace Selection
-
-Potential selection mechanisms include:
-
-- Explicit CLI argument.
-- Environment variable.
-- Current-directory discovery.
-- User-level default configuration.
-
-Example:
-
-```bash
-mctoolkit --workspace ./family-minecraft pack list
-```
-
-```bash
-mctoolkit --workspace ./family-minecraft inventory list
-```
-
-These commands are illustrative.
-
-The implementation should reuse the existing toolkit CLI conventions.
-
-## 35. Read and Write Behavior
-
-The toolkit should clearly distinguish content it can read from content it is permitted to modify.
-
-Default behavior:
-
-| Source | Normal Write Behavior |
+| Concern | Choice |
 |---|---|
-| Bundled core content | Read-only during ordinary user operation |
-| Explicit core development checkout | Writable when intentionally selected |
-| User workspace | Writable within authorized scope |
-| External library | Read-only by default |
-| Generated output | Writable |
-| Cache | Writable |
-| World storage | Restricted according to operation |
-| Backup storage | Restricted according to provider |
+| Language | Python 3.12+ |
+| Project, environments, lock file | uv |
+| CLI framework | Click |
+| Data models and validation | pydantic v2. JSON Schema files are generated from the models and checked in. A test fails when they drift. |
+| YAML | ruamel.yaml, round-trip mode, so assistant edits to worlds-repository files preserve comments and ordering |
+| TOML (packwiz) | `tomllib` for reading. packwiz itself performs writes. |
+| HTTP (Modrinth) | httpx |
+| Tests | pytest. Click's `CliRunner` tests command output and exit codes. |
+| Type checking | mypy |
+| Rendering | Python data structures serialized to YAML. There is no templating engine. |
 
-Reading a source must not implicitly authorize modifying it.
-
-## 36. Missing Sources
-
-Optional unavailable sources should produce warnings.
-
-Required unavailable sources should prevent dependent operations from succeeding.
-
-For example:
-
-- An unavailable community pack library should not prevent local mod research.
-- An unavailable required software manifest should prevent resolving a dependent Deployment Pack.
-- An unavailable world backup destination should prevent an operation that requires a verified recovery point.
-
----
-
-# Part VIII — Deployment Pack Distribution and External Libraries
-
-## 37. Deployment Packs as Portable Content
-
-Deployment Packs should be defined as a portable content format rather than functionality tied exclusively to the toolkit's repository.
-
-The framework owns:
-
-- Deployment Pack schemas.
-- Validation.
-- Resolution.
-- Profile composition.
-- Container providers.
-- Rendering.
-- Release packaging.
-- Testing interfaces.
-- Agent procedures.
-
-The framework does not need to own every Deployment Pack.
-
-## 38. Bundled Deployment Packs
-
-The core repository may provide a small collection of useful reference packs.
-
-Potential examples:
-
-- Vanilla Survival.
-- Fabric Performance.
-- Paper Survival.
-- Creative Workshop.
-- Managed Modpack Example.
-- Paper Crossplay.
-
-Bundled packs serve several purposes:
-
-- Demonstrate correct usage.
-- Provide useful starting configurations.
-- Support automated tests.
-- Establish interoperability.
-- Provide reusable defaults.
-
-Avoid maintaining hundreds of gameplay-specific packs within the core repository.
-
-## 39. User-Owned Deployment Packs
-
-Users may maintain private or custom Deployment Packs in their workspace.
-
-Examples:
-
-- Family Survival.
-- Children's Creative Server.
-- Private Technology Server.
-- Historical World Migration Environment.
-- Household Multiplayer Server.
-- Experimental Mod Development Environment.
-
-These packs may contain personal gameplay preferences.
-
-However, actual host configuration, credentials, and persistent world paths should ordinarily remain in deployment instances.
-
-This allows even a personal Deployment Pack to remain reasonably portable.
-
-## 40. External Pack Libraries
-
-An external pack library should use the same Deployment Pack schema as bundled and user-owned packs.
-
-Illustrative structure:
+### Repository layout
 
 ```text
-community-packs/
-├── README.md
-└── packs/
-    ├── creative-building/
-    │   └── pack.yaml
-    ├── vanilla-plus/
-    │   └── pack.yaml
-    └── technology-survival/
-        └── pack.yaml
+minecraft-assistant/
+├── pyproject.toml
+├── uv.lock
+├── src/minecraft_assistant/
+│   ├── cli/            # Click groups, help formatting, exit codes, output helpers
+│   ├── worlds.py       # worlds-repository discovery, validation, path safety
+│   ├── server/         # server definition model, Compose rendering, locks, startup tests
+│   ├── packwiz.py      # packwiz invocation and metafile parsing
+│   ├── modrinth.py     # Modrinth API client
+│   └── catalog.py      # curated catalog loading, validation, query
+├── schemas/            # generated JSON Schema (worlds repository, server definition, catalog)
+├── catalog/            # curated project YAML + taxonomy
+├── knowledge/          # Markdown knowledge base
+├── skills/             # canonical Agent Skills (SKILL.md folders)
+├── examples/
+│   └── minecraft-worlds/   # reference worlds repository: bundled reference definitions and test fixture
+├── docs/               # architecture, designs, evaluations, roadmap
+└── tests/
 ```
 
-Initially, an external pack library does not require a library manifest.
+Directories are created when their first real content arrives, not before. Modules split when they grow, not in advance.
 
-It may simply be a directory containing discoverable pack definitions.
+## 24. Worlds Repository Contract
 
-Introduce additional metadata only when needed for versioning, distribution, dependency management, or automated discovery.
+A worlds repository is any directory containing a `minecraft-worlds.yaml` marker file. The marker declares a `schema_version` and optional shared defaults.
 
-## 41. Pack Discovery
-
-Pack discovery should search configured sources.
-
-Potential sources:
-
-- Bundled core packs.
-- User workspace packs.
-- External pack libraries.
-- Explicitly supplied pack paths.
-
-A discovered pack should retain its origin.
-
-Example:
+Proposed initial layout (confirm during roadmap M0):
 
 ```text
-core:vanilla-survival
-core:fabric-performance
-workspace:family-survival
-community:creative-building
+minecraft-worlds/
+├── minecraft-worlds.yaml        # marker + shared defaults (schema_version, timezone, operators)
+├── worlds/
+│   └── <id>/
+│       └── world.yaml           # identity, edition, version, location, parent world, protected regions
+├── shared/
+│   └── datapacks/               # datapacks mounted into several servers
+└── servers/
+    └── <id>/
+        ├── server.yaml          # server definition (MVP form of a Deployment Pack)
+        ├── pack/                # packwiz pack — the single mod list for client and server
+        ├── config/              # server-side mod configuration
+        ├── datapacks/
+        └── client/              # client launcher instance name and icon
 ```
 
-Namespaced identifiers provide a straightforward way to disambiguate packs.
+Each server's content lives together in one folder. Nothing else needs to be kept in sync with it.
 
-The implementation may allow unqualified names when they resolve unambiguously.
+Worlds are recorded separately from servers, because a world can move between servers (Part X). A `world.yaml` holds metadata only. World files stay in external storage, located relative to a storage root that each machine supplies, so machine paths never enter the worlds repository.
 
-Do not silently select one of several conflicting definitions.
+The assistant locates the worlds repository in this order:
 
-## 42. Pack Source Identity
+1. The `--worlds <path>` option.
+2. The `MINECRAFT_WORLDS` environment variable.
+3. The nearest ancestor of the current directory that contains `minecraft-worlds.yaml`.
 
-A pack's source should be recorded during resolution.
+Commands that need a worlds repository and cannot find one refuse. The refusal names the ways to supply one. Commands that do not need one, such as research, catalog queries, and Modrinth search, never look for it.
 
-Relevant information may include:
+Relative paths resolve against the file that declares them. References must not escape the worlds repository except through explicitly configured storage roots.
 
-- Source namespace.
-- Source path.
-- Pack identifier.
-- Pack version.
-- Content hash.
-- Git revision where available.
-- Published release identifier where available.
+## 25. Read and Write Behavior
 
-This allows a resolved deployment to remain reproducible even when a pack library subsequently changes.
-
-## 43. External Pack Dependencies
-
-External packs may reference:
-
-- Profiles.
-- Managed modpacks.
-- Configuration files.
-- Templates.
-- Curated project identifiers.
-
-References should resolve predictably.
-
-Recommended initial behavior:
-
-- Relative file references resolve against the owning content directory.
-- Shared named resources resolve through documented configured sources.
-- Ambiguous references produce errors.
-- Missing required references prevent resolution.
-- External references cannot access arbitrary filesystem locations.
-
-Avoid implementing a general remote dependency manager.
-
-## 44. External Pack Trust
-
-External Deployment Packs must be treated as untrusted configuration until validated.
-
-They must not automatically authorize:
-
-- Arbitrary shell execution.
-- Unrestricted container options.
-- Host filesystem mounts.
-- Credential access.
-- Privileged containers.
-- Production deployment.
-- Destructive world operations.
-
-External packs should remain declarative.
-
-Executable lifecycle hooks must use independently registered and authorized providers.
-
-## 45. Pack Distribution Roadmap
-
-| Phase | Supported Distribution |
+| Location | Normal Write Behavior |
 |---|---|
-| MVP | Bundled packs and explicitly configured local directories |
-| Early extension | External Git checkouts and versioned archives |
-| Later extension | Library metadata and update discovery |
-| Advanced future | Community distribution and remote registries |
+| Installed assistant | Read-only |
+| Assistant development checkout | Writable only by authoring operations that are intentionally run against it |
+| Worlds repository | Writable only by commands whose purpose is to change it. Personal configuration is never silently overwritten. |
+| Explicit output path | Writable |
+| Cache | Writable and disposable |
+| World storage | Restricted per operation. See Part X. |
+| Backup storage | Restricted per provider |
 
-Do not build a public Deployment Pack marketplace or centralized pack registry during the MVP.
+Reading a location never implies permission to modify it.
 
-## 46. Deployment Artifacts Remain Independent
+## 26. Deployment Pack Sources
 
-Generated deployments should be usable without the toolkit remaining installed or running.
+The assistant owns the Deployment Pack contract: schemas, validation, resolution, rendering, and testing. It does not need to own the packs.
 
-For example, a user should be able to:
+| Source | Identifier prefix | Scope |
+|---|---|---|
+| Bundled reference definitions | `core:` | MVP |
+| Worlds repository | `worlds:` | MVP |
+| Additional configured pack directories | `<namespace>:` | Later extension. See the [roadmap](../roadmap.md). |
 
-1. Resolve a Deployment Pack.
-2. Generate Docker Compose and supporting configuration.
-3. Copy the generated deployment into an infrastructure repository.
-4. Operate it using standard infrastructure tooling.
+Rules:
 
-The Minecraft Toolkit is a management and engineering layer, not a mandatory Minecraft runtime dependency.
+- Bundled reference definitions stay few. They demonstrate correct usage, support tests, and provide starting points. Gameplay-specific packs belong in worlds repositories.
+- An unqualified identifier is accepted when it resolves unambiguously. Conflicting definitions are never silently chosen between.
+- A resolved deployment records its source, path, content hash, and Git revision where one is available.
+- All sources use the same schema.
+- Pack definitions are declarative and untrusted until validated. They cannot authorize arbitrary shell execution, privileged containers, arbitrary host mounts, credential access, production deployment, or destructive world operations.
+
+## 27. Deployment Artifacts Remain Independent
+
+Generated deployments are usable without the assistant installed or running. A consumer can:
+
+1. Render a server definition to an output directory.
+2. Copy or commit the output into its own deployment repository.
+3. Supply environment-specific values, such as data paths, through standard mechanisms.
+4. Operate it with standard Docker Compose tooling.
+
+The assistant is a management and engineering layer. It is not a runtime dependency of Minecraft.
 
 ---
 
-# Part IX — Knowledge Base Architecture
+# Part VII — Knowledge Base Architecture
 
-## 47. Knowledge Management Responsibilities
+## 28. Knowledge Management Responsibilities
 
 The knowledge base should preserve useful Minecraft understanding independently of particular agent sessions.
 
@@ -1014,7 +599,7 @@ It should contain:
 
 Skills should consume this knowledge rather than duplicate it.
 
-## 48. Findings vs. Recommendations
+## 29. Findings vs. Recommendations
 
 Maintain an explicit separation.
 
@@ -1037,7 +622,7 @@ Maintain an explicit separation.
 
 A new finding should not automatically change an approved recommendation.
 
-## 49. Knowledge Organization
+## 30. Knowledge Organization
 
 Prefer a domain-oriented organization rather than a deep hierarchy based exclusively on document types.
 
@@ -1063,7 +648,7 @@ This allows related information to remain together.
 
 Do not reorganize existing documents merely to satisfy a theoretical taxonomy.
 
-## 50. Knowledge Metadata
+## 31. Knowledge Metadata
 
 Where useful, documents may include:
 
@@ -1095,7 +680,7 @@ Potential metadata includes:
 
 Do not require extensive metadata for every simple knowledge document.
 
-## 51. Knowledge Discovery
+## 32. Knowledge Discovery
 
 Initial knowledge discovery should use:
 
@@ -1110,9 +695,9 @@ A generated index may be introduced when useful.
 
 Vector databases, embeddings, and dedicated retrieval services are not MVP requirements.
 
-## 52. Shared vs. Personal Knowledge
+## 33. Shared vs. Personal Knowledge
 
-General knowledge belongs in the core project.
+General knowledge belongs in the assistant.
 
 Examples:
 
@@ -1121,7 +706,7 @@ Examples:
 - How packwiz manages modpacks.
 - How to configure crossplay.
 
-Personal knowledge belongs in the workspace.
+Personal knowledge belongs in the worlds repository.
 
 Examples:
 
@@ -1131,23 +716,23 @@ Examples:
 - The location of important structures.
 - Private infrastructure troubleshooting notes.
 
-Useful generalized findings may be contributed from a workspace back to the core project after review and removal of personal information.
+Useful generalized findings may be contributed from a worlds repository back to the assistant after review and removal of personal information.
 
 ---
 
-# Part X — Hybrid Mod Management
+# Part VIII — Hybrid Mod Management
 
-## 53. Responsibility
+## 34. Responsibility
 
 Hybrid Mod Management remains the authoritative component for Minecraft software discovery, curation, evaluation, compatibility analysis, and release selection.
 
 Its implementation is defined in the separate Hybrid Mod Management design.
 
-## 54. Shared and Personal Catalogs
+## 35. Shared and Personal Catalogs
 
-The core project provides a curated general-purpose catalog.
+The assistant provides a curated general-purpose catalog.
 
-A user workspace may optionally provide:
+A worlds repository may optionally provide:
 
 - Additional project records.
 - Personal recommendations.
@@ -1158,7 +743,7 @@ The framework should support querying both sources.
 
 Do not require users to fork or modify the shared catalog to maintain personal preferences.
 
-## 55. Catalog Composition
+## 36. Catalog Composition
 
 Initially, prefer explicit source-aware querying over complex merging.
 
@@ -1174,13 +759,12 @@ A personal recommendation may take precedence for that user's requested environm
 
 It must not silently become a universal recommendation.
 
-## 56. Managed Modpacks
+## 37. Managed Modpacks
 
 Managed modpacks may reside in:
 
-- The core project for reusable examples.
-- The user workspace for custom installations.
-- External libraries for shared configurations.
+- The assistant for reusable examples.
+- The worlds repository for a user's own modpacks.
 
 Use packwiz as the preferred authoritative format.
 
@@ -1188,9 +772,9 @@ The framework should consume modpacks by reference rather than assume they are s
 
 ---
 
-# Part XI — Deployment Management
+# Part IX — Deployment Management
 
-## 57. Responsibility
+## 38. Responsibility
 
 Deployment Management is responsible for translating a reusable Minecraft environment definition into deployable artifacts.
 
@@ -1198,7 +782,7 @@ The separate Deployment Packs design remains authoritative for its detailed beha
 
 The architecture defined here adds external source discovery and ownership separation.
 
-## 58. Deployment Domain Model
+## 39. Deployment Domain Model
 
 ```text
 Deployment Pack
@@ -1224,7 +808,7 @@ A release may be deployed into multiple instances.
 
 A world may be migrated between compatible instances.
 
-## 59. Core Deployment Responsibilities
+## 40. Core Deployment Responsibilities
 
 - Pack discovery.
 - Pack validation.
@@ -1243,11 +827,11 @@ Production orchestration may remain a later extension.
 
 ---
 
-# Part XII — World Management
+# Part X — World Management
 
-## 60. World Management Overview
+## 41. World Management Overview
 
-Minecraft worlds are among the most valuable persistent assets managed by the toolkit.
+Minecraft worlds are among the most valuable persistent assets managed by the assistant.
 
 A world may contain years of player-created content that cannot be reproduced simply by reinstalling Minecraft.
 
@@ -1255,7 +839,7 @@ Worlds must therefore be treated as first-class entities independently of server
 
 **A server hosts a world. A world is not a server.**
 
-## 61. Initial World Management Scope
+## 42. Initial World Management Scope
 
 The initial implementation should support practical world-management workflows using established tools.
 
@@ -1278,9 +862,9 @@ The initial implementation should support practical world-management workflows u
 
 A full world-management platform is not required for the initial implementation.
 
-## 62. World Metadata
+## 43. World Metadata
 
-World metadata belongs to the user workspace.
+World metadata belongs to the worlds repository.
 
 Actual world files belong to configured storage.
 
@@ -1319,7 +903,7 @@ relationships:
 
 The coordinate convention, dimension identifiers, and storage reference format must be explicitly defined during implementation.
 
-## 63. World Identity
+## 44. World Identity
 
 A world should retain a stable identity while being:
 
@@ -1335,7 +919,7 @@ Copies and conversions may receive new identifiers while preserving lineage to t
 
 Do not identify a world exclusively by its directory name.
 
-## 64. World Lineage
+## 45. World Lineage
 
 World lineage may eventually record:
 
@@ -1353,7 +937,7 @@ Initially, simple parent-world references and operation records are sufficient.
 
 Do not build a complex version-control system for Minecraft world files.
 
-## 65. Protected Regions
+## 46. Protected Regions
 
 Protected regions identify locations that must be preserved during world operations.
 
@@ -1374,7 +958,7 @@ Protected regions must be independently checked before destructive operations.
 
 Natural-language descriptions alone are insufficient for executing chunk deletion.
 
-## 66. World Conversion
+## 47. World Conversion
 
 Use established tools such as Chunker and je2be where compatible.
 
@@ -1390,9 +974,9 @@ The workflow should:
 8. Preserve conversion evidence.
 9. Record known conversion limitations.
 
-The toolkit should not implement a new conversion engine.
+The assistant should not implement a new conversion engine.
 
-## 67. World Trimming
+## 48. World Trimming
 
 Use established tools such as MCA Selector and other compatible providers.
 
@@ -1410,7 +994,7 @@ Trimming workflows should:
 
 Do not assume that uninhabited or low-activity chunks are necessarily unimportant.
 
-## 68. World Visualization
+## 49. World Visualization
 
 Future integrations may provide:
 
@@ -1425,25 +1009,25 @@ Potential providers include BlueMap, Dynmap, compatible offline renderers, and e
 
 A dedicated mapping interface is not part of the MVP.
 
-## 69. World Management Boundary
+## 50. World Management Boundary
 
-World-management metadata and workflows may reside in the toolkit and workspace.
+World-management metadata and workflows may reside in the assistant and the worlds repository.
 
 Actual world data must remain independently usable by Minecraft.
 
-The toolkit must not require converting world files into a proprietary storage format.
+The assistant must not require converting world files into a proprietary storage format.
 
 ---
 
-# Part XIII — Environment and Instance Inventory
+# Part XI — Environment and Instance Inventory
 
-## 70. Inventory Purpose
+## 51. Inventory Purpose
 
 Deployment Packs describe intended environments.
 
 Inventory describes actual Minecraft environments.
 
-The toolkit should eventually answer questions such as:
+The assistant should eventually answer questions such as:
 
 - Which Minecraft servers exist?
 - Which Deployment Pack releases are deployed?
@@ -1453,7 +1037,7 @@ The toolkit should eventually answer questions such as:
 - Which servers need updates?
 - Which worlds lack recoverable backups?
 
-## 71. Inventory Entities
+## 52. Inventory Entities
 
 | Entity | Responsibility |
 |---|---|
@@ -1469,9 +1053,9 @@ Additional entities should be introduced when required.
 
 Player accounts should not become an independent identity-management system.
 
-## 72. Initial Inventory Storage
+## 53. Initial Inventory Storage
 
-Use YAML files within the user workspace.
+Use YAML files within the worlds repository.
 
 ```text
 inventory/
@@ -1484,7 +1068,7 @@ A small installation may instead use a single inventory file.
 
 Do not require a database server.
 
-## 73. Server Inventory Example
+## 54. Server Inventory Example
 
 ```yaml
 schema_version: 1
@@ -1493,7 +1077,7 @@ id: family-survival-primary
 type: server
 
 deployment:
-  pack: workspace:family-survival
+  pack: worlds:family-survival
   release: "1.0.0"
 
 host:
@@ -1512,7 +1096,7 @@ Avoid duplicating all information already present in the Deployment Instance.
 
 Where an existing instance definition already serves as inventory, reuse it.
 
-## 74. Desired State vs. Observed State
+## 55. Desired State vs. Observed State
 
 Distinguish:
 
@@ -1527,17 +1111,17 @@ Do not present a configured version as the observed running version without veri
 
 Dynamic observations should generally be generated or refreshed rather than manually maintained in inventory.
 
-## 75. Inventory Integration
+## 56. Inventory Integration
 
-The toolkit may integrate with an existing infrastructure inventory.
+The assistant may integrate with an existing infrastructure inventory.
 
 If an organization already maintains host identities, deployment locations, or network information, reference that system.
 
 Do not introduce a competing infrastructure inventory.
 
-## 76. Inventory MVP Scope
+## 57. Initial Inventory Scope
 
-The MVP needs enough metadata to:
+The initial implementation needs enough metadata to:
 
 - Identify an explicitly managed installation.
 - Reference its Deployment Pack release.
@@ -1549,11 +1133,11 @@ Comprehensive automatic discovery, fleet management, and continuous reconciliati
 
 ---
 
-# Part XIV — Artifact and Storage Management
+# Part XII — Artifact and Storage Management
 
-## 77. Artifact Categories
+## 58. Artifact Categories
 
-The toolkit may consume or generate multiple artifact types.
+The assistant may consume or generate multiple artifact types.
 
 | Artifact | Storage Approach |
 |---|---|
@@ -1570,7 +1154,7 @@ The toolkit may consume or generate multiple artifact types.
 | Screenshots and maps | Configurable generated output |
 | Future structure files | Independent asset libraries |
 
-## 78. Initial Artifact Model
+## 59. Initial Artifact Model
 
 Use simple file references and checksums.
 
@@ -1595,7 +1179,7 @@ Additional metadata may include:
 
 Do not require every local file to receive a globally unique artifact identifier.
 
-## 79. Storage Roots
+## 60. Storage Roots
 
 Support configurable storage roots for:
 
@@ -1606,7 +1190,7 @@ Support configurable storage roots for:
 - Temporary files.
 - Cache.
 
-The framework should not assume that all storage resides beneath the workspace directory.
+The framework should not assume that all storage resides beneath the worlds repository.
 
 Users may select:
 
@@ -1616,7 +1200,7 @@ Users may select:
 - Existing artifact repositories.
 - Other approved storage implementations.
 
-## 80. Artifact Integrity
+## 61. Artifact Integrity
 
 Preserve checksums where artifacts are:
 
@@ -1631,7 +1215,7 @@ Integrity verification does not establish that an artifact is safe.
 
 Licensing, provenance, and trust remain separate concerns.
 
-## 81. Artifact Caching
+## 62. Artifact Caching
 
 An optional local cache may reduce repeated downloads.
 
@@ -1647,7 +1231,7 @@ Content-addressed caching and deduplication may be introduced when duplicate sto
 
 Do not initially build a general artifact repository.
 
-## 82. Retention and Garbage Collection
+## 63. Retention and Garbage Collection
 
 Distinguish between:
 
@@ -1664,9 +1248,9 @@ Deletion of managed persistent assets requires separate authorization.
 
 ---
 
-# Part XV — Structure and Asset Libraries
+# Part XIII — Structure and Asset Libraries
 
-## 83. Advanced Future Capability
+## 64. Advanced Future Capability
 
 The Structure and Asset Library is an advanced future feature.
 
@@ -1674,9 +1258,9 @@ It is explicitly outside the MVP.
 
 The architecture should avoid decisions that unnecessarily prevent future support, but no comprehensive asset-management implementation is required now.
 
-## 84. Library Independence
+## 65. Library Independence
 
-Structure and asset libraries must remain independent of the Minecraft assistant and toolkit repository.
+Structure and asset libraries must remain independent of the Minecraft assistant repository.
 
 The assistant may:
 
@@ -1691,7 +1275,7 @@ The assistant may:
 
 The assistant should not require personal Minecraft creations to be stored within its source repository.
 
-## 85. Potential Asset Types
+## 66. Potential Asset Types
 
 Future libraries may contain:
 
@@ -1712,7 +1296,7 @@ Future libraries may contain:
 
 These assets may have different formats and operational requirements.
 
-## 86. Future Library Organization
+## 67. Future Library Organization
 
 Illustrative structure:
 
@@ -1742,7 +1326,7 @@ Libraries may be:
 - Publicly distributed.
 - Independently versioned.
 
-## 87. Future Asset Metadata
+## 68. Future Asset Metadata
 
 Potential metadata includes:
 
@@ -1765,7 +1349,7 @@ Potential metadata includes:
 - License and redistribution permissions.
 - Validation evidence.
 
-## 88. Existing Format Preference
+## 69. Existing Format Preference
 
 Use established Minecraft structure formats wherever practical.
 
@@ -1779,7 +1363,7 @@ Potential formats include:
 
 Do not implement a proprietary structure format without demonstrated requirements.
 
-## 89. Future Library Operations
+## 70. Future Library Operations
 
 Potential future operations:
 
@@ -1795,9 +1379,9 @@ Potential future operations:
 - Group assets into collections.
 - Publish reusable structures.
 
-## 90. MVP Boundary
+## 71. Initial Boundary
 
-The MVP may include a basic Agent Skill or guide explaining how to move a building between worlds using WorldEdit, Amulet, or native structure tools.
+Until this capability is prioritized, the assistant may include a basic Agent Skill or guide explaining how to move a building between worlds using WorldEdit, Amulet, or native structure tools.
 
 That does not require implementing:
 
@@ -1814,17 +1398,17 @@ Do not implement these capabilities as foundational dependencies.
 
 ---
 
-# Part XVI — Tool and Provider Integration
+# Part XIV — Tool and Provider Integration
 
-## 91. Purpose
+## 72. Purpose
 
-The toolkit must coordinate numerous established Minecraft tools.
+The assistant must coordinate numerous established Minecraft tools.
 
 A consistent integration approach can improve tool selection, execution, error reporting, and validation.
 
 However, the project should avoid creating a comprehensive provider framework before simpler integrations are demonstrated.
 
-## 92. Initial Integration Approach
+## 73. Initial Integration Approach
 
 Prefer straightforward adapters around existing tools.
 
@@ -1843,9 +1427,9 @@ Not every tool needs an adapter.
 
 A skill may invoke a documented CLI directly when that is sufficiently reliable.
 
-## 93. Capability Model
+## 74. Capability Model
 
-Capabilities describe what the toolkit can accomplish.
+Capabilities describe what the assistant can accomplish.
 
 Tools implement those capabilities.
 
@@ -1867,7 +1451,7 @@ These identifiers are illustrative.
 
 A comprehensive capability taxonomy is not required before implementing useful operations.
 
-## 94. Provider Selection
+## 75. Provider Selection
 
 Where multiple providers exist, selection should consider:
 
@@ -1883,7 +1467,7 @@ Where multiple providers exist, selection should consider:
 
 Preferred providers should guide decisions rather than prevent alternatives.
 
-## 95. Tool Registry
+## 76. Tool Registry
 
 A lightweight tool registry may identify:
 
@@ -1901,17 +1485,17 @@ Initially, this information may reside in existing documentation, catalog record
 
 A separate registry service is unnecessary.
 
-## 96. Tool Installation
+## 77. Tool Installation
 
-The toolkit should detect missing dependencies and provide actionable installation guidance.
+The assistant should detect missing dependencies and provide actionable installation guidance.
 
 Automatically installing arbitrary tools should not be required.
 
 Where automatic installation is supported, use explicit approval, verified sources, and documented versions.
 
-## 97. CLI and MCP
+## 78. CLI and MCP
 
-The shared CLI should remain the primary interface for deterministic framework functionality.
+The shared CLI, `minecraft-assistant` ([ADR-0006](../decisions/ADR-0006-cli-name.md)), is the primary interface for deterministic functionality.
 
 Optional MCP servers may expose selected operations later.
 
@@ -1919,19 +1503,37 @@ Do not wrap every external command in MCP merely for consistency.
 
 MCP is most useful when structured interfaces, persistent connections, remote access, or integration with restricted execution environments provide meaningful benefits.
 
+### CLI conventions
+
+The CLI follows [clig.dev](https://clig.dev) and the LumaStack [command-line-interface bundle](https://github.com/LumaStack/luma-catalog-prototype/tree/main/catalog/bundles/command-line-interface). Where this project makes a choice that those sources leave open, the choice is recorded as a decision:
+
+| Choice | Record |
+|---|---|
+| Exit codes | [ADR-0010](../decisions/ADR-0010-exit-codes.md) |
+| Data on stdout, messages on stderr; `--json` | [ADR-0011](../decisions/ADR-0011-messages-on-stderr.md) |
+
+Further choices are recorded the same way, for example top-level command grouping and state marks.
+
+Additional rules:
+
+- Command shape: `minecraft-assistant <group> <verb> [args]`.
+- Every command is non-interactive.
+- Destructive or overwriting operations refuse and name the flag that proceeds, instead of prompting.
+- Help examples are real commands only.
+
 ---
 
-# Part XVII — Testing and Compatibility Lab
+# Part XV — Testing and Compatibility Lab
 
-## 98. Purpose
+## 79. Purpose
 
-The toolkit should establish actual compatibility evidence rather than rely solely on upstream metadata.
+The assistant should establish actual compatibility evidence rather than rely solely on upstream metadata.
 
 A testing capability should support isolated Minecraft configurations and representative validation workflows.
 
-## 99. Initial Testing Scope
+## 80. Initial Testing Scope
 
-The MVP should support:
+The initial implementation should support:
 
 - Schema validation.
 - Catalog reference validation.
@@ -1945,7 +1547,7 @@ The MVP should support:
 
 A comprehensive compatibility laboratory is not required initially.
 
-## 100. Future Compatibility Lab Capabilities
+## 81. Future Compatibility Lab Capabilities
 
 Potential later capabilities:
 
@@ -1962,7 +1564,7 @@ Potential later capabilities:
 | Regression testing | Detect behavior changes |
 | Multi-version testing | Evaluate several Minecraft versions |
 
-## 101. Isolated Test Environments
+## 82. Isolated Test Environments
 
 Tests must:
 
@@ -1976,7 +1578,7 @@ Tests must:
 
 Test environments must not automatically gain access to production worlds.
 
-## 102. Validation Evidence
+## 83. Validation Evidence
 
 Validation evidence should identify:
 
@@ -1994,21 +1596,21 @@ Validation evidence should identify:
 
 Successful startup does not establish that every gameplay feature works.
 
-## 103. Evidence Ownership
+## 84. Evidence Ownership
 
 Generally reusable compatibility findings may contribute to the core knowledge base or curated catalog.
 
-Private environment-specific results should remain in the workspace.
+Private environment-specific results should remain in the worlds repository.
 
 A successful test must not automatically promote a project or pack to a universal preferred recommendation.
 
 ---
 
-# Part XVIII — Backup and Recovery
+# Part XVI — Backup and Recovery
 
-## 104. Backup Responsibilities
+## 85. Backup Responsibilities
 
-The toolkit should coordinate existing backup systems rather than build a new backup engine.
+The assistant should coordinate existing backup systems rather than build a new backup engine.
 
 Potential providers include:
 
@@ -2020,7 +1622,7 @@ Potential providers include:
 
 The framework describes backup requirements and verifies available recovery evidence.
 
-## 105. Backup Scope
+## 86. Backup Scope
 
 Important assets include:
 
@@ -2038,7 +1640,7 @@ Important assets include:
 | Download caches | Usually optional |
 | Reproducible generated output | Usually optional |
 
-## 106. Application Consistency
+## 87. Application Consistency
 
 World backups must account for Minecraft's active writes.
 
@@ -2053,7 +1655,7 @@ The selected approach must be appropriate for the server runtime and storage pro
 
 A filesystem snapshot does not automatically establish application consistency.
 
-## 107. Recovery Points
+## 88. Recovery Points
 
 A recovery-point reference may identify:
 
@@ -2066,9 +1668,9 @@ A recovery-point reference may identify:
 - Verification status.
 - Restoration requirements.
 
-The toolkit should reference existing backup artifacts rather than unnecessarily duplicate them.
+The assistant should reference existing backup artifacts rather than unnecessarily duplicate them.
 
-## 108. Recovery Verification
+## 89. Recovery Verification
 
 Backup creation and backup recoverability are distinct outcomes.
 
@@ -2081,7 +1683,7 @@ Where required, verify:
 - Compatibility with the required Minecraft runtime.
 - Successful restoration into an isolated environment.
 
-## 109. Rollback
+## 90. Rollback
 
 A Minecraft software rollback may require restoring world data.
 
@@ -2089,7 +1691,7 @@ The system must not assume that an older runtime can safely open a world modifie
 
 Retain the previous runtime identities and the appropriate recovery point.
 
-## 110. MVP Backup Scope
+## 91. Initial Backup Scope
 
 The initial implementation should provide:
 
@@ -2103,9 +1705,9 @@ A comprehensive backup scheduler, retention engine, and restoration service are 
 
 ---
 
-# Part XIX — Server Operations and Lifecycle Management
+# Part XVII — Server Operations and Lifecycle Management
 
-## 111. Operational Scope
+## 92. Operational Scope
 
 Once a Minecraft environment has been deployed, it requires ongoing management.
 
@@ -2126,9 +1728,9 @@ Potential responsibilities include:
 - Troubleshooting.
 - Configuration drift detection.
 
-## 112. Existing Infrastructure Integration
+## 93. Existing Infrastructure Integration
 
-The toolkit should integrate with existing infrastructure and operational systems.
+The assistant should integrate with existing infrastructure and operational systems.
 
 Examples:
 
@@ -2142,7 +1744,7 @@ Examples:
 
 Do not require a Minecraft-specific monitoring platform when suitable infrastructure already exists.
 
-## 113. Operational Hooks
+## 94. Operational Hooks
 
 Deployment Packs may declare operational requirements.
 
@@ -2159,7 +1761,7 @@ Potential hooks include:
 
 Hooks must refer to registered operations rather than arbitrary executable commands embedded in untrusted content.
 
-## 114. Drift Detection
+## 95. Drift Detection
 
 Future drift detection may compare:
 
@@ -2175,7 +1777,7 @@ Drift should be reported before automatic reconciliation is attempted.
 
 Do not overwrite user-owned or runtime-owned configuration merely because it differs from generic defaults.
 
-## 115. MVP Operational Scope
+## 96. Initial Operational Scope
 
 Initially prioritize:
 
@@ -2190,21 +1792,20 @@ Continuous fleet monitoring, scheduled operations, and automated production reco
 
 ---
 
-# Part XX — Agent Skills and Assistant Integration
+# Part XVIII — Agent Skills and Assistant Integration
 
-## 116. Responsibility
+## 97. Responsibility
 
 Agent Skills provide reusable procedures that connect the framework's knowledge, catalog, tools, and deployment capabilities.
 
 The existing Agent Skills design defines the detailed implementation.
 
-## 117. Workspace Awareness
+## 98. Ownership Awareness
 
 Skills should be able to distinguish:
 
-- Core project knowledge.
-- User workspace information.
-- External libraries.
+- Assistant knowledge.
+- Worlds-repository information.
 - Current upstream metadata.
 - Runtime observations.
 - Generated artifacts.
@@ -2214,10 +1815,10 @@ An agent must identify the intended ownership destination before persisting info
 For example:
 
 - A general finding about WorldEdit may belong in the core knowledge base.
-- A family's protected world regions belong in its workspace.
+- A family's protected world regions belong in its worlds repository.
 - An exported castle belongs in an external asset library when that capability exists.
 
-## 118. Agent Write Behavior
+## 99. Agent Write Behavior
 
 The assistant should not automatically write all discovered information to the framework repository.
 
@@ -2226,18 +1827,18 @@ Default behavior should distinguish:
 | Operation | Destination |
 |---|---|
 | General research | Response or proposed knowledge contribution |
-| Personal preference | Workspace, when requested |
+| Personal preference | Worlds repository, when requested |
 | New curated project | Candidate catalog record |
-| Custom Deployment Pack | Workspace |
+| Custom Deployment Pack | Worlds repository |
 | Generic reusable reference pack | Proposed core contribution |
-| Server inventory update | Workspace |
-| World operation report | Workspace or configured output |
+| Server inventory update | Worlds repository |
+| World operation report | Worlds repository or configured output |
 | Generated deployment artifacts | Configured output |
 | Future extracted structure | Selected external asset library |
 
 Changes to shared recommendations should remain independently reviewable.
 
-## 119. Skill Availability
+## 100. Skill Availability
 
 Skills should consume currently implemented tools.
 
@@ -2246,27 +1847,26 @@ Do not present planned CLI commands or advanced future capabilities as available
 The assistant should degrade gracefully when:
 
 - A tool is unavailable.
-- A workspace is not configured.
-- An external library is missing.
+- No worlds repository is available.
 - A repository API is unavailable.
 - Required credentials are missing.
 - A particular runtime is unsupported.
 
-## 120. Avoid a Monolithic Assistant
+## 101. Avoid a Monolithic Assistant
 
 The assistant should remain skill-driven.
 
 A dedicated agent runtime is not required.
 
-Claude Code, Codex, and other compatible environments should be able to consume the canonical skills and toolkit interfaces.
+Claude Code, Codex, and other compatible environments should be able to consume the canonical skills and assistant interfaces.
 
 Introduce specialized agents only when distinct permissions, isolation, independent verification, or sustained autonomous execution justify them.
 
 ---
 
-# Part XXI — Security, Privacy, and Operational Boundaries
+# Part XIX — Security, Privacy, and Operational Boundaries
 
-## 121. Data Privacy
+## 102. Data Privacy
 
 Personal Minecraft information may include:
 
@@ -2282,9 +1882,9 @@ Personal Minecraft information may include:
 
 Such information should not automatically become part of shared knowledge, public releases, or external libraries.
 
-## 122. Secret Management
+## 103. Secret Management
 
-Credentials must remain outside committed framework and workspace files.
+Credentials must remain outside committed assistant and worlds-repository files.
 
 Configuration may contain references to externally supplied secrets.
 
@@ -2298,7 +1898,7 @@ Examples:
 
 Secrets must not appear in generated reports, public releases, or logs.
 
-## 123. Content Trust
+## 104. Content Trust
 
 Treat external content as untrusted until appropriately reviewed.
 
@@ -2317,13 +1917,13 @@ This includes:
 
 Declarative content must not implicitly grant execution authority.
 
-## 124. Operational Authorization
+## 105. Operational Authorization
 
 Separate:
 
 - Read-only research.
 - Catalog editing.
-- Workspace editing.
+- Worlds-repository editing.
 - Artifact generation.
 - Isolated testing.
 - Server administration.
@@ -2335,22 +1935,22 @@ A skill's instructions do not constitute authorization.
 
 Critical restrictions must be enforced independently where applicable.
 
-## 125. Filesystem Boundaries
+## 106. Filesystem Boundaries
 
-The toolkit should restrict operations to approved locations.
+The assistant should restrict operations to approved locations.
 
 Validate:
 
 - Relative path resolution.
 - Archive extraction paths.
 - Symbolic-link behavior.
-- External library references.
+- Worlds-repository references.
 - World source and destination paths.
 - Generated artifact paths.
 
 Do not allow untrusted pack definitions to introduce arbitrary host filesystem access.
 
-## 126. Protection of Persistent Data
+## 107. Protection of Persistent Data
 
 Never treat the following as ordinary disposable build artifacts:
 
@@ -2364,9 +1964,9 @@ Destructive operations require explicit authorization and appropriate recovery e
 
 ---
 
-# Part XXII — Cross-Cutting Verification and Observability
+# Part XX — Cross-Cutting Verification and Observability
 
-## 127. Verification Principles
+## 108. Verification Principles
 
 Every significant operation should identify:
 
@@ -2379,7 +1979,7 @@ Every significant operation should identify:
 
 Prefer tool-generated evidence over unsupported natural-language assertions.
 
-## 128. Common Operation Records
+## 109. Common Operation Records
 
 Where useful, operation records may include:
 
@@ -2400,11 +2000,11 @@ Initially, structured JSON or YAML reports are sufficient.
 
 Do not require a centralized event-processing system.
 
-## 129. Observability Integration
+## 110. Observability Integration
 
 Operational telemetry should integrate with existing systems.
 
-The toolkit may emit:
+The assistant may emit:
 
 - Structured logs.
 - Validation reports.
@@ -2417,33 +2017,33 @@ Do not build a separate observability platform.
 
 ---
 
-# Part XXIII — Consolidated Domain Model
+# Part XXI — Consolidated Domain Model
 
-## 130. Primary Entities
+## 111. Primary Entities
 
 | Entity | Meaning | Primary Owner |
 |---|---|---|
 | Project | Minecraft software or content project | Curated catalog |
-| Collection | Curated grouping of projects | Catalog or workspace |
+| Collection | Curated grouping of projects | Catalog or worlds repository |
 | Finding | Evidence-backed observation | Knowledge base |
 | Recommendation | Contextual engineering judgment | Catalog or knowledge base |
 | Managed Modpack | Reproducible software configuration | packwiz definition owner |
-| Profile | Reusable configuration defaults | Core, workspace, or library |
+| Profile | Reusable configuration defaults | Assistant or worlds repository |
 | Deployment Pack | Complete reusable environment | Pack source |
 | Deployment Lock | Exact resolved environment | Deployment release |
 | Deployment Release | Immutable deployment artifacts | Release owner |
-| Deployment Instance | Specific installation | User workspace |
+| Deployment Instance | Specific installation | Worlds repository |
 | Server | Running Minecraft environment | User environment |
 | Client | Minecraft client installation | User environment |
 | World | Persistent gameplay data | User |
-| Protected Region | Important world coordinates | User workspace |
+| Protected Region | Important world coordinates | Worlds repository |
 | Artifact | Referenced software or generated file | Applicable storage owner |
 | Recovery Point | Restorable historical state | Backup provider and user |
-| Skill | Reusable agent procedure | Core project or external skill owner |
+| Skill | Reusable agent procedure | Assistant or external skill owner |
 | Provider | Concrete capability implementation | Framework or external integration |
 | Asset | Reusable Minecraft creation | Future external asset library |
 
-## 131. Entity Relationships
+## 112. Entity Relationships
 
 ```text
 Core Knowledge
@@ -2488,15 +2088,15 @@ Not every world must be associated with a Deployment Pack.
 
 Not every modpack requires a server.
 
-Not every toolkit operation requires a workspace.
+Not every assistant operation requires a worlds repository.
 
-## 132. Data Ownership Summary
+## 113. Data Ownership Summary
 
 | Data | Authoritative Location |
 |---|---|
 | General Minecraft knowledge | Core knowledge base |
 | Shared recommendations | Core catalog |
-| Personal recommendations | User workspace |
+| Personal recommendations | Worlds repository |
 | Current upstream metadata | Upstream repositories |
 | Exact modpack content | Managed or upstream modpack |
 | Generic deployment intent | Deployment Pack |
@@ -2504,7 +2104,7 @@ Not every toolkit operation requires a workspace.
 | Validated deployment artifacts | Deployment Release |
 | Actual environment configuration | Deployment Instance |
 | Actual runtime state | Minecraft environment |
-| World metadata | User workspace |
+| World metadata | Worlds repository |
 | World contents | World storage |
 | Recovery data | Backup storage |
 | Future structure artifacts | External asset library |
@@ -2512,90 +2112,13 @@ Not every toolkit operation requires a workspace.
 
 ---
 
-# Part XXIV — MVP and Future Scope
+# Part XXII — Scope
 
-## 133. Scope Classification
+Delivery scope, milestones, and classification are maintained only in [roadmap.md](../roadmap.md) ([ADR-0007](../decisions/ADR-0007-single-roadmap.md)). Sections titled "Initial …" elsewhere in this document describe the minimum shape of a capability once it is implemented; the roadmap decides when. The advanced future capabilities below are recorded here so that the architecture does not preclude them.
 
-Use four implementation classifications:
+## 114. Advanced Future Capabilities
 
-| Classification | Meaning |
-|---|---|
-| MVP | Required to establish a useful foundational toolkit |
-| Early extension | Important capability to introduce after the core works |
-| Later extension | Valuable but not required for foundational operation |
-| Advanced future | Substantial independent capability outside current implementation scope |
-
-## 134. MVP Capabilities
-
-The MVP should prioritize the three existing detailed designs and the minimal ownership model needed to support them.
-
-| Capability | MVP Requirement |
-|---|---|
-| General Minecraft knowledge base | Required |
-| Curated YAML catalog | Required |
-| Shared taxonomy | Required |
-| Modrinth integration | Required |
-| CurseForge integration | Required when credentials are available |
-| Compatibility metadata inspection | Required |
-| Exact software selection | Required |
-| packwiz integration | Required |
-| Foundational Agent Skills | Required |
-| Deployment Pack schema | Required |
-| Bundled reference packs | Required |
-| External pack directory support | Required |
-| Optional user workspace | Required |
-| Configurable storage locations | Required |
-| Basic profiles | Required |
-| Deployment resolution and locking | Required |
-| Docker Compose generation | Required |
-| Preferred Java container provider | Required |
-| Prism-compatible client guidance | Required |
-| Isolated server smoke tests | Required |
-| Basic release and instance definitions | Required |
-| Artifact references and checksums | Required where applicable |
-| Security and backup prerequisites | Required |
-
-Detailed acceptance requirements remain in the corresponding component designs.
-
-## 135. Early Extensions
-
-| Capability | Scope |
-|---|---|
-| World inspection | Metadata and format discovery |
-| World conversion | Established converter integration |
-| World trimming | Protected-region and deletion-plan workflows |
-| World inventory | Structured user-owned records |
-| Environment inventory | Servers, clients, and world relationships |
-| Backup coordination | Recovery-point contracts |
-| Server troubleshooting | Logs and compatibility analysis |
-| Server administration | Approved lifecycle and command operations |
-| Expanded deployment providers | Paper and additional modpack support |
-| Client management | Repeatable Prism installation workflows |
-
-Some early extensions may be implemented alongside the MVP when needed by a specific use case.
-
-## 136. Later Extensions
-
-- Automated update proposals.
-- Production deployment orchestration.
-- Automated operational hooks.
-- Drift detection.
-- Advanced world inspection.
-- World lineage tracking.
-- World visualization.
-- Comprehensive backup-provider integration.
-- Automated restoration testing.
-- Extended compatibility testing.
-- Performance benchmarking.
-- Additional external repositories.
-- Native Bedrock deployment support.
-- Remote pack-library distribution.
-- Optional MCP interfaces.
-- Generated catalog indexes.
-
-## 137. Advanced Future Capabilities
-
-The following are explicitly outside the MVP:
+The following are explicitly outside current implementation scope:
 
 - Structure and Asset Library management.
 - Shared Minecraft building repositories.
@@ -2613,7 +2136,7 @@ These features should remain optional and independently maintainable.
 
 Do not create extensive scaffolding for them.
 
-## 138. MVP Anti-Scope
+## 115. Anti-Scope
 
 The implementation agent must not interpret the complete architectural vision as a requirement to implement every component.
 
@@ -2634,315 +2157,45 @@ In particular, do not initially create:
 
 ---
 
-# Part XXV — Implementation Roadmap
+# Part XXIII — Testing and Acceptance Criteria
 
-## 139. Phase 0 — Architecture Reconciliation
+## 116. Architecture Acceptance Scenarios
 
-### Objectives
+### Scenario A — Assistant Without a Worlds Repository
 
-- Inspect the existing repository.
-- Review the three detailed component designs.
-- Identify existing functionality.
-- Reconcile conflicting terminology and directory conventions.
-- Establish the minimal ownership and workspace model.
-- Identify gaps between proposed and implemented interfaces.
+The assistant can:
 
-### Deliverables
-
-- Updated overall architecture.
-- Agreed repository conventions.
-- Implementation task breakdown.
-- Recorded architectural decisions.
-- Documented deferred capabilities.
-
-### Acceptance Criteria
-
-- Component responsibilities are clear.
-- Shared and personal data ownership is defined.
-- The implementation agent has identified reusable existing code.
-- No unnecessary project restructuring is required.
-
-## 140. Phase 1 — Repository and Workspace Foundations
-
-### Deliverables
-
-- Canonical framework organization.
-- Optional workspace configuration.
-- Configurable storage roots.
-- Source-aware content discovery.
-- Basic path validation.
-- External local library references.
-- Workspace examples.
-
-### Acceptance Criteria
-
-- The framework works without a user workspace.
-- A user can configure an external workspace.
-- A user can load content from an external directory.
-- Core content is not accidentally modified during normal operations.
-- Private data is not required in the core repository.
-
-## 141. Phase 2 — Hybrid Mod Management
-
-Implement the existing Hybrid Mod Management design.
-
-### Deliverables
-
-- Curated catalog.
-- Taxonomy.
-- Collections.
-- Repository integrations.
-- Compatibility model.
-- Release and artifact resolution.
-- packwiz integration.
-- Relevant tests.
-
-### Acceptance Criteria
-
-- Mods and modpacks can be discovered.
-- Local and upstream metadata remain distinguishable.
-- Exact releases can be resolved.
-- Personal catalog content can be distinguished from shared recommendations.
-- Managed modpacks remain portable.
-
-## 142. Phase 3 — Foundational Agent Skills
-
-Implement the existing Agent Skills design incrementally.
-
-### Deliverables
-
-- Research skill.
-- Catalog management skill.
-- Mod management skill.
-- Modpack management skill.
-- Workspace-aware procedures.
-- Structural validation.
-- Representative behavioral evaluations.
-
-### Acceptance Criteria
-
-- Agents use actual implemented tooling.
-- Agents distinguish findings from recommendations.
-- Agents distinguish shared from personal data.
-- Skills remain portable across supported runtimes.
-
-## 143. Phase 4 — Deployment Packs
-
-Implement the existing Deployment Pack design with external pack support.
-
-### Deliverables
-
-- Pack schemas.
-- Bundled reference packs.
-- User-owned packs.
-- External pack-directory discovery.
-- Profiles.
-- Resolution and locking.
-- Container provider.
-- Docker Compose rendering.
-- Client requirements.
-- Release and instance configuration.
-
-### Acceptance Criteria
-
-- Bundled and external packs use the same contracts.
-- A user can create a pack outside the framework repository.
-- Software resolution is delegated to Hybrid Mod Management.
-- Generated deployments are independently usable.
-- Locked software identities are preserved.
-
-## 144. Phase 5 — Verification and MVP Completion
-
-### Deliverables
-
-- Isolated server tests.
-- Software-loading verification.
-- Generated artifact checksums.
-- Validation reports.
-- Reference deployments.
-- Deployment-related skills.
-- Documentation.
-- End-to-end regression tests.
-
-### Acceptance Criteria
-
-- Vanilla reference deployment succeeds.
-- Fabric reference deployment succeeds.
-- Managed modpack integration is demonstrated.
-- An external Deployment Pack can be resolved and rendered.
-- Generated artifacts validate.
-- User-owned data remains separate.
-- Untested functionality is explicitly identified.
-
-## 145. Phase 6 — World Management and Inventory
-
-### Deliverables
-
-- Basic world metadata.
-- World inspection workflows.
-- World conversion workflows.
-- Trimming and protected-region workflows.
-- Minimal server and client inventory.
-- Recovery-point references.
-- World-management skills.
-
-### Acceptance Criteria
-
-- Worlds can be inspected independently of Deployment Packs.
-- Personal world metadata remains in the workspace.
-- Actual world files remain in external storage.
-- Destructive operations require applicable safeguards.
-- World data remains compatible with established Minecraft tools.
-
-## 146. Phase 7 — Operations and Recovery
-
-### Deliverables
-
-- Server administration procedures.
-- Diagnostic workflows.
-- Backup-provider integrations where needed.
-- Upgrade planning.
-- Recovery procedures.
-- Operational integration hooks.
-- Basic drift reporting.
-
-### Acceptance Criteria
-
-- Existing infrastructure providers are reused.
-- Production operations are independently authorized.
-- Upgrade and rollback limitations are visible.
-- Recoverable world state is protected.
-
-## 147. Phase 8 — Advanced Capabilities
-
-Potential future work:
-
-- Expanded compatibility lab.
-- Additional content providers.
-- Advanced world management.
-- External Structure and Asset Libraries.
-- Community pack distribution.
-- Specialized development skills.
-- AI-assisted building.
-- Autonomous gameplay.
-- Optional MCP integrations.
-
-Select future work according to demonstrated requirements.
-
-No commitment to implement every advanced capability is implied.
-
----
-
-# Part XXVI — Additional Knowledge and Research Roadmap
-
-## 148. Technology Evaluations
-
-The following evaluations would strengthen the knowledge base.
-
-| Topic | Priority |
-|---|---|
-| Minecraft server implementations | High |
-| Minecraft mod loaders | High |
-| Minecraft Docker containers | High |
-| Java and Bedrock crossplay | High |
-| Minecraft backup and recovery tools | High |
-| Minecraft performance monitoring and profiling | High |
-| Minecraft world inspection tools | High |
-| Minecraft world mapping tools | Medium |
-| Terrain generation and pre-generation | Medium |
-| Minecraft schematic formats | Medium |
-| Minecraft client synchronization | Medium |
-| Minecraft permissions and administration | Medium |
-| Minecraft server management panels | Medium |
-| Minecraft proxies and multi-server networking | Medium |
-| Resource packs and shaders | Medium |
-| Datapacks | Medium |
-| World repair and recovery | Medium |
-| Mod and plugin development tooling | Medium |
-| Minecraft authentication | Medium |
-| AI-assisted construction | Future |
-| Autonomous gameplay tooling | Future |
-
-These evaluations are knowledge-base deliverables.
-
-They do not necessarily require corresponding framework implementations.
-
-## 149. Additional Detailed Designs
-
-Create additional component designs only when implementation requires greater specificity.
-
-| Design | Suggested Timing |
-|---|---|
-| World Management | Before substantial world-management implementation |
-| Environment Inventory | When multiple environments require coordination |
-| Backup and Recovery | Before automated destructive production workflows |
-| Testing and Compatibility Lab | When basic smoke testing becomes insufficient |
-| Tool Integration | When existing adapters demonstrate recurring integration problems |
-| Artifact Management | When artifact volume or complexity justifies it |
-| Server Operations | Before comprehensive production orchestration |
-| Structure and Asset Libraries | When advanced asset management becomes an active priority |
-
-This overall architecture establishes enough direction to begin implementation without writing every future design first.
-
----
-
-# Part XXVII — Testing and Acceptance Criteria
-
-## 150. Architecture Acceptance Scenarios
-
-### Scenario A — Framework Without a Workspace
-
-The toolkit can:
-
-- Search the core catalog.
+- Search the curated catalog.
 - Retrieve upstream metadata.
 - Answer general Minecraft questions.
-- Discover bundled Deployment Packs.
-- Validate bundled definitions.
+- Discover and validate bundled reference definitions.
 
 No private user data is required.
 
-### Scenario B — Independent User Workspace
+### Scenario B — Independent Worlds Repository
 
 A user can:
 
-- Create a workspace outside the framework repository.
-- Define personal preferences.
-- Author custom Deployment Packs.
-- Maintain personal modpacks.
-- Reference world storage.
-- Generate deployment artifacts.
+- Create a worlds repository outside the assistant repository.
+- Define servers, modpacks, configuration, and datapacks in it.
+- Generate deployment and client artifacts from it.
 
-Updating the framework does not overwrite user-owned data.
+Upgrading the assistant does not modify the worlds repository.
 
-### Scenario C — External Deployment Pack Library
+### Scenario C — Portable Deployment
 
 A user can:
 
-- Configure an external pack directory.
-- Discover packs from that directory.
-- Inspect their source identities.
-- Resolve a selected pack.
-- Generate deployment artifacts.
-- Report invalid or ambiguous references.
-
-The external pack does not need to be copied into the core repository.
-
-### Scenario D — Portable Deployment
-
-A user can:
-
-- Resolve a Deployment Pack.
-- Generate a deployment release.
-- Transfer generated artifacts to another infrastructure repository.
-- Supply environment-specific configuration.
+- Render a server definition to an output directory.
+- Transfer the generated artifacts into another deployment repository.
+- Supply environment-specific values.
 - Deploy using standard Docker Compose tooling.
 
-The Minecraft runtime does not require the toolkit or an AI agent to remain active.
+The Minecraft runtime does not require the assistant or an AI agent to remain active.
 
-### Scenario E — Personal World Management
+### Scenario D — Personal World Management
 
-During the early extension phase, a user can:
+As an early extension, a user can:
 
 - Reference an existing personal world.
 - Inspect its metadata.
@@ -2951,15 +2204,13 @@ During the early extension phase, a user can:
 - Execute authorized operations using approved tools.
 - Retain validation and recovery evidence.
 
-The world is never treated as disposable framework data.
+The world is never treated as disposable data.
 
-### Scenario F — Future Asset Library Compatibility
+### Scenario E — Future Libraries
 
-The architecture allows a future independently maintained asset library to be referenced without restructuring the core project or user workspace.
+Additional pack directories and future asset libraries can be referenced without restructuring the assistant or the worlds repository.
 
-No asset-management implementation is required to satisfy the current MVP.
-
-## 151. Cross-Cutting Tests
+## 117. Cross-Cutting Tests
 
 Relevant tests should verify:
 
@@ -2967,9 +2218,8 @@ Relevant tests should verify:
 - Reference resolution.
 - Source-aware discovery.
 - Duplicate identifier handling.
-- Workspace isolation.
+- Worlds-repository isolation.
 - Relative path handling.
-- External library loading.
 - Configuration portability.
 - Deterministic rendering.
 - Artifact integrity.
@@ -2978,162 +2228,39 @@ Relevant tests should verify:
 - Graceful handling of unavailable optional tools.
 - Correct reporting of untested functionality.
 
-## 152. MVP Definition of Done
-
-The overall MVP is complete when:
-
-- The core framework provides useful Minecraft knowledge and software management.
-- Curated catalogs can be maintained and queried.
-- External repository integrations function.
-- Exact compatible software selections can be recorded.
-- Managed modpack workflows are demonstrated.
-- Foundational Agent Skills function.
-- Deployment Packs can be authored, resolved, and validated.
-- Docker Compose deployments can be generated.
-- Representative reference deployments pass required tests.
-- Deployment Packs can be loaded from external directories.
-- A user workspace can exist independently of the framework.
-- Framework updates do not overwrite private user configuration.
-- Generated deployment artifacts remain independently usable.
-- Critical operational boundaries are established.
-- Known limitations are documented.
-- Advanced future features remain optional.
+The MVP Definition of Done is maintained in [roadmap.md §2.4](../roadmap.md#24-definition-of-done).
 
 ---
 
-# Part XXVIII — Implementation Agent Instructions
+# Part XXIV — Implementation Agent Instructions
 
-## 153. Required Initial Investigation
-
-Before implementation, the coding agent should:
-
-1. Inspect the existing repository.
-2. Review existing architecture, code, documentation, and skills.
-3. Review the three detailed component designs.
-4. Identify already implemented functionality.
-5. Identify existing conventions that should be preserved.
-6. Determine which proposed interfaces conflict with existing code.
-7. Identify third-party libraries that can be reused.
-8. Record findings separately from recommendations.
-9. Propose the smallest useful implementation plan.
-10. Implement working vertical slices.
-
-Do not assume that every proposed directory or component is missing.
-
-## 154. Implementation Constraints
-
-The coding agent must:
-
-- Prefer simple implementations.
-- Reuse existing functionality.
-- Preserve explicit ownership boundaries.
-- Keep reusable content portable.
-- Keep private information outside shared content.
-- Support external pack directories.
-- Maintain a lightweight workspace configuration.
-- Avoid unnecessary abstractions.
-- Use established Minecraft tools.
-- Preserve exact software identities.
-- Record actual validation evidence.
-- Identify unsupported functionality honestly.
-- Protect persistent world data.
-
-## 155. Avoid Architecture Overengineering
-
-Before introducing a new abstraction, consider:
-
-- Is there more than one actual implementation?
-- Does the abstraction remove meaningful duplication?
-- Does it solve a portability problem?
-- Does it provide a necessary security boundary?
-- Does it support a current requirement?
-- Can a documented convention solve the problem instead?
-
-If the answer does not justify the abstraction, use a simpler implementation.
-
-Examples:
-
-| Requirement | Preferred Initial Solution |
-|---|---|
-| Load external Deployment Packs | Configured directory paths |
-| Track a few servers | YAML inventory |
-| Search curated mods | Parse catalog files |
-| Store world locations | Workspace references |
-| Reuse configuration | Explicit profiles |
-| Invoke an external CLI | Small adapter or documented command |
-| Save validation evidence | JSON report |
-| Cache upstream metadata | Local cache files |
-| Distribute reference packs | Git repository |
-| Support agents | Agent Skills |
-
-## 156. Decisions Requiring Further Investigation
-
-| Question | Initial Direction |
-|---|---|
-| Workspace configuration | Minimal YAML file |
-| External content discovery | Explicit configurable directories |
-| Identifier collisions | Source namespaces or explicit disambiguation |
-| Catalog composition | Preserve source identity |
-| Profile composition | Existing Deployment Pack contract |
-| Remote library support | Defer |
-| World inventory granularity | Minimal records |
-| Artifact caching | Configurable local storage |
-| Provider interfaces | Introduce incrementally |
-| Existing infrastructure integration | Reuse where available |
-| Skill distribution | Follow existing Agent Skills design |
-| Structure library format | Defer until implementation |
-| Deployment Pack terminology | Keep provisional |
-| Toolkit executable name | Keep provisional |
-
-The implementation agent may refine these decisions when actual repository constraints justify an alternative.
-
-Material departures from the design should be documented.
-
-## 157. Documentation Requirements
-
-Maintain concise documentation covering:
-
-- Overall architecture.
-- Installation.
-- Workspace configuration.
-- Content ownership.
-- External libraries.
-- Curated catalogs.
-- Hybrid Mod Management.
-- Deployment Packs.
-- Agent Skills.
-- Storage configuration.
-- Testing.
-- Security.
-- Known limitations.
-- Implementation roadmap.
-
-Avoid duplicating detailed information already present in the three component designs.
+Instructions for implementation agents are maintained in [design/directive.md](directive.md). Open investigations are tracked in [roadmap.md §4](../roadmap.md#4-open-decisions-and-investigations).
 
 ---
 
-# Part XXIX — Architectural Decisions Summary
+# Part XXV — Architectural Decisions Summary
 
-## 158. Consolidated Decisions
+## 118. Consolidated Decisions
+
+Decisions made since this architecture was drafted are recorded individually in [decisions/](../decisions/README.md). They take precedence over this table where the two overlap.
+
+The architectural direction below remains in force:
 
 | Responsibility | Architectural Decision |
 |---|---|
-| Overall implementation | Modular toolkit, not microservices |
-| Core repository | Shared implementation and reusable content |
-| Personal information | Independent user workspace |
-| External Deployment Packs | Supported through configurable sources |
-| Bundled Deployment Packs | Small curated reference collection |
+| Repositories | Assistant + one worlds repository ([ADR-0002](../decisions/ADR-0002-two-repositories.md)) |
+| Consumers | Unknown to the assistant; explicit output paths only ([ADR-0003](../decisions/ADR-0003-consumer-independence.md)) |
+| Overall implementation | Modular Python package and CLI, not services ([ADR-0005](../decisions/ADR-0005-python-stack.md)) |
+| Bundled Deployment Packs | Small set of reference definitions |
 | Managed modpacks | packwiz |
 | Knowledge base | Markdown |
 | Curated catalogs | YAML per project |
 | Agent instructions | Agent Skills |
-| Programmatic access | Shared library and CLI |
 | MCP | Optional extension |
 | Client preference | Prism Launcher |
-| Java server container | itzg Minecraft Server |
+| Java server container | itzg/minecraft-server |
 | Deployment artifacts | Docker Compose |
-| Deployment reproducibility | Locks and immutable releases |
-| Environment inventory | Lightweight user-owned configuration |
+| Deployment reproducibility | Locks; immutable releases later |
 | World ownership | Independent persistent assets |
 | World management | Existing Minecraft utilities |
 | Large binary storage | Configurable external storage |
@@ -3141,38 +2268,29 @@ Avoid duplicating detailed information already present in the three component de
 | Backup and recovery | Existing providers |
 | Testing | Isolated validation environments |
 | Structure and Asset Libraries | Independent advanced future capability |
-| Configuration database | Not required initially |
-| External library registry | Not required initially |
+| Configuration database | Not required |
 | Agent runtime | Not required |
-| Production automation | Incremental extension |
 | Security | Independent enforcement |
 | Architecture evolution | Driven by demonstrated requirements |
 
-## 159. Relationship Between Design Documents
-
-The overall architecture defines shared responsibilities, ownership boundaries, and implementation priorities.
-
-The detailed component designs define implementation behavior.
+## 119. Relationship Between Design Documents
 
 ```text
-Overall System Architecture
-            |
-            +-- Hybrid Mod Management Design
-            |
-            +-- Deployment Packs Design
-            |
-            +-- Agent Skills Design
-            |
-            +-- Future Component Designs
+docs/
+├── design/
+│   ├── directive.md             how implementation agents work
+│   ├── system-architecture.md   ownership, principles, cross-cutting rules (this document)
+│   ├── mod-management.md        component behavior
+│   ├── deployment-packs.md      component behavior
+│   └── agentic-skills.md        component behavior
+├── evals/                       dated tool findings and recommendations
+├── decisions/                   individual decisions (authoritative when they overlap the above)
+└── roadmap.md                   delivery scope, milestones, open investigations
 ```
 
-The external workspace and library decisions in this document should be incorporated into the existing component designs during implementation.
+Each document links to the others instead of repeating them ([ADR-0007](../decisions/ADR-0007-single-roadmap.md)).
 
-Where those documents assume that all content resides within the core repository, that assumption should be relaxed.
-
-The underlying data contracts and responsibilities should be preserved where possible.
-
-## 160. Final Architectural Recommendation
+## 120. Final Architectural Recommendation
 
 Build a portable Minecraft management framework with reusable knowledge, structured software management, Deployment Packs, Agent Skills, and integration with established tools.
 
@@ -3180,11 +2298,11 @@ Keep the framework independently maintainable.
 
 Keep personal Minecraft information independently owned.
 
-Allow the framework to discover and consume external Deployment Packs and other reusable content without requiring that content to be bundled into the project.
+Allow the assistant to consume Deployment Packs and other content from the worlds repository without requiring that content to be bundled into the project.
 
 Provide a small, useful collection of shared examples rather than attempting to maintain every possible Minecraft environment.
 
-Use a lightweight workspace to describe personal configuration and content locations.
+Keep personal configuration and content in the user's worlds repository.
 
 Keep worlds, backups, and large artifacts in appropriate external storage.
 
@@ -3198,26 +2316,19 @@ The long-term architecture should remain extensible, but the initial implementat
 
 ---
 
-# Part XXX — Design Limitations
+# Part XXVI — Design Limitations
 
-## 161. Limitations and Assumptions
+## 121. Limitations and Assumptions
 
-This document is a proposed umbrella architecture based on the preceding Minecraft knowledge-base and toolkit design discussions.
+This document is a proposed umbrella architecture. It has been reconciled with the two-repository model, but the following remain true:
 
-The actual implementation repository has not been inspected as part of this document.
-
-Consequently:
-
-- Some proposed capabilities may already exist.
-- Existing repository conventions may differ from the illustrated structures.
-- Workspace schemas are illustrative.
-- External library conventions are provisional.
+- Worlds-repository schemas are proposed.
 - Inventory examples are proposed.
-- CLI commands are illustrative.
+- CLI commands shown in component designs are illustrative until implemented.
 - Provider contracts require implementation validation.
-- No new runtime compatibility testing was performed.
+- No runtime compatibility testing has been performed.
 - Future structure-library formats are intentionally unspecified.
-- The final Deployment Pack and toolkit names remain open.
+- The Deployment Pack term remains provisional.
 
 The architecture intentionally favors simplicity over comprehensive upfront standardization.
 

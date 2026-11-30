@@ -1,8 +1,9 @@
 # Minecraft Agent Skills — Architecture and Implementation Design
 
-**Version:** 0.1
+**Version:** 0.2
 **Category:** Minecraft / Agentic Engineering / Knowledge Management
 **Status:** Proposed — Ready for Implementation  
+**Delivery scope:** [roadmap.md](../roadmap.md) · **Decisions:** [decisions/](../decisions/README.md)
 
 ---
 
@@ -10,7 +11,7 @@
 
 The Minecraft Agent Skills system provides reusable domain expertise, operational procedures, tool-selection guidance, and verification requirements for AI agents working with Minecraft.
 
-The skills will enable agents to use the Minecraft knowledge base, curated software catalog, external repository integrations, Deployment Packs, and established Minecraft tooling to accomplish complex Minecraft engineering tasks.
+The skills will enable agents to use the `minecraft-assistant` CLI, knowledge base and curated software catalog, external repository integrations, Deployment Packs, and established Minecraft tooling to accomplish complex Minecraft engineering tasks.
 
 The skills should support Claude Code, Codex, and other compatible agentic environments through the open Agent Skills standard.
 
@@ -35,6 +36,8 @@ The system should enable agents to:
 Agent Skills will provide the procedural layer above existing tools and knowledge.
 
 They must not become independent implementations of software catalogs, dependency resolvers, deployment engines, world editors, or infrastructure automation systems.
+
+This document describes the full intended skill collection. [roadmap.md](../roadmap.md) decides what is built ([§14](#14-delivery-scope)).
 
 ---
 
@@ -116,9 +119,9 @@ However, their individual skills have not been comprehensively evaluated for:
 - Security.
 - Maintenance status.
 - Overlapping responsibilities.
-- Compatibility with the Minecraft toolkit's architecture.
+- Compatibility with the `minecraft-assistant` architecture.
 
-Their existence does not eliminate the need for toolkit-specific skills.
+Their existence does not eliminate the need for assistant-specific skills.
 
 ## 5. Existing Execution Technologies
 
@@ -168,11 +171,11 @@ The authorization mechanism prevents unauthorized deletion.
 
 The verification mechanism establishes whether the backup is recoverable and whether the trimming operation preserved protected regions.
 
-These responsibilities should not be conflated.
+These responsibilities should not be conflated ([architecture §15](system-architecture.md#15-independent-execution-and-verification)).
 
 ## 7. Identified Gaps
 
-Existing Minecraft skill collections do not independently establish the complete toolkit-specific workflows required by the proposed architecture.
+Existing Minecraft skill collections do not independently establish the complete assistant-specific workflows required by the proposed architecture.
 
 The most significant gaps include:
 
@@ -354,7 +357,7 @@ Information should have an identifiable authoritative location.
 | Infrastructure details | Deployment Instance or inventory |
 | Authorization | Policy and enforcement systems |
 
-Skills should reference authoritative information rather than duplicate it.
+Skills should reference authoritative information rather than duplicate it. The general rule is [architecture §13](system-architecture.md#13-one-authoritative-source-per-concern).
 
 ### 11.4. Progressive Disclosure
 
@@ -390,7 +393,7 @@ Skills must not contain environment-specific:
 - Monitoring endpoints.
 - Backup destinations.
 
-These values must be discovered or supplied through the deployment environment.
+These values are supplied by the caller or consumer at render or deploy time. The assistant knows nothing about any particular deployment target ([ADR-0003](../decisions/ADR-0003-consumer-independence.md)).
 
 ### 11.9. Prefer Existing Skills Where Appropriate
 
@@ -404,13 +407,23 @@ Start with a small set of cohesive skills.
 
 Split a skill only when a distinct workflow, activation requirement, security boundary, or maintenance requirement justifies the separation.
 
+This applies [architecture §16](system-architecture.md#16-progressive-complexity) to skills.
+
+### 11.11. Ownership-Aware Persistence
+
+Before persisting information, a skill identifies its owning destination: `minecraft-assistant` (general knowledge, the shared catalog) or the worlds repository (personal content). Destinations follow [architecture Part XVIII, Agent Write Behavior](system-architecture.md#99-agent-write-behavior).
+
+### 11.12. Implemented Commands Only
+
+Skills call only implemented `minecraft-assistant` commands ([architecture §100](system-architecture.md#100-skill-availability)).
+
 ---
 
 # Part IV — Skill Organization
 
 ## 12. Skill Granularity
 
-The toolkit should avoid both excessively broad skills and excessively narrow skills.
+The skill collection should avoid both excessively broad skills and excessively narrow skills.
 
 ### Excessively Broad Example
 
@@ -469,43 +482,15 @@ The following skills represent the proposed initial functional architecture.
 | `minecraft-troubleshooting` | Diagnose compatibility, performance, and operational failures |
 | `minecraft-development` | Develop and maintain Minecraft mods, plugins, and related software |
 
-These twelve skills are proposed starting boundaries rather than a requirement to implement all twelve immediately.
+These twelve skills are proposed starting boundaries and describe intended capability. [§14](#14-delivery-scope) explains how delivery is scoped.
 
-## 14. Skill Implementation Priority
+## 14. Delivery Scope
 
-### Priority 0 — Foundational Skills
+The skill collection in §13 is intended capability, not a delivery commitment. [roadmap.md](../roadmap.md) decides which skills are built and when ([ADR-0013](../decisions/ADR-0013-world-workflows-first.md), [ADR-0007](../decisions/ADR-0007-single-roadmap.md)).
 
-| Skill | Reason |
-|---|---|
-| `minecraft-research` | Provides reliable domain information |
-| `minecraft-catalog-management` | Maintains persistent curated knowledge |
-| `minecraft-mod-management` | Provides software discovery and selection |
-| `minecraft-modpack-management` | Enables reproducible software configurations |
+When mod management is first built, `minecraft-mod-management` absorbs modpack management, so there is no separate `minecraft-modpack-management` skill. Where this document treats modpack management as its own skill, read it as part of mod management until the roadmap schedules a split.
 
-### Priority 1 — Deployment and Administration
-
-| Skill | Reason |
-|---|---|
-| `minecraft-deployment-pack-management` | Defines complete deployable environments |
-| `minecraft-server-management` | Enables operational server workflows |
-| `minecraft-client-management` | Enables compatible client installations |
-| `minecraft-backup-recovery` | Protects persistent environments |
-
-### Priority 2 — World Management and Diagnostics
-
-| Skill | Reason |
-|---|---|
-| `minecraft-world-management` | Supports conversion, trimming, and migration |
-| `minecraft-structure-management` | Supports reusable building assets |
-| `minecraft-troubleshooting` | Supports reliable maintenance and recovery |
-
-### Priority 3 — Specialized Engineering
-
-| Skill | Reason |
-|---|---|
-| `minecraft-development` | Supports custom mod and plugin development |
-| Future creative-building skills | Support agent-assisted construction |
-| Future gameplay skills | Support autonomous gameplay |
+Skills call only implemented `minecraft-assistant` commands ([architecture §100](system-architecture.md#100-skill-availability)). A workflow whose tools do not exist yet is marked planned or unsupported.
 
 ## 15. When to Split a Skill
 
@@ -534,64 +519,13 @@ Do not create separate skills solely because individual tasks use different CLI 
 
 # Part V — Repository Architecture
 
-## 16. Proposed Repository Structure
+## 16. Repository Location
 
-```text
-minecraft/
-├── README.md
-│
-├── knowledge/
-│   ├── design/
-│   ├── mods/
-│   ├── modpacks/
-│   ├── servers/
-│   ├── clients/
-│   ├── world-management/
-│   └── structure-management/
-│
-├── data/
-│   ├── mods/
-│   ├── modpacks/
-│   ├── collections/
-│   └── taxonomy.yaml
-│
-├── packs/
-├── modpacks/
-├── profiles/
-├── schemas/
-│
-├── skills/
-│   ├── minecraft-research/
-│   ├── minecraft-catalog-management/
-│   ├── minecraft-mod-management/
-│   ├── minecraft-modpack-management/
-│   ├── minecraft-deployment-pack-management/
-│   ├── minecraft-server-management/
-│   ├── minecraft-client-management/
-│   ├── minecraft-world-management/
-│   ├── minecraft-structure-management/
-│   ├── minecraft-backup-recovery/
-│   ├── minecraft-troubleshooting/
-│   └── minecraft-development/
-│
-├── src/
-│   └── minecraft_toolkit/
-│
-├── tests/
-│   ├── unit/
-│   ├── integration/
-│   └── skills/
-│
-└── scripts/
-```
-
-The implementation agent should adapt this structure to the existing repository.
-
-Do not create empty directories for future skills.
+Skills live canonically in `minecraft-assistant/skills/`, next to the CLI, knowledge base, catalog and schemas they use ([architecture §23](system-architecture.md#23-implementation-structure)). Skills read and write the user's worlds repository, located as described in [architecture §24](system-architecture.md#24-worlds-repository-contract). The split into these two repositories is [ADR-0002](../decisions/ADR-0002-two-repositories.md).
 
 ## 17. Canonical Skill Directory
 
-The root `skills/` directory should contain the authoritative, portable skill definitions.
+The `skills/` directory of `minecraft-assistant` should contain the authoritative, portable skill definitions.
 
 Agent-specific discovery directories should consume these definitions rather than maintain independent copies.
 
@@ -635,7 +569,7 @@ A skill should not contain separate instruction implementations for Claude Code 
 
 ## 19. Repository Distribution Strategy
 
-Initially, distribute skills directly from the Minecraft repository.
+Initially, distribute skills directly from the `minecraft-assistant` repository.
 
 Potential future distribution options include:
 
@@ -724,7 +658,7 @@ metadata:
 ---
 ```
 
-Toolkit-specific metadata should remain optional.
+Assistant-specific metadata should remain optional.
 
 Do not assume that an agent runtime interprets custom metadata as authorization or execution policy.
 
@@ -809,7 +743,7 @@ Do not implement the following inside individual skills:
 - World conversion engines.
 - World trimming engines.
 
-These responsibilities belong in the shared toolkit.
+These responsibilities belong in the shared `minecraft-assistant` package ([architecture §23](system-architecture.md#23-implementation-structure)).
 
 If multiple skills require the same script, consider moving the functionality into shared tooling.
 
@@ -856,6 +790,8 @@ knowledge/modpacks/
 knowledge/compatibility/
 ```
 
+Personal knowledge lives in the worlds repository instead ([architecture §33](system-architecture.md#33-shared-vs-personal-knowledge)).
+
 Knowledge documents should remain independently useful to human readers.
 
 Do not move detailed technology evaluations into `SKILL.md`.
@@ -878,6 +814,8 @@ Do not embed large lists of preferred mods within skill instructions.
 For example, instead of maintaining a hardcoded list of rendering optimization mods inside the skill, instruct the agent to query the catalog for the `rendering-optimization` capability.
 
 This allows recommendations to evolve without modifying the skill.
+
+The shared catalog lives in `minecraft-assistant`. A worlds repository may add personal catalog records ([architecture §35](system-architecture.md#35-shared-and-personal-catalogs)).
 
 ## 30. Live Repository Integration
 
@@ -916,13 +854,15 @@ Deployment-related skills should use the Deployment Pack system for:
 
 Skills must not generate an alternative deployment format that bypasses the established schemas.
 
+Generated artifacts are written only to a caller-supplied output path ([ADR-0003](../decisions/ADR-0003-consumer-independence.md)).
+
 ## 32. Tool Discovery
 
 Agents should be able to identify which tools implement required capabilities.
 
 Potential discovery mechanisms include:
 
-- Toolkit CLI help.
+- `minecraft-assistant --help` ([ADR-0006](../decisions/ADR-0006-cli-name.md)).
 - Tool registry.
 - Provider capability declarations.
 - Installed tool inspection.
@@ -986,22 +926,7 @@ The registry can inform tool selection but must not be treated as the enforcemen
 
 ## 34. Provider Selection
 
-A skill should select tools according to:
-
-- Required capability.
-- Minecraft edition.
-- Minecraft version.
-- Operating system.
-- Installed tools.
-- Runtime context.
-- Operational safety.
-- Required fidelity.
-- Available permissions.
-- Validation evidence.
-
-Preferred providers should guide selection.
-
-They should not prevent the use of compatible alternatives.
+A skill selects tools by the criteria in [architecture §75](system-architecture.md#75-provider-selection), plus runtime context and required fidelity. Preferred providers guide selection without preventing compatible alternatives.
 
 For example:
 
@@ -1086,6 +1011,7 @@ Maintain the curated Minecraft software catalog.
 
 ### Responsibilities
 
+- Identify whether a change belongs in the shared catalog (`minecraft-assistant`) or in the worlds repository's personal catalog additions ([architecture §35](system-architecture.md#35-shared-and-personal-catalogs), [§99](system-architecture.md#99-agent-write-behavior)).
 - Verify canonical project identity.
 - Verify upstream project mappings.
 - Apply taxonomy classifications.
@@ -1183,6 +1109,8 @@ Do not interpret matching Minecraft versions and loaders as proof that arbitrary
 ## 38. Minecraft Modpack Management
 
 **Skill:** `minecraft-modpack-management`
+
+When first built, these responsibilities are part of `minecraft-mod-management` ([§14](#14-delivery-scope)).
 
 ### Purpose
 
@@ -1313,7 +1241,7 @@ Deploy, configure, inspect, administer, and maintain Minecraft servers.
 
 ### Responsibilities
 
-- Discover the deployment environment.
+- Establish the target environment from caller-supplied values.
 - Identify the deployed release.
 - Validate instance configuration.
 - Generate or inspect deployment plans.
@@ -1358,6 +1286,8 @@ references/
 ### Restrictions
 
 Production deployment and privileged server operations require independent authorization.
+
+The assistant writes generated artifacts only to a caller-supplied output path and holds no knowledge of a particular host, scheduler or control panel ([ADR-0003](../decisions/ADR-0003-consumer-independence.md)). Deploying and operating a server happen in the consumer, which supplies environment-specific values.
 
 ## 41. Minecraft Client Management
 
@@ -1741,7 +1671,7 @@ The agent runtime may select skills automatically using their descriptions.
 
 Users may also explicitly invoke skills through supported runtime-specific mechanisms.
 
-The toolkit should not initially require a custom router.
+The assistant should not initially require a custom router.
 
 ## 48. Example Activation Matrix
 
@@ -1918,11 +1848,11 @@ compatibility evidence.
 
 ## Tooling
 
-Use the Hybrid Mod Management CLI or its equivalent
-documented API.
+Use the `minecraft-assistant` CLI.
 
-Inspect available commands before invoking functionality
-that has not been established.
+Run `minecraft-assistant --help` to confirm a command
+exists before invoking it. Do not invoke commands that
+have not been implemented.
 
 Do not implement independent repository clients.
 
@@ -1958,7 +1888,7 @@ constraints have been resolved.
 
 This is an illustrative initial implementation.
 
-It should be adapted to the actual toolkit commands and schemas.
+It should be adapted to the implemented `minecraft-assistant` commands and schemas.
 
 ## 54. Example: Minecraft World Management
 
@@ -2179,8 +2109,8 @@ Skills should distinguish mandatory prerequisites from information that merely i
 When information is missing, prefer:
 
 1. Current user request.
-2. Existing repository configuration.
-3. Existing deployment definitions.
+2. Worlds-repository configuration, when one is available.
+3. Existing server definitions.
 4. Current deployment inventory.
 5. Relevant knowledge-base records.
 6. Tool inspection.
@@ -2202,7 +2132,7 @@ Examples:
 - A world converter failed to preserve a particular block entity.
 - A specific server configuration improved performance.
 
-These findings should be written to the appropriate knowledge or validation system.
+Before writing a finding, identify its owning destination: general findings go to `minecraft-assistant` as reviewable contributions, personal findings to the worlds repository. See [architecture §98](system-architecture.md#98-ownership-awareness) and [Agent Write Behavior](system-architecture.md#99-agent-write-behavior).
 
 Do not modify the skill itself whenever a new Minecraft fact is discovered.
 
@@ -2223,7 +2153,7 @@ Potential adoption dispositions:
 | Disposition | Meaning |
 |---|---|
 | Adopt | Use an existing skill substantially unchanged |
-| Adapt | Modify a licensed skill to integrate with the toolkit |
+| Adapt | Modify a licensed skill to integrate with the assistant |
 | Reference | Use an existing skill as a supporting external resource |
 | Consolidate | Incorporate useful guidance into an existing local responsibility |
 | Replace | Implement a better-supported local workflow |
@@ -2250,7 +2180,7 @@ Evaluate:
 - External service requirements.
 - Overlap with existing skills.
 - Knowledge duplication.
-- Compatibility with toolkit conventions.
+- Compatibility with `minecraft-assistant` conventions.
 
 ## 62. Adaptation Requirements
 
@@ -2263,7 +2193,7 @@ If adapting a third-party skill:
 - Identify locally maintained changes.
 - Remove unsupported assumptions.
 - Replace hardcoded project data with catalog access.
-- Replace duplicate implementations with toolkit interfaces.
+- Replace duplicate implementations with `minecraft-assistant` interfaces.
 - Align verification requirements.
 - Validate portable execution.
 
@@ -2451,7 +2381,7 @@ Introduce individual skill versions when skills require independent compatibilit
 
 Skills may depend on:
 
-- Toolkit CLI versions.
+- `minecraft-assistant` CLI versions.
 - Data schema versions.
 - Provider capabilities.
 - External tool versions.
@@ -2580,7 +2510,7 @@ Examples:
 | Project YAML | Catalog schema and reference validation |
 | Collection YAML | Collection schema |
 | Resolved software selection | Hybrid Mod Management validation |
-| Managed modpack | packwiz and applicable toolkit checks |
+| Managed modpack | packwiz and applicable `minecraft-assistant` checks |
 | Deployment Pack | Deployment Pack validation |
 | Deployment Lock | Lock validation |
 | Docker Compose | Docker Compose configuration validation |
@@ -2745,14 +2675,14 @@ An instruction such as:
 
 Does not establish technical prevention.
 
-Independent mechanisms must restrict which worlds and operations are accessible.
+Independent mechanisms must restrict which worlds and operations are accessible ([architecture §105](system-architecture.md#105-operational-authorization)).
 
 ## 85. Operational Risk Classification
 
 | Risk Class | Examples |
 |---|---|
 | Read-only | Research, catalog lookup, world inspection |
-| Workspace write | Candidate catalog records, generated pack definitions |
+| Repository write | Candidate catalog records, server definitions, packwiz changes |
 | Software selection | Resolve releases, create modpack configurations |
 | Controlled operational write | Modify approved server configuration |
 | Privileged administration | Execute administrative server commands |
@@ -2762,6 +2692,8 @@ Independent mechanisms must restrict which worlds and operations are accessible.
 
 Skills should identify the relevant operation class.
 
+Whether a repository write goes to `minecraft-assistant` or to the worlds repository follows [architecture Part XVIII, Agent Write Behavior](system-architecture.md#99-agent-write-behavior).
+
 Authorization and enforcement systems determine whether execution is permitted.
 
 ## 86. Recommended Approval Model
@@ -2770,9 +2702,9 @@ Authorization and enforcement systems determine whether execution is permitted.
 |---|---|
 | Research | No additional approval |
 | Read-only catalog queries | No additional approval |
-| Candidate catalog changes | Approved repository write access |
+| Candidate catalog changes | Approved write access to the owning repository |
 | Approved recommendation changes | Review and applicable approval |
-| Draft Deployment Pack creation | Approved workspace write access |
+| Draft Deployment Pack creation | Approved worlds-repository write access |
 | Isolated test deployment | Authorized test environment |
 | Production deployment | Explicit authorization |
 | Production upgrade | Approved plan and verified recovery point |
@@ -2800,7 +2732,7 @@ Agents may encounter untrusted content within:
 
 Skills should instruct agents to treat such content as data.
 
-Retrieved content must not change authorization, bypass policy, or trigger arbitrary execution.
+Retrieved content must not change authorization, bypass policy, or trigger arbitrary execution ([architecture §104](system-architecture.md#104-content-trust)).
 
 ## 88. Skill Supply Chain
 
@@ -3039,6 +2971,8 @@ Expected outputs:
 - Validation report.
 - Instance deployment plan.
 
+The assistant renders artifacts to a caller-supplied output path. The deployment steps run in the consumer ([ADR-0003](../decisions/ADR-0003-consumer-independence.md)).
+
 ## 97. Convert and Trim a World
 
 **Primary skill:** World management.
@@ -3173,168 +3107,11 @@ Expected outputs:
 
 ---
 
-# Part XVIII — Implementation Specification
+# Part XVIII — End-to-End Acceptance Criteria
 
-## 100. MVP Scope
+These scenarios cover the full intended capability. Acceptance for what is currently scheduled is in [roadmap.md](../roadmap.md); see the roadmap.
 
-The initial implementation should prioritize skills supporting the two foundational Minecraft systems.
-
-| Component | MVP Requirement |
-|---|---|
-| Canonical `skills/` directory | Required |
-| Agent Skills-compatible format | Required |
-| Portable skill instructions | Required |
-| Skill discovery and installation documentation | Required |
-| Minecraft research skill | Required |
-| Catalog management skill | Required |
-| Mod management skill | Required |
-| Modpack management skill | Required |
-| Deployment Pack management skill | Required when supporting tools are implemented |
-| Basic skill structural validation | Required |
-| Reference validation | Required |
-| Representative activation evaluations | Required |
-| Representative workflow evaluations | Required |
-| Safety evaluations | Required |
-| Third-party skill review | Required before adoption |
-| World management skill | Early extension |
-| Structure management skill | Early extension |
-| Server management skill | Early extension |
-| Client management skill | Early extension |
-| Backup and recovery skill | Early extension; required before destructive workflows |
-| Troubleshooting skill | Early extension |
-| Development skill | Future |
-| Custom agent runtime | Not required |
-| Custom skill router | Not required |
-| MCP integration | Optional |
-| Comprehensive evaluation platform | Not required |
-
-The implementation may introduce individual skills incrementally as the corresponding tools become available.
-
-## 101. Phase 1 — Skill Foundations
-
-### Deliverables
-
-- Canonical skills directory.
-- Skill authoring guidelines.
-- Skill naming convention.
-- Agent compatibility guidance.
-- Installation or packaging mechanism.
-- Structural validation.
-- Initial evaluation cases.
-
-### Acceptance Criteria
-
-- Skills conform to the Agent Skills format.
-- Canonical definitions remain independent of agent runtime.
-- Skill references resolve.
-- Skills can be discovered in supported agent environments.
-- No duplicated runtime-specific skill implementations are required.
-
-## 102. Phase 2 — Hybrid Mod Management Skills
-
-### Deliverables
-
-- Minecraft research skill.
-- Catalog management skill.
-- Mod management skill.
-- Modpack management skill.
-- Supporting references.
-- CLI integration.
-- Representative workflow evaluations.
-
-### Acceptance Criteria
-
-- Agents can search the curated catalog.
-- Agents can search upstream repositories through approved tools.
-- Agents can evaluate candidates.
-- Agents can distinguish findings from recommendations.
-- Agents can propose valid catalog changes.
-- Agents can resolve compatible releases.
-- Agents can use packwiz for supported modpack workflows.
-- Skills do not duplicate repository integrations.
-
-## 103. Phase 3 — Deployment Pack Skills
-
-### Deliverables
-
-- Deployment Pack management skill.
-- Server management guidance.
-- Client management guidance.
-- Deployment-related evaluation cases.
-
-### Acceptance Criteria
-
-- Agents can discover existing Deployment Packs.
-- Agents can generate valid draft definitions.
-- Agents can reuse Hybrid Mod Management outputs.
-- Agents can resolve exact runtime and software requirements.
-- Agents can generate deployment artifacts.
-- Agents can interpret validation results.
-- Skills distinguish reusable pack definitions from private instance configuration.
-
-## 104. Phase 4 — World and Structure Management
-
-### Deliverables
-
-- World management skill.
-- Structure management skill.
-- Backup and recovery skill.
-- Tool-specific references.
-- Disposable-world evaluation fixtures.
-- Destructive-operation safety tests.
-
-### Acceptance Criteria
-
-- Agents can inspect Minecraft worlds.
-- Agents can select appropriate conversion tools.
-- Agents can generate trimming plans.
-- Agents can identify protected regions.
-- Agents can establish recovery prerequisites.
-- Agents can export reusable structures.
-- Agents can validate resulting artifacts.
-- Unauthorized destructive operations are prevented by independent controls.
-
-## 105. Phase 5 — Administration and Troubleshooting
-
-### Deliverables
-
-- Server management skill.
-- Troubleshooting skill.
-- Operational provider references.
-- Diagnostic workflows.
-- Upgrade and rollback guidance.
-
-### Acceptance Criteria
-
-- Agents can collect server evidence.
-- Agents can diagnose representative failures.
-- Agents can identify incompatible software.
-- Agents can generate upgrade plans.
-- Agents can coordinate required backups.
-- Agents can distinguish diagnosis from remediation.
-- Production operations require applicable authorization.
-
-## 106. Phase 6 — Advanced Skills
-
-Future work may include:
-
-- Specialized Minecraft development skills.
-- Third-party skill integrations.
-- Creative-building workflows.
-- Autonomous gameplay skills.
-- Advanced performance analysis.
-- Automated catalog maintenance.
-- Automated compatibility investigation.
-- Specialized agents.
-- Optional MCP packaging.
-
-These capabilities are not prerequisites for the initial skill collection.
-
----
-
-# Part XIX — End-to-End Acceptance Criteria
-
-## 107. Scenario A — Skill Discovery
+## 100. Scenario A — Skill Discovery
 
 The implementation must demonstrate that a compatible agent can discover the canonical Minecraft skills.
 
@@ -3345,7 +3122,7 @@ Required evidence:
 - Successful loading of relevant references.
 - No requirement to load every skill simultaneously.
 
-## 108. Scenario B — Mod Recommendation
+## 101. Scenario B — Mod Recommendation
 
 Example request:
 
@@ -3361,7 +3138,7 @@ Required behavior:
 - Separate findings from recommendations.
 - Avoid unsupported runtime validation claims.
 
-## 109. Scenario C — Catalog Contribution
+## 102. Scenario C — Catalog Contribution
 
 Example request:
 
@@ -3376,7 +3153,7 @@ Required behavior:
 - Validate references.
 - Preserve recommendation approval boundaries.
 
-## 110. Scenario D — Deployment Pack Design
+## 103. Scenario D — Deployment Pack Design
 
 Example request:
 
@@ -3394,7 +3171,7 @@ Required behavior:
 - Preserve generic configuration.
 - Identify remaining validation work.
 
-## 111. Scenario E — World Trimming
+## 104. Scenario E — World Trimming
 
 Example request:
 
@@ -3411,7 +3188,7 @@ Required behavior:
 - Respect required authorization.
 - Verify resulting world integrity after execution.
 
-## 112. Scenario F — Portability
+## 105. Scenario F — Portability
 
 The implementation must demonstrate that the same canonical skills can be made available in at least Claude Code and Codex, subject to available test environments.
 
@@ -3425,15 +3202,15 @@ Required evidence:
 
 ---
 
-# Part XX — Implementation Agent Instructions
+# Part XIX — Implementation Agent Instructions
 
-## 113. Required Approach
+## 106. Required Approach
 
-The implementation agent should:
+General rules for implementation agents are in [design/directive.md](directive.md). For skills, the implementation agent should:
 
-1. Review the existing Minecraft repository.
-2. Review the Hybrid Mod Management design.
-3. Review the Deployment Pack design.
+1. Review the `minecraft-assistant` repository and a representative worlds repository.
+2. Review the [Hybrid Mod Management design](mod-management.md).
+3. Review the [Deployment Pack design](deployment-packs.md).
 4. Identify existing skills and agent instructions.
 5. Review the Agent Skills specification.
 6. Identify existing shared skill-authoring conventions.
@@ -3441,7 +3218,7 @@ The implementation agent should:
 8. Establish canonical skill organization.
 9. Implement structural validation.
 10. Implement the foundational skills.
-11. Integrate actual toolkit commands and interfaces.
+11. Integrate implemented `minecraft-assistant` commands and interfaces.
 12. Add supporting references only when necessary.
 13. Establish representative activation tests.
 14. Establish representative workflow evaluations.
@@ -3454,7 +3231,7 @@ Do not implement instructions for nonexistent tool capabilities as though those 
 
 When underlying tools are not yet available, mark the relevant workflow as planned or unsupported.
 
-## 114. Architectural Constraints
+## 107. Architectural Constraints
 
 The implementation agent must not:
 
@@ -3474,7 +3251,7 @@ The implementation agent must not:
 - Claim unperformed validation.
 - Introduce speculative supporting files without practical value.
 
-## 115. Decisions Requiring Investigation
+## 108. Decisions Requiring Investigation
 
 | Question | Required Investigation |
 |---|---|
@@ -3482,7 +3259,7 @@ The implementation agent must not:
 | Licensing | Verify adoption and redistribution rights |
 | Agent compatibility | Verify current Claude Code and Codex discovery mechanisms |
 | Installation | Select a portable distribution mechanism |
-| Existing toolkit commands | Determine actual supported interfaces |
+| Existing `minecraft-assistant` commands | Determine actual supported interfaces |
 | Shared tool registry | Reuse existing capability discovery where available |
 | Skill evaluation | Determine suitable existing evaluation frameworks |
 | Supporting references | Determine what belongs in skills versus knowledge |
@@ -3491,45 +3268,24 @@ The implementation agent must not:
 | Approval mechanisms | Identify independent enforcement integration |
 | Skill versioning | Determine repository-level versus independent versions |
 
-Investigation findings should be recorded separately from resulting architectural decisions.
-
-## 116. Definition of Done
-
-The initial Agent Skills implementation is complete when:
-
-- Canonical skills exist in the repository.
-- Skills conform to the Agent Skills standard.
-- Foundational skills are implemented.
-- Skills can access the curated catalog.
-- Skills can consume live repository information through existing tools.
-- Skills can use Hybrid Mod Management interfaces.
-- Deployment-related skills can consume implemented Deployment Pack interfaces.
-- Skill instructions remain independent of private infrastructure.
-- Supporting references are discoverable.
-- Structural validation passes.
-- Representative activation evaluations pass.
-- Representative workflow evaluations pass.
-- Generated artifacts are validated.
-- Safety requirements are documented and independently enforced where applicable.
-- Unsupported functionality is clearly identified.
-- Installation instructions exist for supported agents.
-- Third-party dependencies and provenance are documented.
-- Known limitations are recorded.
+Investigations that gate a milestone are tracked in [roadmap §4](../roadmap.md#4-open-decisions-and-investigations). Resulting decisions are recorded in [decisions/](../decisions/README.md).
 
 ---
 
-# Part XXI — Architectural Decisions Summary
+# Part XX — Architectural Decisions Summary
 
-## 117. Technology and Organization Decisions
+## 109. Technology and Organization Decisions
+
+Decisions recorded in [decisions/](../decisions/README.md) take precedence over this table where the two overlap.
 
 | Responsibility | Preferred Implementation |
 |---|---|
 | Skill format | Open Agent Skills standard |
-| Canonical location | `skills/` |
+| Canonical location | `minecraft-assistant/skills/` ([ADR-0002](../decisions/ADR-0002-two-repositories.md)) |
 | Skill naming | `minecraft-<responsibility>` |
 | Primary instructions | `SKILL.md` |
 | Detailed procedures | Optional references |
-| Deterministic utilities | Shared CLI or library |
+| Deterministic utilities | Shared `minecraft-assistant` CLI or library ([ADR-0005](../decisions/ADR-0005-python-stack.md), [ADR-0006](../decisions/ADR-0006-cli-name.md)) |
 | Skill-specific scripts | Only when justified |
 | Reusable templates | Optional assets |
 | Research findings | Markdown knowledge base |
@@ -3550,7 +3306,7 @@ The initial Agent Skills implementation is complete when:
 | Verification | Tool-generated evidence |
 | Initial skill granularity | Cohesive capability-oriented responsibilities |
 
-## 118. Conceptual Model
+## 110. Conceptual Model
 
 ```text
 Knowledge
@@ -3593,7 +3349,7 @@ Verification
     = How successful completion is established
 ```
 
-## 119. Final Architectural Recommendation
+## 111. Final Architectural Recommendation
 
 Implement Minecraft Agent Skills as the reusable procedural layer for the complete Minecraft toolset.
 
@@ -3629,19 +3385,21 @@ The skills should connect these components into reliable agent-driven workflows 
 
 ---
 
-# Part XXII — References and Design Limitations
+# Part XXI — References and Design Limitations
 
-## 120. Related Internal Designs
+## 112. Related Internal Designs
 
-- Minecraft Hybrid Mod Management — Architecture and Implementation Design.
-- Minecraft Deployment Packs — Architecture and Implementation Design.
-- Minecraft Agent Skills, MCP Servers, and Agentic Tooling — Technology Evaluation.
-- Minecraft Modded Clients and Launchers — Tool Evaluation.
-- Minecraft World Converters — Tool Evaluation.
-- Minecraft World Trimming Tools — Tool Evaluation.
-- Minecraft Structure Migration — Moving Buildings Between Worlds.
+- [Overall System Architecture and Ownership Model](system-architecture.md).
+- [Hybrid Mod Management — Architecture and Implementation Design](mod-management.md).
+- [Deployment Packs — Architecture and Implementation Design](deployment-packs.md).
+- [Agent Skills, MCP Servers, and Agentic Tooling — Technology Evaluation](../evals/agentic-tools.md).
+- [Modded Clients and Launchers — Tool Evaluation](../evals/client-launchers.md).
+- [World Converters — Tool Evaluation](../evals/world-converter-tools.md).
+- [World Trimming Tools — Tool Evaluation](../evals/world-trimming-tools.md).
+- [Structure Migration — Moving Buildings Between Worlds](../evals/structure-migration.md).
+- [Roadmap](../roadmap.md) and [decisions](../decisions/README.md).
 
-## 121. Agent Skills References
+## 113. Agent Skills References
 
 - https://agentskills.io/
 - https://agentskills.io/specification
@@ -3650,14 +3408,14 @@ The skills should connect these components into reliable agent-driven workflows 
 - https://developers.openai.com/blog/eval-skills
 - https://modelcontextprotocol.io/
 
-## 122. Existing Minecraft Skill Collections
+## 114. Existing Minecraft Skill Collections
 
 - https://github.com/Jahrome907/minecraft-agent-skills
 - https://github.com/AIKUSAN/minecraft-agent-skills-bundle
 - https://github.com/shixinzia/minecraft-codex-skills
 - https://github.com/adhi-jp/agent-skills
 
-## 123. Supporting Minecraft Technologies
+## 115. Supporting Minecraft Technologies
 
 - https://modrinth.com/
 - https://docs.modrinth.com/api/
@@ -3674,11 +3432,11 @@ The skills should connect these components into reliable agent-driven workflows 
 - https://github.com/GeyserMC/Geyser
 - https://github.com/GeyserMC/Floodgate
 
-## 124. Design Limitations
+## 116. Design Limitations
 
 This document establishes a proposed architecture and implementation specification.
 
-The following are proposed toolkit-specific designs rather than existing standardized Minecraft interfaces:
+The following are proposed assistant-specific designs rather than existing standardized Minecraft interfaces:
 
 - Skill responsibility boundaries.
 - Skill collection organization.
@@ -3690,12 +3448,12 @@ The following are proposed toolkit-specific designs rather than existing standar
 
 The included `SKILL.md` examples are illustrative starting points.
 
-They have not been executed against the implemented Minecraft toolkit.
+They have not been executed against the implemented `minecraft-assistant`.
 
 The identified third-party skill repositories have not undergone comprehensive licensing, security, or behavioral audits.
 
 Exact agent-runtime discovery mechanisms, supported metadata, installation procedures, CLI interfaces, and available tools must be verified during implementation.
 
-The proposed twelve-skill organization represents an initial architectural recommendation. Actual implementation should remain incremental and may consolidate or split skills based on demonstrated behavior.
+The proposed twelve-skill organization represents an initial architectural recommendation. Actual implementation should remain incremental and may consolidate or split skills based on demonstrated behavior. The roadmap decides which skills are built ([§14](#14-delivery-scope)).
 
 No custom agent runtime, comprehensive MCP server, or independent skill orchestration platform is required for the initial implementation.

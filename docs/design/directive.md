@@ -12,19 +12,25 @@ Do not treat the designs as a requirement to implement every identified capabili
 
 Review the following documents before implementation:
 
-- Overall System Architecture v0.3.
-- Hybrid Mod Management — Architecture and Implementation Design.
-- Deployment Packs — Architecture and Implementation Design.
-- Agent Skills — Architecture and Implementation Design.
-- Supporting Minecraft technology evaluations.
+- [Overall System Architecture](system-architecture.md).
+- [Hybrid Mod Management](mod-management.md).
+- [Deployment Packs](deployment-packs.md).
+- [Agent Skills](agentic-skills.md).
+- The supporting `evals/` technology evaluations.
+- [Decision records](../decisions/README.md).
+- [Roadmap](../roadmap.md).
 
-The Overall System Architecture v0.3 takes precedence when architectural assumptions conflict.
+Precedence, highest first:
+
+1. `provisional` and `stable` decision records.
+2. The Overall System Architecture.
+3. The component designs.
 
 Supporting technology evaluations provide findings and recommendations, not unconditional implementation requirements.
 
 ## 3. Established Architectural Decisions
 
-The following decisions should be preserved unless a material technical issue requires reconsideration:
+These decisions are recorded individually in [decisions/](../decisions/README.md); the list below summarizes them. The following decisions should be preserved unless a material technical issue requires reconsideration:
 
 - Maintain two primary repositories: `minecraft-assistant` and `minecraft-worlds`.
 - Keep intelligence, management behavior, implementation, schemas, workflows, and Agent Skills in the assistant.
@@ -84,79 +90,19 @@ Update existing design documents where necessary rather than create redundant do
 
 ## 6. Implementation Planning
 
-Produce a prioritized implementation plan based on the repository assessment.
+The prioritized implementation plan is [roadmap.md](../roadmap.md). It covers MVP requirements, milestones, dependencies, deferred functionality, risks, acceptance criteria, verification, and open investigations.
 
-The plan should identify:
+Keep it current. Do not maintain competing roadmaps or task lists in other documents ([ADR-0007](../decisions/ADR-0007-single-roadmap.md)).
 
-- Existing capabilities.
-- Missing capabilities.
-- Required architectural changes.
-- Dependencies between work items.
-- MVP requirements.
-- Deferred functionality.
-- Risks.
-- Acceptance criteria.
-- Verification requirements.
+Record material decisions as decision records rather than in design documents ([ADR-0001](../decisions/ADR-0001-decisions-in-docs.md)).
 
-Use the project's existing work-management conventions where available.
+When a change alters behavior, a contract, a schema, or ownership, update the affected design document in the same change. Do not update evaluations to track the implementation. They are dated snapshots ([ADR-0012](../decisions/ADR-0012-living-designs-dated-evals.md)).
 
-Avoid maintaining multiple competing roadmaps or task lists.
+## 7. Implementation Sequence
 
-## 7. Recommended Implementation Sequence
+Follow the milestones in [roadmap.md §2.5](../roadmap.md#25-milestones).
 
-### Phase 1 — Foundations
-
-- Reconcile repository organization.
-- Establish the minimal worlds repository contract.
-- Implement basic worlds repository selection and validation.
-- Establish applicable schemas.
-- Establish safe read and write boundaries.
-
-### Phase 2 — Hybrid Mod Management
-
-- Implement curated catalog capabilities.
-- Establish taxonomy and collections.
-- Implement Modrinth integration.
-- Implement CurseForge integration where credentials are available.
-- Implement compatibility inspection.
-- Implement exact software selection.
-- Integrate packwiz.
-
-### Phase 3 — Foundational Agent Skills
-
-- Implement research procedures.
-- Implement catalog management procedures.
-- Implement mod management procedures.
-- Implement modpack management procedures.
-- Connect skills to actual implemented capabilities.
-- Validate skill portability and behavior.
-
-### Phase 4 — Deployment Packs
-
-- Implement pack discovery across both repositories.
-- Implement pack validation.
-- Implement profile composition.
-- Implement environment design procedures.
-- Implement runtime and software resolution.
-- Implement Deployment Locks.
-- Implement Docker Compose generation.
-- Implement the preferred Java container provider.
-- Establish client requirements and release artifacts.
-
-### Phase 5 — Verification and MVP Completion
-
-- Demonstrate a working Vanilla deployment.
-- Demonstrate a working Fabric deployment.
-- Demonstrate managed modpack integration.
-- Demonstrate gameplay pack creation in the worlds repository.
-- Demonstrate independent repository upgrades.
-- Validate generated artifacts.
-- Collect actual runtime evidence.
-- Complete relevant documentation.
-
-The sequence is a recommendation, not a rigid waterfall process.
-
-Implement working vertical slices and adjust ordering based on actual dependencies and existing functionality.
+Implement working vertical slices. Adjust ordering based on actual dependencies and existing functionality.
 
 ## 8. Preferred Technical Direction
 
@@ -181,7 +127,7 @@ Use established technologies where practical:
 
 These preferences do not eliminate the need to verify current tool capabilities, licensing, compatibility, and implementation requirements.
 
-Reuse the project's established programming language, testing framework, CLI framework, and dependency-management conventions unless there is a compelling reason to change them.
+The implementation stack is recorded in [ADR-0005](../decisions/ADR-0005-python-stack.md). Change it only through a new decision record.
 
 ## 9. Simplicity Requirements
 
@@ -308,20 +254,7 @@ Preserve recovery options before potentially destructive operations.
 
 ## 14. Deferred Functionality
 
-Do not implement the following as part of the foundational MVP unless separately authorized:
-
-- Comprehensive structure and asset-library management.
-- Advanced asset indexing.
-- Structure marketplaces.
-- World-template distribution systems.
-- Autonomous gameplay.
-- AI-assisted building pipelines.
-- Centralized content registries.
-- Multi-library overlays.
-- Advanced compatibility laboratories.
-- Comprehensive production orchestration.
-- Graphical management interfaces.
-- Custom agent runtimes.
+Do not implement functionality outside the current roadmap scope unless separately authorized. Deferred work is listed in [roadmap.md §3](../roadmap.md#3-after-the-mvp) and [architecture §114](system-architecture.md#114-advanced-future-capabilities).
 
 Retain these capabilities in the roadmap.
 
@@ -356,11 +289,11 @@ Examples include:
 
 Do not request approval for every minor implementation decision.
 
-Escalate decisions when they materially affect architecture, compatibility, security, persistent data, or long-term maintenance.
+Escalate decisions when they materially affect architecture, compatibility, security, persistent data, or long-term maintenance. Record escalated decisions as `draft` decision records. A record leaves `draft` only when the owner approves it.
 
 ## 16. Required Implementation Reporting
 
-Maintain an accurate record of:
+Maintain an accurate record in [roadmap.md](../roadmap.md) and [decisions/](../decisions/README.md) of:
 
 - Completed capabilities.
 - Remaining capabilities.

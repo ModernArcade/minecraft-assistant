@@ -1,8 +1,8 @@
 # Minecraft Structure Migration — Moving Buildings Between Worlds
 
 **Category:** Gaming Infrastructure / Minecraft / World Management  
-**Status:** Evaluation
-**Last reviewed:** November 30, 2026  
+**Status:** Evaluation — dated snapshot, findings as of 2026-11-30 (not updated as implementation proceeds; see [ADR-0012](../decisions/ADR-0012-living-designs-dated-evals.md))  
+**Delivery scope:** [roadmap.md](../roadmap.md) · **Decisions:** [decisions/](../decisions/README.md)
 
 ## 1. Overview
 
@@ -685,27 +685,9 @@ It can serve as the foundation for custom tools that extract structures, transla
 - Insert structures into destination worlds.
 - Verify selected regions after migration.
 
-### Proposed CLI Interface
+### Illustrative Automation Interface
 
-The following commands illustrate a potential custom application. They are not existing Amulet Core commands.
-
-```bash
-minecraft-structures export \
-  --world ./source-world \
-  --dimension overworld \
-  --from 100,60,200 \
-  --to 160,120,280 \
-  --output medieval-house.schem
-```
-
-```bash
-minecraft-structures import \
-  --world ./destination-world \
-  --dimension overworld \
-  --structure medieval-house.schem \
-  --position 500,70,600 \
-  --rotation 90
-```
+An earlier draft illustrated a hypothetical `minecraft-structures export` / `import` CLI here. These are not existing Amulet Core commands. Any such commands would be `minecraft-assistant` subcommands ([ADR-0006](../decisions/ADR-0006-cli-name.md)), not a separate application. Structure and asset libraries are an advanced future capability ([roadmap §3.4](../roadmap.md#34-advanced-future)).
 
 ### Advantages
 
@@ -1017,35 +999,15 @@ Always inspect these components after applying a rotation.
 
 Individual buildings can be treated as reusable, independently versioned assets.
 
-### Recommended Directory Structure
+### Placement
 
-```text
-minecraft-structures/
-├── README.md
-├── catalog/
-│   └── structures.jsonl
-├── structures/
-│   ├── residential/
-│   │   ├── medieval-house/
-│   │   │   ├── structure.yaml
-│   │   │   ├── medieval-house.schem
-│   │   │   ├── medieval-house.mcstructure
-│   │   │   └── preview.png
-│   │   └── modern-house/
-│   ├── commercial/
-│   ├── castles/
-│   ├── farms/
-│   ├── infrastructure/
-│   ├── monuments/
-│   ├── settlements/
-│   └── redstone/
-├── scripts/
-│   ├── export.sh
-│   ├── import.sh
-│   ├── convert.sh
-│   └── validate.sh
-└── tests/
-```
+An earlier draft proposed a separate `minecraft-structures/` repository here. It is superseded by the two-repository model ([ADR-0002](../decisions/ADR-0002-two-repositories.md)):
+
+- **`minecraft-assistant`** would hold export, import, conversion and validation scripts, the structure-migration skill, and general knowledge. See [architecture §23](../design/system-architecture.md#23-implementation-structure).
+- **The user's worlds repository** would hold personal structure metadata and its link to source worlds. See [architecture §24](../design/system-architecture.md#24-worlds-repository-contract).
+- **External storage** would hold large structure artifacts and previews ([architecture §20](../design/system-architecture.md#20-ownership-model)).
+
+Structure and asset libraries are an advanced future capability ([architecture Part XIII](../design/system-architecture.md#part-xiii--structure-and-asset-libraries), [roadmap §3.4](../roadmap.md#34-advanced-future)). The metadata and storage findings below remain valid input for that work.
 
 ### Structure Metadata
 

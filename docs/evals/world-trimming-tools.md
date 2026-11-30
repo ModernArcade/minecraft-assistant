@@ -1,8 +1,8 @@
 # Minecraft World Trimming Tools — Tool Evaluation
 
 **Category:** Gaming Infrastructure / Minecraft / World Management  
-**Status:** Evaluation
-**Last reviewed:** November 30, 2026  
+**Status:** Evaluation — dated snapshot, findings as of 2026-11-30 (not updated as implementation proceeds; see [ADR-0012](../decisions/ADR-0012-living-designs-dated-evals.md))  
+**Delivery scope:** [roadmap.md](../roadmap.md) · **Decisions:** [decisions/](../decisions/README.md)
 
 ## 1. Overview
 
@@ -1366,39 +1366,14 @@ For example, if a retention policy requires block-content filtering and the sele
 | Validate | Verify the resulting world |
 | Rollback | Restore a pre-operation backup |
 
-## 13. Repository Structure
+## 13. Repository Placement
 
-A version-controlled world-management repository could use the following structure:
+An earlier draft proposed a separate `minecraft-world-tools/` repository here. It is superseded by the two-repository model ([ADR-0002](../decisions/ADR-0002-two-repositories.md)):
 
-```text
-minecraft-world-tools/
-├── README.md
-├── config/
-│   ├── worlds.yaml
-│   ├── retention.yaml
-│   └── providers.yaml
-├── protected-regions/
-│   ├── overworld.yaml
-│   ├── nether.yaml
-│   └── end.yaml
-├── providers/
-│   ├── mca-selector/
-│   ├── chunker/
-│   ├── chunky/
-│   └── amulet/
-├── scripts/
-│   ├── backup.sh
-│   ├── inspect.sh
-│   ├── plan-trim.sh
-│   ├── apply-trim.sh
-│   ├── compact.sh
-│   ├── validate.sh
-│   └── rollback.sh
-├── manifests/
-├── reports/
-├── tests/
-└── .gitignore
-```
+- **`minecraft-assistant`** holds provider implementations, automation scripts (inspect, plan, apply, compact, validate, rollback), validation logic, the world-trimming skill, default policies and knowledge. See [architecture §23](../design/system-architecture.md#23-implementation-structure).
+- **The user's worlds repository** holds per-world configuration, retention policies, protected-region definitions, selection manifests and operation summaries. See [architecture §24](../design/system-architecture.md#24-worlds-repository-contract).
+
+The classification below still applies; version-controlled data is split between the two repositories as described above.
 
 ### Version-Controlled Data
 

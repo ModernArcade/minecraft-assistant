@@ -1,8 +1,8 @@
 # Minecraft World Converters — Tool Evaluation
 
 **Category:** Gaming Infrastructure / Minecraft / World Management  
-**Status:** Evaluation
-**Last reviewed:** November 30, 2026  
+**Status:** Evaluation — dated snapshot, findings as of 2026-11-30 (not updated as implementation proceeds; see [ADR-0012](../decisions/ADR-0012-living-designs-dated-evals.md))  
+**Delivery scope:** [roadmap.md](../roadmap.md) · **Decisions:** [decisions/](../decisions/README.md)
 
 ## 1. Overview
 
@@ -629,33 +629,14 @@ Production Minecraft Server
 - [ ] Terrain seams are acceptable.
 - [ ] Final world size is recorded.
 
-## 9. Automation and Repository Structure
+## 9. Automation and Repository Placement
 
-A version-controlled Minecraft world-management repository could use the following structure:
+An earlier draft proposed a separate `minecraft-world-tools/` repository here. It is superseded by the two-repository model ([ADR-0002](../decisions/ADR-0002-two-repositories.md)):
 
-```text
-minecraft-world-tools/
-├── README.md
-├── config/
-│   ├── conversion.json
-│   ├── pruning.json
-│   └── protected-regions.json
-├── scripts/
-│   ├── backup.sh
-│   ├── convert.sh
-│   ├── validate-conversion.sh
-│   ├── plan-trim.sh
-│   ├── apply-trim.sh
-│   ├── validate-world.sh
-│   └── deploy.sh
-├── manifests/
-├── tests/
-└── .gitignore
-```
+- **`minecraft-assistant`** holds conversion, trimming and validation scripts, the world-conversion skill, policies and knowledge. See [architecture §23](../design/system-architecture.md#23-implementation-structure).
+- **The user's worlds repository** holds per-world conversion configuration, protected-region definitions and chunk-deletion manifests. See [architecture §24](../design/system-architecture.md#24-worlds-repository-contract).
 
-The repository should contain configuration, scripts, protected-region definitions, and validation logic.
-
-Large Minecraft world files should reside outside Git in dedicated storage.
+Large Minecraft world files should reside outside Git in dedicated storage ([architecture §20](../design/system-architecture.md#20-ownership-model)).
 
 For reproducibility, record:
 

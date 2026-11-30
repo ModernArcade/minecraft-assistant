@@ -1,0 +1,49 @@
+# Decisions
+
+One record per decision, named `ADR-NNNN-<slug>.md` with the next unused
+four-digit number. Records follow the
+[decision-records](https://github.com/LumaStack/luma-catalog-prototype/tree/main/catalog/bundles/decision-records)
+bundle. Summary, Problem, Decision and Why are required. The other sections
+appear only when they have something real in them.
+
+**`stage` says how settled a record is and what may be edited:**
+
+| `stage` | means | what you may edit |
+| --- | --- | --- |
+| `draft` | proposed, not yet decided | anything. Citing it is discouraged |
+| `provisional` | decided and in force, on trial | the explanation, not the decision |
+| `stable` | settled | the explanation only, with approval |
+| `archived` | no longer the answer | nothing. It moves to `archived/` |
+
+**A record leaves `draft` only when its owner says so.** Using a draft does not
+promote it. Under the
+[command-line-interface](https://github.com/LumaStack/luma-catalog-prototype/tree/main/catalog/bundles/command-line-interface)
+bundle, only a `provisional` or `stable` record can overrule clig.dev.
+
+**A changed decision gets a new number.** Archive the old record with
+`superseded_by` pointing at the new one. Never reverse a position under the
+number it was decided under.
+
+## Records
+
+| Record | Stage |
+| --- | --- |
+| [ADR-0001 Keep decisions in docs/decisions/](ADR-0001-decisions-in-docs.md) | provisional |
+| [ADR-0002 Split the system into an assistant repository and a worlds repository](ADR-0002-two-repositories.md) | provisional |
+| [ADR-0003 The assistant knows nothing about the systems that consume it](ADR-0003-consumer-independence.md) | provisional |
+| [ADR-0005 Build with Python, uv, Click and pydantic](ADR-0005-python-stack.md) | provisional |
+| [ADR-0006 The CLI is named minecraft-assistant](ADR-0006-cli-name.md) | provisional |
+| [ADR-0007 One roadmap in docs/roadmap.md; documents reference rather than repeat](ADR-0007-single-roadmap.md) | provisional |
+| [ADR-0008 Generate the server mod list from the packwiz pack](ADR-0008-server-mods-from-packwiz.md) | draft |
+| [ADR-0009 A worlds repository keeps each server's content in one folder, and records worlds separately](ADR-0009-worlds-repository-layout.md) | draft |
+| [ADR-0010 Exit codes are 0 fine, 1 failed, 2 could not run](ADR-0010-exit-codes.md) | draft |
+| [ADR-0011 Messages go to stderr, data to stdout](ADR-0011-messages-on-stderr.md) | draft |
+| [ADR-0012 Designs stay current with the implementation; evaluations are dated snapshots](ADR-0012-living-designs-dated-evals.md) | provisional |
+| [ADR-0013 The MVP delivers Java world workflows first; server migration follows](ADR-0013-world-workflows-first.md) | provisional |
+| [ADR-0014 Run external Java tools in pinned Docker containers](ADR-0014-java-tools-in-docker.md) | provisional |
+
+## Archived
+
+| Record | Superseded by |
+| --- | --- |
+| [ADR-0004 The MVP is a thin vertical slice that replaces a hand-maintained packwiz + itzg setup](archived/ADR-0004-thin-mvp.md) | ADR-0013 |

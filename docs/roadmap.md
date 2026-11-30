@@ -1,0 +1,260 @@
+# Minecraft Assistant — Roadmap
+
+**Status:** Active. This is the only roadmap and backlog for the project.
+**Last updated:** 2026-11-30
+
+This document says **what gets built, in what order, and when it counts as done**.
+It does not repeat the design:
+
+- Ownership, principles, and architectural decisions: [design/system-architecture.md](design/system-architecture.md).
+- Component behavior: [design/mod-management.md](design/mod-management.md), [design/deployment-packs.md](design/deployment-packs.md), and [design/agentic-skills.md](design/agentic-skills.md).
+- Tool findings: the `evals/` documents.
+- Implementation rules for coding agents: [design/directive.md](design/directive.md).
+- Decisions: [decisions/](decisions/README.md).
+
+The design documents describe the full intended capability. They do not define delivery scope.
+Where a component design lists features beyond the scope given here, this roadmap decides what is built now.
+
+---
+
+## 1. Scope Classification
+
+| Classification | Meaning |
+|---|---|
+| MVP | Required to establish a useful foundation |
+| Early extension | Introduced once the MVP works |
+| Later extension | Valuable but not foundational |
+| Advanced future | A substantial independent capability; no scaffolding now |
+
+---
+
+## 2. MVP
+
+The MVP delivers Java world workflows first ([ADR-0013](decisions/ADR-0013-world-workflows-first.md)).
+
+### 2.1 Goal
+
+A user can safely:
+
+1. **Convert** a Bedrock world to a Java world.
+2. **Trim** a Java world down to the areas worth keeping.
+3. **Copy structures** from one Java world to another Java world.
+
+Each operation:
+
+- runs on working copies, never on the only copy of a world and never on a live world;
+- produces a result that has been checked by loading it on a disposable server;
+- records evidence: tool versions, checksums, what was checked, and what wasn't.
+
+Agent Skills guide the judgment calls: preparing a world, choosing what to protect, and walking through WorldEdit in game. Commands perform every operation that must be repeatable ([design/directive.md §10](design/directive.md#10-skills-and-deterministic-tools)).
+
+### 2.2 In scope
+
+- World records in the worlds repository: identity, edition, version, location, lineage, and protected regions.
+- World inspection, checksummed snapshots, and working copies.
+- A disposable vanilla Java server (`itzg/minecraft-server`) for load tests, and a disposable WorldEdit workbench server.
+- Bedrock → Java conversion with one converter, chosen by desk evaluation before M3. The other converter is documented as a manual fallback.
+- Java trimming with MCA Selector, driven by coordinate-based protected regions.
+- Java → Java structure copying with WorldEdit schematics.
+- External Java tools run in pinned containers ([ADR-0014](decisions/ADR-0014-java-tools-in-docker.md)).
+- Skills: `minecraft-world-management` (inspection, conversion, trimming) and `minecraft-structure-management` (structure copy).
+
+### 2.3 Out of scope for the MVP
+
+- Server definitions for real deployments, packwiz, client artifacts, the catalog, and migrating hand-maintained servers ([§3.1](#31-next-server-management)).
+- Bedrock-native trimming. Any structure copying that involves Bedrock.
+- Pasting into a live world or a running production server.
+- Activity-based trimming rules such as `InhabitedTime` ([§3.2](#32-early-extensions)).
+- Amulet-based offline editing.
+- Structure libraries.
+- Automated backup orchestration.
+
+### 2.4 Definition of Done
+
+- [ ] A real Bedrock world has been converted to Java. The converted world loads on a disposable server, and the conversion evidence records what was lost.
+- [ ] A real Java world has been trimmed. Every protected chunk is present afterwards, and the trimmed world loads.
+- [ ] A structure has been copied between two real Java worlds on working copies. The modified destination loads.
+- [ ] No command writes to a source world. Every destructive step runs on a copy made after a verified snapshot.
+- [ ] Each workflow has a skill that uses only implemented commands.
+- [ ] The assistant runs with no worlds repository for inspection and research. World records are written only when a worlds repository is supplied.
+- [ ] The CLI follows the [CLI conventions](design/system-architecture.md#cli-conventions).
+- [ ] Known limitations and untested behavior are documented.
+
+### 2.5 Milestones
+
+Each milestone is a working vertical slice. Verification levels use the terms in [design/directive.md §12](design/directive.md#12-testing-and-verification).
+
+#### M0 — Foundations
+
+| | |
+|---|---|
+| Deliverables | `uv` project using the [implementation stack](design/system-architecture.md#23-implementation-structure). CLI skeleton covering help layout, the exit-code table, stdout/stderr discipline, and `--json`. Worlds-repository contract and discovery ([architecture §24](design/system-architecture.md#24-worlds-repository-contract)). `minecraft-assistant worlds check`. Container runner for pinned tools, with only explicit mounts ([ADR-0014](decisions/ADR-0014-java-tools-in-docker.md)). Path-safety checks: no writes outside explicit outputs, and no symlink escapes. |
+| Acceptance | `--help` matches the conventions. `worlds check` validates a fixture repository and refuses an invalid one, naming the command that resolves it. A missing Docker installation produces a refusal with install guidance. |
+| Verification | Unit tests. Schema validation. Tests of CLI output shape. |
+| Depends on | — |
+
+#### M1 — World records and safety
+
+| | |
+|---|---|
+| Deliverables | `world inspect <path>`: edition, version, dimensions, region and chunk counts, entity counts, and size, for Java and Bedrock. `world.yaml` model: id, edition, version, location, parent world, and protected regions. `world add` records a world in the worlds repository. `world snapshot`: archive plus a SHA-256 manifest, then verification. `world copy` makes a working copy. Protected-region coordinate math (block → chunk → region, correct for negative coordinates, with buffers). |
+| Acceptance | Inspection never writes to the source, which a test checks against a read-only fixture. Snapshot verification detects a modified file. Chunk math matches fixtures for negative coordinates and region boundaries. |
+| Verification | Unit tests with small fixture worlds for both editions. |
+| Depends on | M0 |
+
+#### M2 — Disposable test server
+
+| | |
+|---|---|
+| Deliverables | Minimal server definition model and a bundled `core:vanilla` reference definition. `world test <path> --minecraft <version>` copies the world into a temporary volume, starts a disposable server on a non-conflicting port, waits for readiness, scans the log for world-load errors, stops the server, and writes a JSON evidence report. |
+| Acceptance | A valid world passes. A corrupted fixture fails. The original world is untouched. The evidence states that gameplay was not tested. |
+| Verification | Runtime startup tests. These do not establish gameplay correctness. |
+| Depends on | M1 |
+
+#### M3 — Bedrock → Java conversion
+
+| | |
+|---|---|
+| Deliverables | `world convert <source> --to java --minecraft <version> --output <dir>` with the chosen tool, run in a pinned container. Evidence covers tool version, input checksum, and entity counts before and after (from `world inspect`). A converted world is recorded with its parent link. The `minecraft-world-management` skill covers preparation (moving player inventories into chests), conversion, and review. |
+| Acceptance | Conversion refuses to run without a verified snapshot of the source. The converted world passes `world test`. Evidence reports entity counts per dimension before and after, so any loss is visible. |
+| Verification | Live integration test on a fixture world. Runtime startup test. A manual in-game check of important builds, with evidence recorded. |
+| Depends on | M2. The converter decision ([§4](#4-open-decisions-and-investigations)). |
+
+#### M4 — Java trimming
+
+| | |
+|---|---|
+| Deliverables | `world protect` adds coordinate-based protected regions with buffers. `world trim plan` turns the protected regions into an MCA Selector selection and writes a deletion manifest, a summary (chunks kept and deleted, percentage, per dimension), and a reviewable preview. `world trim apply --plan` checks that the plan still matches the world, deletes on a fresh working copy, defragments, then confirms that every protected chunk is still present. The skill helps decide what to protect and reviews the plan with the user. |
+| Acceptance | A plan that touches a protected chunk is refused. A plan made for a different world state is refused. The trimmed copy passes `world test`. A deletion above the configured threshold requires an explicit flag. |
+| Verification | Unit tests on chunk math and manifests. Live integration test on a fixture world. Runtime startup test. |
+| Depends on | M2 (M3 is not required) |
+
+#### M5 — Java → Java structure copy
+
+| | |
+|---|---|
+| Deliverables | A bundled `core:worldedit-workbench` definition: Fabric, Fabric API, and WorldEdit, all server-side, so vanilla clients can join. The Minecraft version matches the world, and WorldEdit's build is resolved for that version. `workbench start <world> --op <player>` runs it on a working copy with a schematics directory shared between sessions. `workbench stop` returns the modified copy and its evidence. The `minecraft-structure-management` skill guides the in-game procedure: `//pos1`, `//pos2`, `//copy`, `//schem save` on the source, then `//schem load`, `//paste`, check, and `//undo` if needed on the destination. It also covers when to use `-a` and `-e`. |
+| Acceptance | The workbench refuses to open a world with a newer Minecraft version than the world's own, since opening a world upgrades it irreversibly. The modified destination copy passes `world test`. The source world is untouched. |
+| Verification | Runtime startup test of the workbench. A manual functional test copying one building, with evidence recorded. |
+| Depends on | M2 |
+
+---
+
+## 3. After the MVP
+
+### 3.1 Next: server management
+
+The previous MVP plan ([ADR-0004](decisions/archived/ADR-0004-thin-mvp.md), superseded) follows directly. Each server is defined once in the worlds repository, and everything needed to run and join it is generated from that definition.
+
+| # | Milestone | Summary |
+|---|---|---|
+| S1 | Server definition → Compose | `server.yaml` → `compose.yaml`, with config and datapack mounts. Golden tests against representative hand-written deployments. |
+| S2 | One mod list | packwiz commands. The server mod list is generated from the pack ([ADR-0008](decisions/ADR-0008-server-mods-from-packwiz.md)). Side-policy enforcement. Jar-metadata dependency scan. |
+| S3 | Client artifacts | `servers.dat` and the Prism instance archive from the same definition. |
+| S4 | Locks | Minecraft, loader, image digest, and pack index hash. The startup test is extended to check the mods that loaded. |
+| S5 | Skills, knowledge, and catalog | `minecraft-research`, `minecraft-mod-management` (absorbs modpack management), `minecraft-catalog-management`. Catalog seed. Modrinth search. |
+| S6 | Migration | A guide and tooling for moving a hand-maintained setup into a worlds repository. Consumer integration documented generically. |
+
+### 3.2 Early extensions
+
+| Capability | Notes |
+|---|---|
+| CurseForge modpacks | `AUTO_CURSEFORGE` server definitions. API key supplied externally. |
+| Bedrock servers | `itzg/minecraft-bedrock-server` definitions. |
+| Activity-based trimming | `InhabitedTime` and content-based keep rules, alongside the protected regions. |
+| Backup prerequisites | Require a verified recovery point from the consumer's backup tooling before destructive operations. |
+| Troubleshooting | Log and crash-report analysis skill and commands. |
+| Upgrade planning | Minecraft and loader version bumps, with a dependency re-scan and a startup test. |
+| Profiles | Shared defaults across server definitions, once duplication is demonstrated. |
+
+### 3.3 Later extensions
+
+- Structure copying across editions, and Bedrock-native trimming. See [evals/structure-migration.md](evals/structure-migration.md) and [evals/world-trimming-tools.md](evals/world-trimming-tools.md).
+- Offline world editing with Amulet (licensing to verify).
+- Paper and plugin support.
+- Collections and expanded catalog recommendations.
+- Drift detection against running servers.
+- Separate deployment releases from instances.
+- External pack directories, in addition to the single worlds repository.
+- Optional MCP interface.
+- Generated catalog index.
+- Evaluating `PACKWIZ_URL` as a replacement for the generated server mod list ([§4](#4-open-decisions-and-investigations)).
+
+### 3.4 Advanced future
+
+Structure and asset libraries, AI-assisted building, autonomous gameplay, public pack registries, and graphical interfaces.
+See [architecture §114](design/system-architecture.md#114-advanced-future-capabilities).
+
+### 3.5 Knowledge and design backlog
+
+Technology evaluations are knowledge-base deliverables. They do not imply a matching implementation.
+
+| Evaluation | Priority |
+|---|---|
+| Minecraft server implementations | High |
+| Mod loaders | High |
+| Minecraft Docker containers | High |
+| Java and Bedrock crossplay | High |
+| Backup and recovery tools | High |
+| Performance monitoring and profiling | High |
+| World inspection tools | High |
+| World mapping tools | Medium |
+| Terrain generation and pre-generation | Medium |
+| Schematic formats | Medium |
+| Client synchronization | Medium |
+| Permissions and administration | Medium |
+| Server management panels | Medium |
+| Proxies and multi-server networking | Medium |
+| Resource packs and shaders | Medium |
+| Datapacks | Medium |
+| World repair and recovery | Medium |
+| Mod and plugin development tooling | Medium |
+| Minecraft authentication | Medium |
+| AI-assisted construction | Future |
+| Autonomous gameplay tooling | Future |
+
+Write an additional component design only when implementation needs more detail than the existing documents give:
+
+| Design | When |
+|---|---|
+| World Management | Before substantial world-management implementation |
+| Environment Inventory | When several environments need coordination |
+| Backup and Recovery | Before automated destructive production workflows |
+| Testing and Compatibility Lab | When basic startup tests become insufficient |
+| Tool Integration | When adapters show recurring integration problems |
+| Artifact Management | When artifact volume or complexity justifies it |
+| Server Operations | Before comprehensive production orchestration |
+| Structure and Asset Libraries | When advanced asset management becomes a priority |
+
+---
+
+## 4. Open Decisions and Investigations
+
+| Item | Needed by | Current direction |
+|---|---|---|
+| Worlds-repository layout, including `worlds/<id>/world.yaml` | M0 | Draft: [ADR-0009](decisions/ADR-0009-worlds-repository-layout.md); confirm before implementation |
+| CLI exit codes and output streams | M0 | Draft: [ADR-0010](decisions/ADR-0010-exit-codes.md), [ADR-0011](decisions/ADR-0011-messages-on-stderr.md) |
+| Where world files live, and how the assistant finds them per machine | M1 | Proposed: `world.yaml` records a location relative to a storage root. Each machine supplies the root (`--storage` or `MINECRAFT_STORAGE`), so machine paths never enter the worlds repository. |
+| NBT and Bedrock LevelDB reading for inspection | M1 | Investigate: a Python NBT library for Java, and LevelDB access for Bedrock entity counts |
+| Readiness and load-error detection from itzg logs | M2 | Investigate: log markers versus RCON queries |
+| Converter: Chunker or je2be (one, not both) | Before M3 | Desk evaluation in progress, without running either tool; becomes a dated eval and then an ADR |
+| Chunker and MCA Selector headless use in a container | M3, M4 | Verify CLI flags against current releases. MCA Selector is a JavaFX application. |
+| WorldEdit build resolution per Minecraft version | M5 | Resolve from Modrinth by game version and loader |
+| Server mod list source | S2 | Draft: [ADR-0008](decisions/ADR-0008-server-mods-from-packwiz.md); `PACKWIZ_URL` evaluated later |
+| itzg datapack detection for generated Modrinth datapack projects | S2 | Verify against a disposable server |
+| Pinning the packwiz binary version | S2 | Pin; detect a missing binary and print install guidance |
+| Deployment Pack terminology | S1 | Keep provisional |
+
+Decided items are recorded in [decisions/](decisions/README.md); this table holds only what is still open.
+
+## 5. Risks
+
+| Risk | Mitigation |
+|---|---|
+| Conversion silently loses entities, villagers, pets, or inventories | The converter is chosen with entity preservation as a key criterion. Evidence compares entity counts before and after. The skill prepares the world first. |
+| Opening a world in a newer Minecraft version upgrades it irreversibly | Disposable servers and the workbench run the world's own version. They refuse newer versions. Only copies are opened. |
+| Activity data is unreliable after conversion | The MVP uses coordinate-based protection only |
+| Wrong chunk math deletes protected areas | Independent post-deletion check of every protected chunk. Unit tests for negative coordinates and region boundaries. |
+| Tool CLIs change between releases | Pinned versions in containers. Versions recorded in evidence. |
+| A startup test is mistaken for gameplay validation | Evidence reports list untested behavior explicitly. Manual in-game checks are recorded separately. |
+| Golden fixtures encode hand-written quirks (S1) | Review differences. The definition wins, and changes are recorded. |

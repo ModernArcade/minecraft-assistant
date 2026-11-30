@@ -1,8 +1,11 @@
 # Minecraft Hybrid Mod Management — Architecture and Implementation Design
 
-**Version:** 0.1  
+**Version:** 0.2  
 **Category:** Minecraft / Knowledge Management / Agentic Engineering  
-**Status:** Proposed — Ready for Implementation  
+**Status:** Proposed Component Design  
+**Delivery scope:** [roadmap.md](../roadmap.md) · **Decisions:** [decisions/](../decisions/README.md)
+
+This document describes the full intended behavior of the mod-management component of `minecraft-assistant`. Ownership, repositories, and cross-cutting principles are defined in [design/system-architecture.md](system-architecture.md). What is built, and when, is defined only in [roadmap.md](../roadmap.md).
 
 ---
 
@@ -247,7 +250,7 @@ The system will not initially:
 - Provision Minecraft infrastructure.
 - Manage deployed Minecraft server instances.
 
-The final five responsibilities belong to the separate Deployment Pack architecture.
+The final five responsibilities belong to the Deployment Pack component ([design/deployment-packs.md](deployment-packs.md)).
 
 ---
 
@@ -307,11 +310,11 @@ No single component should become responsible for every aspect of Minecraft soft
 
 ## 9. Architectural Principles
 
+The system-wide principles are in [architecture Part III](system-architecture.md#part-iii--architectural-principles). This section applies them to mod management and adds the principles specific to this component.
+
 ### 9.1. Reference Rather Than Replicate
 
-External repositories remain authoritative for upstream project and release metadata.
-
-The local system should store upstream identifiers and retrieve dynamic information as needed.
+See [architecture §11](system-architecture.md#11-reference-rather-than-replicate). For this component, the catalog stores upstream identifiers and retrieves dynamic information as needed.
 
 ### 9.2. Curate Rather Than Mirror
 
@@ -355,9 +358,7 @@ Avoid duplicating mature functionality.
 
 ### 9.8. CLI First, MCP Optional
 
-Core functionality must be accessible through a shared library and command-line interface.
-
-An optional MCP interface may subsequently expose the same functionality.
+See [architecture §78](system-architecture.md#78-cli-and-mcp). An optional MCP interface is a later extension ([roadmap §3.3](../roadmap.md#33-later-extensions)).
 
 ### 9.9. Preserve Provenance
 
@@ -371,9 +372,7 @@ The system must not report successful compatibility validation when relevant inf
 
 ### 9.11. Progressive Complexity
 
-Start with YAML files, a shared library, and a CLI.
-
-Introduce additional infrastructure only when justified by demonstrated requirements.
+See [architecture §16](system-architecture.md#16-progressive-complexity). For this component, start with YAML files, a shared library, and a CLI.
 
 ---
 
@@ -415,7 +414,7 @@ Although the system is described as mod management, the catalog should support r
 | `proxy` | Velocity, Geyser |
 | `tool` | Chunker, MCA Selector |
 
-The initial implementation should prioritize mods, modpacks, and plugins.
+The order in which types are supported is set by the [roadmap](../roadmap.md).
 
 Additional types can be supported through the common project model without requiring a new schema for every category.
 
@@ -494,103 +493,36 @@ Managed modpacks define what software should actually be installed.
 
 # Part V — Repository Organization
 
-## 15. Proposed Repository Structure
+## 15. Repository Placement
 
-The mod-management system should integrate into the broader Minecraft knowledge base using the following logical organization.
+Mod management follows the two-repository model ([ADR-0002](../decisions/ADR-0002-two-repositories.md), [architecture Part V](system-architecture.md#part-v--repositories-and-ownership)). Directory layouts are defined only in the architecture: [§23 Implementation Structure](system-architecture.md#23-implementation-structure) for `minecraft-assistant` and [§24 Worlds Repository Contract](system-architecture.md#24-worlds-repository-contract) for the worlds repository.
 
-```text
-minecraft/
-├── README.md
-│
-├── knowledge/
-│   ├── mods/
-│   ├── modpacks/
-│   ├── modding/
-│   ├── compatibility/
-│   └── evaluations/
-│
-├── data/
-│   ├── mods/
-│   │   ├── sodium.yaml
-│   │   ├── lithium.yaml
-│   │   └── iris.yaml
-│   ├── modpacks/
-│   │   └── fabulously-optimized.yaml
-│   ├── plugins/
-│   ├── datapacks/
-│   ├── resource-packs/
-│   ├── shaders/
-│   ├── libraries/
-│   ├── mod-loaders/
-│   ├── server-implementations/
-│   ├── tools/
-│   ├── collections/
-│   └── taxonomy.yaml
-│
-├── skills/
-│   ├── minecraft-mod-discovery/
-│   ├── minecraft-mod-evaluation/
-│   ├── minecraft-mod-selection/
-│   ├── minecraft-mod-compatibility/
-│   ├── minecraft-catalog-management/
-│   └── minecraft-modpack-management/
-│
-├── modpacks/
-│   └── example-managed-pack/
-│       ├── pack.toml
-│       ├── index.toml
-│       ├── mods/
-│       └── config/
-│
-├── schemas/
-│   ├── project.schema.json
-│   ├── collection.schema.json
-│   └── taxonomy.schema.json
-│
-├── src/
-│   └── minecraft_toolkit/
-│       ├── catalog/
-│       ├── repositories/
-│       ├── compatibility/
-│       ├── resolution/
-│       ├── modpacks/
-│       └── cli/
-│
-├── tests/
-│   ├── unit/
-│   ├── integration/
-│   └── fixtures/
-│
-└── .gitignore
-```
-
-This structure is illustrative.
-
-The implementation agent should review the existing repository before creating directories and should reuse established conventions where practical.
-
-Empty directories and speculative abstractions should not be created unnecessarily.
-
-## 16. Directory Responsibilities
-
-| Directory | Responsibility |
+| This component's content | Location |
 |---|---|
-| `knowledge/` | Human-readable findings, evaluations, comparisons, and guidance |
-| `data/` | Curated structured metadata |
-| `skills/` | Reusable agent instructions |
-| `modpacks/` | Installable modpack definitions maintained by the system |
-| `schemas/` | Structured data contracts |
-| `src/` | Shared software implementation |
-| `tests/` | Automated verification |
+| Implementation (catalog, provider clients, packwiz integration, compatibility, resolution, CLI commands) | `minecraft-assistant`, under `src/minecraft_assistant/` |
+| Shared curated catalog: project records, third-party modpack records, shared collections, taxonomy | `minecraft-assistant`, under `catalog/` |
+| Generated JSON Schema for catalog records | `minecraft-assistant`, under `schemas/` |
+| General findings and evaluations of mods and modpacks | `minecraft-assistant`, under `knowledge/` |
+| Mod-management Agent Skills | `minecraft-assistant`, under `skills/` |
+| Reusable example packwiz modpacks | `minecraft-assistant`, in the bundled reference worlds repository (`examples/minecraft-worlds/`) |
+| A user's packwiz modpacks | Worlds repository, one pack per server (`servers/<id>/pack/`) |
+| Server-side mod configuration | Worlds repository (`servers/<id>/config/`) |
+| Personal catalog additions, personal recommendations, personal collections, and private compatibility findings | Worlds repository ([architecture §35](system-architecture.md#35-shared-and-personal-catalogs)) |
+| Caches and downloaded artifacts | External storage, disposable |
 
-Three directories require particular distinction:
+The worlds-repository paths follow the proposed layout in architecture §24, which is still a draft decision ([ADR-0009](../decisions/ADR-0009-worlds-repository-layout.md)).
 
-- `knowledge/modpacks/` contains written modpack evaluations.
-- `data/modpacks/` contains catalog records describing third-party or managed modpacks.
-- `modpacks/` contains actual maintained modpack definitions.
+The mod-management capabilities that need only the shared catalog and upstream repositories (research, catalog queries, and Modrinth search) work without a worlds repository.
 
-These directories must not become interchangeable.
+Three kinds of modpack content must not become interchangeable:
 
-## 17. Authoritative vs. Generated Data
+- Written modpack evaluations, in the assistant's knowledge base.
+- Catalog records describing third-party modpacks, in the assistant's `catalog/`.
+- Actual maintained packwiz modpacks, in the worlds repository (or as bundled examples).
+
+Additional pack directories and shared libraries beyond the single worlds repository are a later extension ([roadmap §3.3](../roadmap.md#33-later-extensions)).
+
+## 16. Authoritative vs. Generated Data
 
 ### Authoritative Data
 
@@ -622,7 +554,7 @@ Approved resolution artifacts and historical validation reports may be retained 
 
 # Part VI — Curated Catalog Design
 
-## 18. Catalog Scope
+## 17. Catalog Scope
 
 The local catalog should contain projects that provide persistent value to the knowledge base.
 
@@ -645,7 +577,7 @@ Popularity alone should not determine inclusion.
 
 The catalog should expand organically as projects are discovered, researched, or used.
 
-## 19. Storage Format
+## 18. Storage Format
 
 Use YAML with one file per project.
 
@@ -676,11 +608,11 @@ Individual YAML files provide:
 
 The initial system should not require a database service.
 
-## 20. Project Schema
+## 19. Project Schema
 
 The following example illustrates the intended project record.
 
-### `data/mods/sodium.yaml`
+### `catalog/mods/sodium.yaml`
 
 ```yaml
 schema_version: 1
@@ -749,7 +681,7 @@ This is an illustrative schema and candidate record.
 
 The implementation agent must verify upstream identifiers and supporting evidence before treating seed entries as reviewed recommendations.
 
-## 21. Required and Optional Fields
+## 20. Required and Optional Fields
 
 ### Required Fields
 
@@ -778,7 +710,7 @@ Projects may initially enter the catalog with minimal metadata.
 
 Do not require complete evaluations before allowing candidate records to exist.
 
-## 22. Data Ownership
+## 21. Data Ownership
 
 | Information | Authoritative Source |
 |---|---|
@@ -804,7 +736,7 @@ Do not require complete evaluations before allowing candidate records to exist.
 
 Store what the system knows about a project, rather than everything an upstream repository knows about it.
 
-## 23. Recommendation Status
+## 22. Recommendation Status
 
 Use contextual recommendation statuses rather than generic numerical ratings.
 
@@ -845,7 +777,7 @@ recommendations:
 
 These recommendations must not replace release-specific compatibility checks.
 
-## 24. Validation Status
+## 23. Validation Status
 
 Maintain validation status independently of recommendation status.
 
@@ -861,7 +793,7 @@ A recommendation based on documentation must not imply that independent testing 
 
 Where multiple validation types exist, retain the underlying evidence rather than treating the status as a complete representation of confidence.
 
-## 25. Findings and Evidence
+## 24. Findings and Evidence
 
 Findings should capture observations rather than unsupported conclusions.
 
@@ -901,7 +833,7 @@ Detailed investigations should reside in Markdown documents.
 
 The catalog should reference these documents rather than duplicate their full contents.
 
-## 26. Project Relationships
+## 25. Project Relationships
 
 Supported relationships may include:
 
@@ -930,7 +862,7 @@ Required dependencies and version-specific incompatibilities should generally be
 
 Persistent local findings may supplement that information.
 
-## 27. Catalog References
+## 26. Catalog References
 
 Catalog records may reference:
 
@@ -948,7 +880,7 @@ If a related project has not been cataloged, represent it as an explicit externa
 
 # Part VII — Taxonomy and Collections
 
-## 28. Taxonomy
+## 27. Taxonomy
 
 Maintain a shared taxonomy to provide consistent classifications across catalog entries.
 
@@ -1027,7 +959,7 @@ The taxonomy should remain relatively small.
 
 New categories and capabilities should be introduced when they improve meaningful discovery or classification.
 
-## 29. Collections
+## 28. Collections
 
 Collections group projects around a particular objective.
 
@@ -1093,13 +1025,13 @@ Collections are intended for discovery and curation, not direct installation.
 
 # Part VIII — Modpack Catalog
 
-## 30. Third-Party Modpacks
+## 29. Third-Party Modpacks
 
 Existing third-party modpacks should be cataloged independently of their installation definitions.
 
 Example:
 
-### `data/modpacks/fabulously-optimized.yaml`
+### `catalog/modpacks/fabulously-optimized.yaml`
 
 ```yaml
 schema_version: 1
@@ -1146,7 +1078,7 @@ review:
 
 The exact upstream project identifier should be resolved and recorded when the entry is verified.
 
-## 31. Modpack Catalog Responsibilities
+## 30. Modpack Catalog Responsibilities
 
 The modpack catalog should describe:
 
@@ -1166,7 +1098,7 @@ Do not manually duplicate every mod included in a third-party modpack.
 
 The exact contents of an upstream modpack belong to its specific release manifest.
 
-## 32. Modpack Complexity
+## 31. Modpack Complexity
 
 Optional complexity classifications may include:
 
@@ -1184,7 +1116,7 @@ Complexity is a curated classification, not an authoritative measure of memory u
 
 # Part IX — Live Repository Integration
 
-## 33. Provider Architecture
+## 32. Provider Architecture
 
 Implement a common repository provider interface.
 
@@ -1213,7 +1145,9 @@ Future providers may include:
 
 Do not implement additional providers until needed.
 
-## 34. Provider Responsibilities
+Delivery order is set by the [roadmap](../roadmap.md). The first implementation uses Modrinth, pinned direct URLs, and the local catalog.
+
+## 33. Provider Responsibilities
 
 | Operation | Responsibility |
 |---|---|
@@ -1231,7 +1165,7 @@ Not every provider will support every operation.
 
 Providers must advertise supported capabilities and report unsupported operations explicitly.
 
-## 35. Search Requirements
+## 34. Search Requirements
 
 Search should support applicable filters for:
 
@@ -1252,7 +1186,7 @@ Unsupported upstream filters may be applied locally only when sufficient metadat
 
 Incomplete filtering must be reported rather than silently presented as comprehensive.
 
-## 36. Normalized Project Model
+## 35. Normalized Project Model
 
 A normalized project record should support:
 
@@ -1274,7 +1208,7 @@ A normalized project record should support:
 
 Provider-specific identifiers and metadata must not be discarded during normalization.
 
-## 37. Normalized Release Model
+## 36. Normalized Release Model
 
 A normalized release record should support:
 
@@ -1294,7 +1228,7 @@ A normalized release record should support:
 - Distribution restrictions.
 - Source provenance.
 
-## 38. Normalized Artifact Model
+## 37. Normalized Artifact Model
 
 An artifact record should support:
 
@@ -1311,7 +1245,7 @@ Do not infer compatibility solely from filenames.
 
 Do not interpret an unavailable download URL as permission to obtain the file through an unauthorized alternative source.
 
-## 39. Modrinth Integration
+## 38. Modrinth Integration
 
 Implement a provider using the documented Modrinth API.
 
@@ -1335,7 +1269,7 @@ Reference:
 
 https://docs.modrinth.com/api/
 
-## 40. CurseForge Integration
+## 39. CurseForge Integration
 
 Implement a provider using the documented CurseForge REST API.
 
@@ -1367,7 +1301,7 @@ Reference:
 
 https://docs.curseforge.com/rest-api/
 
-## 41. Provider Error Handling
+## 40. Provider Error Handling
 
 Normalize meaningful error categories.
 
@@ -1386,7 +1320,7 @@ Normalize meaningful error categories.
 
 Provider failures must not be interpreted as evidence that a project does not exist.
 
-## 42. Caching Strategy
+## 41. Caching Strategy
 
 Upstream metadata should be retrieved on demand.
 
@@ -1415,7 +1349,7 @@ Introduce SQLite only when query performance or caching requirements justify it.
 
 # Part X — Discovery and Evaluation
 
-## 43. Discovery Workflow
+## 42. Discovery Workflow
 
 When an agent receives a request such as:
 
@@ -1438,7 +1372,7 @@ The system should:
 
 Local catalog results should provide a starting point rather than restrict discovery.
 
-## 44. Evaluation Criteria
+## 43. Evaluation Criteria
 
 Evaluate projects using relevant criteria.
 
@@ -1464,7 +1398,7 @@ Not every evaluation requires investigating every criterion to the same depth.
 
 The evaluation should reflect the intended use case and operational risk.
 
-## 45. Recommendation Output
+## 44. Recommendation Output
 
 Agent-generated recommendations should distinguish:
 
@@ -1486,7 +1420,7 @@ An example recommendation might state:
 
 The recommendation should not imply that these tools have been tested together unless corresponding evidence exists.
 
-## 46. Automated Discovery
+## 45. Automated Discovery
 
 Future scheduled workflows may discover:
 
@@ -1507,7 +1441,7 @@ It should not automatically promote projects to preferred or production-validate
 
 # Part XI — Compatibility and Software Resolution
 
-## 47. Compatibility Context
+## 46. Compatibility Context
 
 Compatibility evaluation must operate against an explicit context.
 
@@ -1552,7 +1486,7 @@ The context must distinguish:
 - Client or server environment.
 - Applicable release channel constraints.
 
-## 48. Compatibility Dimensions
+## 47. Compatibility Dimensions
 
 | Dimension | Required Evaluation |
 |---|---|
@@ -1571,7 +1505,7 @@ Repository metadata establishes reported compatibility.
 
 It does not prove that arbitrary combinations operate correctly.
 
-## 49. Execution-Side Model
+## 48. Execution-Side Model
 
 Avoid representing execution-side compatibility as only a single Boolean.
 
@@ -1598,7 +1532,7 @@ A mod that supports both client and server environments does not necessarily nee
 
 Unknown side information must remain visible and may require investigation before installation.
 
-## 50. Release Selection Policies
+## 49. Release Selection Policies
 
 | Policy | Meaning |
 |---|---|
@@ -1617,7 +1551,7 @@ Version strings must not be assumed to follow semantic versioning.
 
 Use provider metadata and documented version constraints when selecting releases.
 
-## 51. Dependency Handling
+## 50. Dependency Handling
 
 The system should initially support:
 
@@ -1632,11 +1566,11 @@ The system should initially support:
 
 Use existing tools such as packwiz where practical.
 
-Do not attempt to implement an unrestricted dependency solver in the MVP.
+Do not attempt to implement an unrestricted dependency solver.
 
 When constraints cannot be satisfied confidently, return an unresolved or conflicting selection.
 
-## 52. Resolution Results
+## 51. Resolution Results
 
 A resolved software selection should contain:
 
@@ -1694,7 +1628,7 @@ The placeholder values are illustrative.
 
 Actual successful resolution requires concrete upstream release and artifact information.
 
-## 53. Compatibility Result States
+## 52. Compatibility Result States
 
 | State | Meaning |
 |---|---|
@@ -1710,7 +1644,7 @@ Runtime testing should be represented as additional evidence, not inferred from 
 
 # Part XII — Managed Modpack Integration
 
-## 54. Preferred Technology
+## 53. Preferred Technology
 
 Use packwiz as the preferred implementation for locally maintained reproducible modpacks.
 
@@ -1736,7 +1670,7 @@ packwiz provides existing mechanisms for:
 - Modpack exports.
 - Installation workflows.
 
-## 55. Catalog vs. packwiz
+## 54. Catalog vs. packwiz
 
 | Catalog | packwiz |
 |---|---|
@@ -1749,25 +1683,28 @@ packwiz provides existing mechanisms for:
 
 Do not duplicate the full packwiz manifest structure in the local project catalog.
 
-## 56. Managed Modpack Organization
+## 55. Managed Modpack Organization
+
+A user's managed modpacks live in the worlds repository, one packwiz pack per server; reusable examples live in the assistant's bundled reference worlds repository ([§15](#15-repository-placement), [architecture §37](system-architecture.md#37-managed-modpacks)). The location of each pack is set by the [worlds repository contract](system-architecture.md#24-worlds-repository-contract) (draft: [ADR-0009](../decisions/ADR-0009-worlds-repository-layout.md)).
+
+Inside a pack, the file structure follows packwiz conventions. For example:
 
 ```text
-modpacks/
-└── creative-workshop/
-    ├── pack.toml
-    ├── index.toml
-    ├── mods/
-    │   ├── sodium.pw.toml
-    │   ├── worldedit.pw.toml
-    │   └── litematica.pw.toml
-    └── config/
+pack/
+├── pack.toml
+├── index.toml
+├── mods/
+│   ├── sodium.pw.toml
+│   ├── worldedit.pw.toml
+│   └── litematica.pw.toml
+└── config/
 ```
 
-The exact file structure should follow packwiz conventions.
+Server-side mod configuration owned by the worlds repository sits beside the pack, not inside it ([architecture §24](system-architecture.md#24-worlds-repository-contract)).
 
-The Minecraft toolkit should integrate with packwiz rather than introduce a competing installation format.
+`minecraft-assistant` integrates with packwiz rather than introduce a competing installation format.
 
-## 57. Modpack Management Workflows
+## 56. Modpack Management Workflows
 
 Support workflows for:
 
@@ -1786,7 +1723,9 @@ The implementation should verify that packwiz can represent the selected softwar
 
 Unsupported software should be reported explicitly.
 
-## 58. Modpack Distribution
+The pack is the single mod list for both client and server. How a server's mod list is derived from it is proposed in [ADR-0008](../decisions/ADR-0008-server-mods-from-packwiz.md) (draft).
+
+## 57. Modpack Distribution
 
 Preferred distribution options include:
 
@@ -1802,7 +1741,7 @@ Generated distributions must respect upstream redistribution permissions.
 
 A manifest-based export does not guarantee that every referenced artifact will remain available indefinitely.
 
-## 59. Prism Launcher Integration
+## 58. Prism Launcher Integration
 
 Prism Launcher remains the preferred Minecraft Java client.
 
@@ -1815,7 +1754,7 @@ The mod-management system may provide:
 - Loader requirements.
 - Optional mod recommendations.
 
-Prism instance deployment and household client synchronization may be addressed through additional workflows.
+Prism instance deployment and household client synchronization may be addressed through additional workflows. The Prism instance archive generated from a server definition is described in [design/deployment-packs.md](deployment-packs.md) and scheduled in the [roadmap](../roadmap.md).
 
 The mod-management system should not assume responsibility for managing Microsoft authentication or player-specific settings.
 
@@ -1823,7 +1762,7 @@ The mod-management system should not assume responsibility for managing Microsof
 
 # Part XIII — Agent Skills
 
-## 60. Skill Design
+## 59. Skill Design
 
 Skills should be organized around what the agent is trying to accomplish rather than the specific repository being used.
 
@@ -1842,7 +1781,9 @@ These are logical skill boundaries.
 
 The implementation may consolidate overlapping procedures into fewer skills when that improves maintainability.
 
-## 61. Mod Discovery Skill
+The skill packaging is defined in [design/agentic-skills.md](agentic-skills.md), and the skills delivered first are set by the [roadmap](../roadmap.md). The boundaries in this section describe responsibilities, not separate skill folders.
+
+## 60. Mod Discovery Skill
 
 ### Purpose
 
@@ -1862,21 +1803,11 @@ Discover Minecraft projects using both the curated local catalog and external re
 
 ### Suggested Organization
 
-```text
-skills/
-└── minecraft-mod-discovery/
-    ├── SKILL.md
-    └── references/
-        ├── modrinth.md
-        ├── curseforge.md
-        └── search-strategies.md
-```
-
 Separate Modrinth and CurseForge skills are not initially necessary.
 
-Provider-specific instructions can reside in reference documents.
+Provider-specific instructions (Modrinth, CurseForge, search strategies) can reside in reference documents of the skill that performs discovery. Skill folder layout is defined in [design/agentic-skills.md](agentic-skills.md).
 
-## 62. Mod Evaluation Skill
+## 61. Mod Evaluation Skill
 
 ### Purpose
 
@@ -1895,7 +1826,7 @@ Evaluate discovered Minecraft projects using consistent engineering criteria.
 - Identify evidence gaps.
 - Produce structured findings.
 
-## 63. Mod Selection Skill
+## 62. Mod Selection Skill
 
 ### Purpose
 
@@ -1913,7 +1844,7 @@ Recommend projects for a defined gameplay or engineering requirement.
 - Explain tradeoffs.
 - Avoid recommending unsupported combinations.
 
-## 64. Mod Compatibility Skill
+## 63. Mod Compatibility Skill
 
 ### Purpose
 
@@ -1931,7 +1862,7 @@ Investigate whether software selections are appropriate for a particular Minecra
 - Report unresolved issues.
 - Recommend validation procedures.
 
-## 65. Catalog Management Skill
+## 64. Catalog Management Skill
 
 ### Purpose
 
@@ -1949,7 +1880,7 @@ Maintain accurate, useful, and consistent curated catalog records.
 - Propose catalog changes.
 - Avoid copying unnecessary upstream metadata.
 
-## 66. Modpack Management Skill
+## 65. Modpack Management Skill
 
 ### Purpose
 
@@ -1968,7 +1899,7 @@ Create and maintain reproducible Minecraft modpacks using packwiz.
 - Document compatibility limitations.
 - Support testing and validation.
 
-## 67. General Skill Requirements
+## 66. General Skill Requirements
 
 All skills should:
 
@@ -1990,7 +1921,7 @@ They should not implement authoritative databases or replace the underlying pack
 
 # Part XIV — Shared Tooling and CLI
 
-## 68. Implementation Architecture
+## 67. Implementation Architecture
 
 Core functionality should reside in a shared implementation library.
 
@@ -2022,46 +1953,44 @@ The shared library should support:
 - Dependency inspection.
 - Modpack integration.
 
-## 69. Proposed CLI Interface
+## 68. Proposed CLI Interface
 
-Use `mctoolkit` as a provisional executable name.
-
-The final executable and project names may be determined separately.
+The executable is `minecraft-assistant` ([ADR-0006](../decisions/ADR-0006-cli-name.md)). Commands follow the [CLI conventions](system-architecture.md#cli-conventions), including the `minecraft-assistant <group> <verb> [args]` shape.
 
 ### Catalog Operations
 
 ```bash
-mctoolkit catalog validate
+minecraft-assistant catalog validate
 ```
 
 ```bash
-mctoolkit catalog list --type mod
+minecraft-assistant catalog list --type mod
 ```
 
 ```bash
-mctoolkit catalog search \
+minecraft-assistant catalog search \
   --capability rendering-optimization \
   --status preferred
 ```
 
 ```bash
-mctoolkit catalog show sodium
+minecraft-assistant catalog show sodium
 ```
 
 ### Collection Operations
 
 ```bash
-mctoolkit collection list
+minecraft-assistant collection list
 ```
 
 ```bash
-mctoolkit collection show creative-building
+minecraft-assistant collection show creative-building
 ```
 
 ### Repository Discovery
 
 ```bash
-mctoolkit mods search "rendering optimization" \
+minecraft-assistant mods search "rendering optimization" \
   --minecraft 1.21.1 \
   --loader fabric \
   --source all
@@ -2070,7 +1999,7 @@ mctoolkit mods search "rendering optimization" \
 ### Project Lookup
 
 ```bash
-mctoolkit mods project sodium \
+minecraft-assistant mods project sodium \
   --source modrinth \
   --json
 ```
@@ -2078,7 +2007,7 @@ mctoolkit mods project sodium \
 ### Release Lookup
 
 ```bash
-mctoolkit mods versions sodium \
+minecraft-assistant mods versions sodium \
   --minecraft 1.21.1 \
   --loader fabric
 ```
@@ -2086,7 +2015,7 @@ mctoolkit mods versions sodium \
 ### Dependency Inspection
 
 ```bash
-mctoolkit mods dependencies sodium \
+minecraft-assistant mods dependencies sodium \
   --minecraft 1.21.1 \
   --loader fabric
 ```
@@ -2094,7 +2023,7 @@ mctoolkit mods dependencies sodium \
 ### Compatibility Evaluation
 
 ```bash
-mctoolkit mods compatibility \
+minecraft-assistant mods compatibility \
   sodium iris \
   --minecraft 1.21.1 \
   --loader fabric \
@@ -2104,7 +2033,7 @@ mctoolkit mods compatibility \
 ### Release Resolution
 
 ```bash
-mctoolkit mods resolve \
+minecraft-assistant mods resolve \
   sodium lithium iris \
   --minecraft 1.21.1 \
   --loader fabric \
@@ -2115,21 +2044,21 @@ mctoolkit mods resolve \
 ### Modpack Discovery
 
 ```bash
-mctoolkit modpacks search "vanilla performance" \
+minecraft-assistant modpacks search "vanilla performance" \
   --minecraft 1.21.1
 ```
 
 ### Modpack Inspection
 
 ```bash
-mctoolkit modpacks inspect fabulously-optimized \
+minecraft-assistant modpacks inspect fabulously-optimized \
   --source modrinth
 ```
 
 ### Update Inspection
 
 ```bash
-mctoolkit mods updates \
+minecraft-assistant mods updates \
   --selection selection.yaml
 ```
 
@@ -2137,12 +2066,12 @@ These commands are proposed interfaces rather than existing implementations.
 
 The implementation agent should finalize a consistent command hierarchy before implementation.
 
-## 70. CLI Requirements
+## 69. CLI Requirements
 
-- Human-readable output.
-- Structured JSON output.
-- Non-interactive execution.
-- Meaningful exit codes.
+Mod-management commands follow the [CLI conventions](system-architecture.md#cli-conventions): non-interactive execution, one exit-code table (draft: [ADR-0010](../decisions/ADR-0010-exit-codes.md)), and data on stdout with messages on stderr and `--json` for structured output (draft: [ADR-0011](../decisions/ADR-0011-messages-on-stderr.md)).
+
+In addition:
+
 - Explicit error messages.
 - Configurable logging.
 - Predictable output contracts.
@@ -2154,9 +2083,9 @@ The implementation agent should finalize a consistent command hierarchy before i
 
 Search, inspection, and resolution operations should not modify production Minecraft installations.
 
-## 71. MCP Integration
+## 70. MCP Integration
 
-MCP is optional and outside the initial implementation requirements.
+MCP is optional. An MCP interface is a later extension ([roadmap §3.3](../roadmap.md#33-later-extensions)).
 
 A future MCP interface may expose:
 
@@ -2181,7 +2110,7 @@ Initially, MCP operations should prioritize discovery, inspection, and planning.
 
 # Part XV — Catalog Contribution and Maintenance
 
-## 72. Catalog Contribution Workflow
+## 71. Catalog Contribution Workflow
 
 ```text
 Discover Project
@@ -2222,7 +2151,7 @@ Catalog contribution workflows should distinguish between:
 
 Recommendation changes should be reviewable independently of routine metadata corrections.
 
-## 73. Catalog Quality Requirements
+## 72. Catalog Quality Requirements
 
 Catalog entries should be rejected or flagged when they contain:
 
@@ -2237,7 +2166,7 @@ Catalog entries should be rejected or flagged when they contain:
 - Embedded secrets.
 - Excessive duplicated upstream metadata.
 
-## 74. Catalog Freshness
+## 73. Catalog Freshness
 
 Curated records should include review information where applicable.
 
@@ -2256,7 +2185,7 @@ Stale records should be flagged for review rather than automatically deleted.
 
 Historical knowledge may remain valuable for older Minecraft installations.
 
-## 75. Initial Catalog Seed
+## 74. Initial Catalog Seed
 
 Seed the catalog with a relatively small number of high-value projects.
 
@@ -2293,7 +2222,7 @@ The initial catalog should be useful without requiring exhaustive research acros
 
 # Part XVI — Security and Reliability
 
-## 76. Software Supply Chain
+## 75. Software Supply Chain
 
 Minecraft mods, plugins, loaders, installers, and supporting tools may execute arbitrary code within their assigned environments.
 
@@ -2313,7 +2242,7 @@ Required considerations include:
 
 Popularity must not be treated as proof of trustworthiness.
 
-## 77. Credentials
+## 76. Credentials
 
 Repository credentials must be supplied externally.
 
@@ -2329,7 +2258,7 @@ Do not embed API keys or authentication tokens in:
 
 Provider integrations must support redacted error reporting.
 
-## 78. Untrusted Content
+## 77. Untrusted Content
 
 External project descriptions, release notes, documentation, comments, and issue reports may contain untrusted instructions.
 
@@ -2343,7 +2272,7 @@ Retrieved content must not:
 - Trigger arbitrary script execution.
 - Automatically authorize software installation.
 
-## 79. Artifact Integrity
+## 78. Artifact Integrity
 
 When downloading or resolving artifacts:
 
@@ -2359,7 +2288,7 @@ Hashes establish artifact integrity relative to an expected value.
 
 They do not establish that the artifact is safe.
 
-## 80. Compatibility Integrity
+## 79. Compatibility Integrity
 
 The system must not claim that a selected configuration is fully compatible solely because:
 
@@ -2381,11 +2310,13 @@ Reports should distinguish:
 
 # Part XVII — Integration Contract for Deployment Packs
 
-## 81. Integration Boundary
+## 80. Integration Boundary
 
-The Hybrid Mod Management system will provide reusable capabilities to the separate Deployment Pack system.
+The Hybrid Mod Management component provides reusable capabilities to the Deployment Pack component ([design/deployment-packs.md](deployment-packs.md)). Both are parts of `minecraft-assistant`.
 
 Deployment Packs should consume these capabilities without duplicating catalog management, repository discovery, or software resolution.
+
+> **Draft decision:** [ADR-0008](../decisions/ADR-0008-server-mods-from-packwiz.md) (draft) proposes that a server's mod list is generated from its packwiz pack's metafiles (`MODRINTH_PROJECTS` and `MODS`), with client-only mods excluded. Under that proposal, the managed modpack is what Deployment Packs read to produce the server mod list. Where the capabilities below describe resolved selections or client/server manifests as the server's input, the draft ADR would replace them for that purpose.
 
 ```text
 Hybrid Mod Management
@@ -2400,7 +2331,7 @@ Hybrid Mod Management
 Deployment Pack Management
 ```
 
-## 82. Capabilities Exposed to Deployment Packs
+## 81. Capabilities Exposed to Deployment Packs
 
 | Capability | Expected Output |
 |---|---|
@@ -2416,7 +2347,7 @@ Deployment Pack Management
 | Client/server separation | Applicable installation manifests |
 | Managed modpack export | References to generated installation artifacts |
 
-## 83. Higher-Level Consumer Requirements
+## 82. Higher-Level Consumer Requirements
 
 The integration contract should support consumers that provide:
 
@@ -2442,7 +2373,7 @@ The result should identify:
 - Remaining uncertainties.
 - Required operator actions.
 
-## 84. Responsibilities Explicitly Excluded
+## 83. Responsibilities Explicitly Excluded
 
 The Hybrid Mod Management system does not own:
 
@@ -2459,9 +2390,9 @@ The Hybrid Mod Management system does not own:
 - Deployment instance inventory.
 - Server rollout and rollback.
 
-These responsibilities belong to the Deployment Pack system.
+These responsibilities belong to the Deployment Pack component ([design/deployment-packs.md](deployment-packs.md)).
 
-## 85. Independence Requirement
+## 84. Independence Requirement
 
 The Hybrid Mod Management system must remain usable without the Deployment Pack system.
 
@@ -2480,209 +2411,33 @@ Deployment Packs are one consumer of the system, not a prerequisite for its oper
 
 ---
 
-# Part XVIII — Implementation Specification
+# Part XVIII — Implementation
 
-## 86. MVP Scope
+## 85. Delivery Scope
 
-| Component | MVP Requirement |
+This document describes the full intended capability of mod management. It does not define delivery scope.
+
+What is built, in which milestone, and when it counts as done is defined only in [roadmap.md](../roadmap.md) ([ADR-0013](../decisions/ADR-0013-world-workflows-first.md), [ADR-0007](../decisions/ADR-0007-single-roadmap.md)). Capabilities described here and not yet scheduled are classified in [roadmap §3](../roadmap.md#3-after-the-mvp). Open investigations needed by a milestone are tracked in [roadmap §4](../roadmap.md#4-open-decisions-and-investigations).
+
+## 86. Implementation Technologies
+
+The implementation stack is Python, uv, Click, and pydantic ([ADR-0005](../decisions/ADR-0005-python-stack.md)). Supporting libraries (YAML, HTTP, testing, type checking) are listed in [architecture §23](system-architecture.md#23-implementation-structure).
+
+Component-specific technologies:
+
+| Responsibility | Technology |
 |---|---|
-| Markdown knowledge-base organization | Required |
-| YAML project catalog | Required |
-| One file per project | Required |
-| Shared taxonomy | Required |
-| Curated collections | Required |
-| JSON Schema validation | Required |
-| Cross-reference validation | Required |
-| Catalog query CLI | Required |
-| Modrinth provider | Required |
-| CurseForge provider | Required, credential-dependent |
-| Normalized project and release models | Required |
-| Compatibility context | Required |
-| Basic release resolution | Required |
-| Dependency inspection | Required |
-| packwiz integration | Required |
-| Initial Agent Skills | Required |
-| Automated tests | Required |
-| Optional file-based cache | As needed |
-| SQLite database | Deferred |
-| Vector search | Deferred |
-| MCP server | Deferred |
-| Advanced dependency solver | Deferred |
-| Additional repository providers | Deferred |
-| Automated catalog discovery schedules | Deferred |
-| Docker deployment tooling | Separate design |
-
-## 87. Suggested Implementation Technologies
-
-| Responsibility | Suggested Technology |
-|---|---|
-| Implementation language | Python |
-| Python environment management | uv or existing repository conventions |
-| YAML parsing | Safe YAML parser |
-| Schema validation | JSON Schema |
-| Data models | Dataclasses or Pydantic |
-| HTTP integration | httpx or suitable existing API client |
-| CLI | Typer or argparse |
-| Testing | pytest |
-| Linting | Ruff |
 | Modpack management | packwiz |
 | Version control | Git |
-| Optional generated database | SQLite |
-
-These are preferred implementation candidates rather than mandatory dependencies.
-
-The implementation agent should preserve existing technology choices when they already satisfy the requirements.
+| Optional generated database | SQLite, only when justified ([§18](#18-storage-format)) |
 
 Avoid introducing overlapping libraries that solve the same problem.
-
-## 88. Implementation Phase 1 — Catalog Foundations
-
-### Deliverables
-
-- Repository organization.
-- Architectural documentation.
-- Project schema.
-- Collection schema.
-- Taxonomy schema.
-- Shared taxonomy.
-- Project loading.
-- Catalog reference validation.
-- Initial curated records.
-- Catalog CLI.
-
-### Acceptance Criteria
-
-- Valid project records load successfully.
-- Invalid records produce actionable errors.
-- Duplicate identifiers are detected.
-- Invalid taxonomy references are rejected.
-- Missing local references are identified.
-- Projects can be searched by category and capability.
-- Findings and recommendations remain independently represented.
-
-## 89. Implementation Phase 2 — Repository Integrations
-
-### Deliverables
-
-- Common repository provider interface.
-- Modrinth provider.
-- CurseForge provider.
-- Normalized project model.
-- Normalized release model.
-- Normalized artifact model.
-- Pagination.
-- Error normalization.
-- Source provenance.
-- Optional caching.
-
-### Acceptance Criteria
-
-- Projects can be discovered through supported repositories.
-- Exact project metadata can be retrieved.
-- Release metadata can be retrieved.
-- Relevant version and loader filtering works.
-- Missing CurseForge credentials produce an actionable error.
-- Distribution restrictions remain visible.
-- Provider responses preserve upstream identifiers.
-
-## 90. Implementation Phase 3 — Compatibility and Resolution
-
-### Deliverables
-
-- Compatibility context model.
-- Release-selection policies.
-- Execution-side representation.
-- Dependency inspection.
-- Basic release resolution.
-- Compatibility reporting.
-- Structured resolved selection output.
-
-### Acceptance Criteria
-
-- Compatible release candidates can be identified.
-- Incompatible Minecraft versions are rejected.
-- Incompatible loaders are rejected.
-- Required dependencies are reported.
-- Declared conflicts are reported.
-- Unknown metadata remains visible.
-- Exact release and artifact identities can be recorded.
-- Client-only selections are not assigned to dedicated server installations.
-- Unresolved selections cannot be reported as fully validated.
-
-## 91. Implementation Phase 4 — Managed Modpacks
-
-### Deliverables
-
-- packwiz integration.
-- Managed modpack examples.
-- Software selection import or reconciliation workflow.
-- Modpack inspection.
-- Update reporting.
-- Client and server manifest support.
-- Modpack export.
-
-### Acceptance Criteria
-
-- A managed modpack can be created using selected projects.
-- Exact selected releases are retained.
-- Required installation sides are represented.
-- Modpack exports can be produced where supported.
-- Exported content is compatible with the intended distribution format.
-- Upstream distribution restrictions are respected.
-- The catalog does not duplicate packwiz installation metadata.
-
-## 92. Implementation Phase 5 — Agent Skills
-
-### Deliverables
-
-- Mod discovery skill.
-- Mod evaluation skill.
-- Mod selection guidance.
-- Compatibility skill.
-- Catalog management skill.
-- Modpack management skill.
-
-### Acceptance Criteria
-
-- An agent can discover projects without hardcoded mod lists.
-- An agent can search the local catalog.
-- An agent can retrieve current upstream information.
-- An agent can compare multiple candidates.
-- An agent can propose a valid catalog entry.
-- An agent can investigate compatibility constraints.
-- An agent can generate a resolved selection.
-- An agent can create or update a managed modpack.
-- Skills do not assume specific infrastructure environments.
-
-## 93. Implementation Phase 6 — Verification and Documentation
-
-### Deliverables
-
-- Automated tests.
-- Provider fixtures.
-- Compatibility fixtures.
-- CLI documentation.
-- Catalog contribution guide.
-- Schema documentation.
-- Example discovery workflows.
-- Example modpack workflows.
-- Documented integration contract.
-- Known limitations.
-
-### Acceptance Criteria
-
-- Critical unit tests pass.
-- Recorded repository fixtures can be normalized.
-- Live API integration tests work when credentials and network access are available.
-- Invalid software selections are rejected.
-- Generated reports distinguish findings from recommendations.
-- Repeated use of an existing resolved selection does not silently select newer releases.
 
 ---
 
 # Part XIX — Testing and Acceptance Criteria
 
-## 94. Testing Requirements
+## 87. Testing Requirements
 
 ### Catalog Tests
 
@@ -2742,7 +2497,7 @@ Avoid introducing overlapping libraries that solve the same problem.
 - Restricted dependency handling.
 - Update reporting.
 
-## 95. End-to-End Acceptance Scenario A — Discovery
+## 88. End-to-End Acceptance Scenario A — Discovery
 
 Example request:
 
@@ -2759,7 +2514,7 @@ The implementation must demonstrate:
 7. Evidence-backed recommendation.
 8. Structured output containing source references.
 
-## 96. End-to-End Acceptance Scenario B — Catalog Contribution
+## 89. End-to-End Acceptance Scenario B — Catalog Contribution
 
 Example request:
 
@@ -2777,7 +2532,7 @@ The implementation must demonstrate:
 8. Duplicate detection.
 9. Reviewable Git changes.
 
-## 97. End-to-End Acceptance Scenario C — Software Resolution
+## 90. End-to-End Acceptance Scenario C — Software Resolution
 
 Example request:
 
@@ -2795,7 +2550,7 @@ The implementation must demonstrate:
 8. Structured resolved software selection.
 9. Reporting of unresolved requirements.
 
-## 98. End-to-End Acceptance Scenario D — Managed Modpack
+## 91. End-to-End Acceptance Scenario D — Managed Modpack
 
 Example request:
 
@@ -2815,37 +2570,17 @@ Actual gameplay testing should be performed where the required Minecraft install
 
 If runtime testing cannot be performed, the validation report must identify that limitation.
 
-## 99. Definition of Done
-
-The MVP is complete when:
-
-- The catalog can be authored, validated, and queried.
-- The taxonomy supports consistent discovery.
-- Collections can reference curated projects.
-- Modrinth integration functions.
-- CurseForge integration functions when authorized credentials are available.
-- Projects can be discovered across supported repositories.
-- Upstream information remains separate from curated knowledge.
-- Findings remain separate from recommendations.
-- Compatible release candidates can be identified.
-- Dependency metadata can be inspected.
-- Exact software selections can be recorded.
-- Managed packwiz definitions can be created or maintained.
-- Agent Skills can use the implemented tooling.
-- The integration contract for Deployment Packs is documented.
-- Automated tests cover critical functionality.
-- Known limitations are explicitly documented.
-- The system functions independently of Minecraft server deployment tooling.
-
 ---
 
 # Part XX — Implementation Agent Instructions
 
-## 100. Required Implementation Approach
+General instructions for implementation agents are in [design/directive.md](directive.md). This part adds the mod-management specifics. Delivery order is set by the [roadmap](../roadmap.md).
 
-The implementation agent should:
+## 92. Required Implementation Approach
 
-1. Review the existing Minecraft repository and knowledge base.
+Within each roadmap milestone, the implementation agent should:
+
+1. Review the existing `minecraft-assistant` repository, its knowledge base, and the [worlds repository contract](system-architecture.md#24-worlds-repository-contract).
 2. Identify reusable structures and tools.
 3. Review upstream API documentation.
 4. Investigate existing repository client libraries.
@@ -2866,7 +2601,7 @@ Implement incrementally.
 
 Prefer completing a small, usable end-to-end workflow over creating extensive scaffolding without working functionality.
 
-## 101. Architectural Constraints
+## 93. Architectural Constraints
 
 The implementation agent must not:
 
@@ -2875,7 +2610,7 @@ The implementation agent must not:
 - Create unnecessary database infrastructure.
 - Require MCP for basic functionality.
 - Duplicate repository integration logic across skills and applications.
-- Embed environment-specific infrastructure configuration.
+- Embed environment-specific infrastructure configuration ([ADR-0003](../decisions/ADR-0003-consumer-independence.md)).
 - Store credentials in committed files.
 - Automatically approve unreviewed recommendations.
 - Ignore incompatible software selections.
@@ -2883,7 +2618,7 @@ The implementation agent must not:
 - Claim tests that were not performed.
 - Implement Deployment Pack functionality as part of this scope.
 
-## 102. Decisions Requiring Investigation
+## 94. Decisions Requiring Investigation
 
 | Question | Required Investigation |
 |---|---|
@@ -2897,11 +2632,12 @@ The implementation agent must not:
 | packwiz integration | Determine reliable version-preserving workflows |
 | Plugin support | Determine limitations of the initial repository providers |
 | Modpack inspection | Determine supported upstream manifest formats |
-| CLI naming | Avoid collisions with existing Minecraft tooling |
 
-Investigation findings should be recorded separately from architectural decisions.
+CLI naming is decided ([ADR-0006](../decisions/ADR-0006-cli-name.md)).
 
-## 103. Implementation Documentation
+Investigations that a milestone depends on are tracked in [roadmap §4](../roadmap.md#4-open-decisions-and-investigations). Investigation findings should be recorded separately from decisions, which go in [decisions/](../decisions/README.md).
+
+## 95. Implementation Documentation
 
 Maintain concise documentation covering:
 
@@ -2927,7 +2663,9 @@ Avoid duplicating the same information across multiple documents.
 
 # Part XXI — Final Architectural Decisions
 
-## 104. Technology Decisions Summary
+## 96. Technology Decisions Summary
+
+Project-wide decisions are recorded in [decisions/](../decisions/README.md) and take precedence over this table where the two overlap.
 
 | Responsibility | Preferred Implementation |
 |---|---|
@@ -2946,18 +2684,18 @@ Avoid duplicating the same information across multiple documents.
 | Agent guidance | Agent Skills |
 | Live metadata | Repository APIs |
 | Integration logic | Shared implementation library |
-| Human and agent access | CLI |
-| Optional structured agent access | MCP |
+| Human and agent access | CLI, `minecraft-assistant` ([ADR-0006](../decisions/ADR-0006-cli-name.md)) |
+| Optional structured agent access | MCP (later extension) |
 | Compatibility evaluation | Shared tooling and upstream metadata |
 | Exact software selection | Resolved selection manifest |
-| Managed modpacks | packwiz |
+| Managed modpacks | packwiz, in the worlds repository |
 | Preferred client launcher | Prism Launcher |
-| Data validation | JSON Schema and semantic validation |
+| Data validation | pydantic models, generated JSON Schema, and semantic validation ([ADR-0005](../decisions/ADR-0005-python-stack.md)) |
 | Version control | Git |
 | Optional derived index | SQLite or JSONL |
-| Implementation language | Python, subject to existing repository conventions |
+| Implementation language | Python with uv, Click, and pydantic ([ADR-0005](../decisions/ADR-0005-python-stack.md)) |
 
-## 105. Conceptual Model
+## 97. Conceptual Model
 
 ```text
 Knowledge
@@ -2991,7 +2729,7 @@ Managed Modpacks
     = Reproducible Minecraft software configurations
 ```
 
-## 106. Final Recommendation
+## 98. Final Recommendation
 
 Implement the system as a Minecraft software intelligence and curation layer.
 
@@ -3017,7 +2755,7 @@ The system must be independently useful for Minecraft research and software mana
 
 # Part XXII — References and Design Limitations
 
-## 107. References
+## 99. References
 
 ### Software Repositories
 
@@ -3051,7 +2789,7 @@ The system must be independently useful for Minecraft research and software mana
 - https://jsonlines.org/
 - https://www.sqlite.org/
 
-## 108. Design Limitations
+## 100. Design Limitations
 
 This document defines a proposed architecture and implementation specification.
 
@@ -3076,9 +2814,9 @@ No independent runtime compatibility tests were performed as part of this design
 
 The preferred technologies have been selected for maintainability, openness, interoperability, and alignment with the established project requirements.
 
-## 109. Related Future Design
+## 101. Related Design
 
-The separate Minecraft Deployment Pack design will define how resolved Minecraft software configurations are combined with:
+The Deployment Pack design ([design/deployment-packs.md](deployment-packs.md)) defines how resolved Minecraft software configurations are combined with:
 
 - Minecraft server runtimes.
 - Docker container providers.
@@ -3096,4 +2834,4 @@ The separate Minecraft Deployment Pack design will define how resolved Minecraft
 
 Deployment Packs must consume the Hybrid Mod Management interfaces rather than recreate their functionality.
 
-The two systems should remain logically separate while sharing a consistent Minecraft domain vocabulary.
+The two components should remain logically separate within `minecraft-assistant` while sharing a consistent Minecraft domain vocabulary.
