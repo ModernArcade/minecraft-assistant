@@ -792,7 +792,11 @@ def convert_command(
     except (tools.ToolDownloadFailed, tools.ToolChecksumMismatch) as error:
         raise Refusal("Chunker could not be prepared", [str(error)], code=EXIT_CANNOT_RUN) from error
 
-    say("Converting a Bedrock world to Java", [convert.KNOWN_LOSSES])
+    notes = [convert.KNOWN_LOSSES]
+    era_warning = convert.older_era_warning(source.version, minecraft_version)
+    if era_warning:
+        notes.append(era_warning[0].upper() + era_warning[1:] + ".")
+    say("Converting a Bedrock world to Java", notes)
     if snapshot_dir is not None:
         try:
             made = snapshot.create(

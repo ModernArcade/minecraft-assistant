@@ -66,6 +66,14 @@ Add `--json` when you need to read results programmatically.
 5. **Choose the Java version.** Use the version of the server the world will
    run on. A world can later be upgraded to a newer version, but never
    downgraded.
+   - **The two editions number versions differently.** Bedrock 1.26.x is the
+     same era as Java 26.x, and Java's numbering changed after 1.21.11. See
+     [version numbers](../../knowledge/minecraft-versions.md).
+   - Use release versions only. The CLI refuses snapshots and pre-releases.
+   - Prefer the source's era. A modded server that needs an older version is
+     a good reason to choose older; `world convert` then warns that newer
+     blocks, items, and biomes will be replaced or dropped. Make sure the user
+     understands that before continuing.
 6. **Convert** with `--snapshot-dir`, so a verified archive of the original is
    made first. Use `--id` to record the result, linked to its source, when
    the source is recorded.

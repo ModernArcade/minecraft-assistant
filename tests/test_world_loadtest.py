@@ -160,6 +160,19 @@ def test_java_runtime_for_version(minecraft: str, java: int) -> None:
     assert loadtest.java_runtime(minecraft) == java
 
 
+@pytest.mark.parametrize("version", ["26.4-pre-2", "25w14a", "1.21-rc1", "1.21.11-pre1", "26.1-snapshot-3", "latest"])
+def test_only_release_versions_are_accepted(version: str) -> None:
+    with pytest.raises(loadtest.UnsupportedVersion):
+        loadtest.parse_version(version)
+
+
+def test_trailing_zeros_do_not_matter() -> None:
+    assert loadtest.parse_version("26.3.0") == loadtest.parse_version("26.3")
+    assert loadtest.same_version("26.3.0", "26.3")
+    assert not loadtest.same_version("26.3.1", "26.3")
+    loadtest.check_not_older("26.3.0", "26.3")
+
+
 def test_older_server_than_world_is_refused() -> None:
     with pytest.raises(loadtest.UnsupportedVersion):
         loadtest.check_not_older("1.21.4", "1.21.1")

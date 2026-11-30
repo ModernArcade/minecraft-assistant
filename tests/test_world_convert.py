@@ -130,6 +130,35 @@ def test_wrong_output_version_fails_inspection(fake_jar: Path, bedrock: Path, sn
     assert record.check("output-inspected").detail == "output is Java 1.20.1, not 1.21.1"
 
 
+@pytest.mark.parametrize(
+    ("bedrock", "java", "warns"),
+    [
+        ("1.26.66", "1.21.1", True),
+        ("1.26.66", "26.1", False),
+        ("1.26.66", "26.3", False),
+        ("1.21.50", "1.21.1", False),
+        ("1.21.50", "1.20.4", True),
+        ("1.20.80", "1.21.1", False),
+        (None, "1.21.1", False),
+    ],
+)
+def test_older_era_warning(bedrock: str | None, java: str, warns: bool) -> None:
+    assert (convert.older_era_warning(bedrock, java) is not None) is warns
+
+
+def test_older_era_is_a_warning_message_not_a_failure(fake_jar: Path, bedrock: Path, snap: Path, tmp_path: Path) -> None:
+    record = run_convert(bedrock, snap, tmp_path / "out", FakeChunker())
+    assert record.result == "passed"
+    assert record.messages == [], "1.21.50 → 1.21.1 is the same era"
+    world = make_bedrock_world(tmp_path / "newer", version=(1, 26, 66, 1))
+    newer_snap = snapshot.create(world, tmp_path / "snaps2").archive
+    record = run_convert(world, newer_snap, tmp_path / "out2", FakeChunker())
+    assert record.result == "passed"
+    assert record.messages[0]["level"] == "warning"
+    assert record.messages[0]["source"] == "minecraft-assistant"
+    assert "older than this Bedrock 1.26.66 world's era (Java 26.x)" in record.messages[0]["text"]
+
+
 def test_output_format_names() -> None:
     assert convert.output_format("1.21.1") == "JAVA_1_21_1"
     assert convert.output_format("26.1") == "JAVA_26_1"
@@ -150,6 +179,18 @@ def test_cli_requires_a_snapshot(capsys: pytest.CaptureFixture[str], bedrock: Pa
     code, _, err = invoke(capsys, "world", "convert", str(bedrock), "--output", str(tmp_path / "o"), "--minecraft", "1.21.1", "--accept-eula")
     assert code == EXIT_CANNOT_RUN
     assert err.splitlines()[0] == "A verified snapshot of the source is required"
+
+
+@pytest.mark.parametrize("version", ["26.4-pre-2", "25w14a", "1.21-rc1"])
+def test_cli_refuses_non_release_targets(capsys: pytest.CaptureFixture[str], bedrock: Path, tmp_path: Path, version: str) -> None:
+    code, _, err = invoke(capsys, "world", "convert", str(bedrock), "--output", str(tmp_path / "o"), "--minecraft", version, "--accept-eula", "--snapshot-dir", str(tmp_path / "s"))
+    assert code == EXIT_CANNOT_RUN
+    assert err.splitlines()[0] == "Not a Java release version"
+
+
+def test_output_version_with_trailing_zero_matches(fake_jar: Path, bedrock: Path, snap: Path, tmp_path: Path) -> None:
+    record = run_convert(bedrock, snap, tmp_path / "out", FakeChunker(version="1.21.1.0"))
+    assert record.check("output-inspected").result == "passed"
 
 
 def test_cli_refuses_java_sources(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
@@ -245,10 +286,12 @@ def test_live_bedrock_to_java(capsys: pytest.CaptureFixture[str], tmp_path: Path
     world = generate_bedrock_world(tmp_path / "bedrock")
     before = snapshot.fingerprint_folder(world)
     code, out, err = invoke(
-        capsys, "world", "convert", str(world), "--output", str(tmp_path / "java"), "--minecraft", "1.21.1",
+        capsys, "world", "convert", str(world), "--output", str(tmp_path / "java"), "--minecraft", "26.3",
         "--accept-eula", "--snapshot-dir", str(tmp_path / "snaps"), "--json",
     )
     payload = json.loads(out)
     assert code == EXIT_OK, (err, payload)
+    assert loadtest.same_version(payload["output"]["version"], "26.3")
+    assert payload["messages"] == [], "same-era conversion must not warn"
     assert [c["result"] for c in payload["checks"]] == ["passed"] * 4
     assert snapshot.fingerprint_folder(world) == before

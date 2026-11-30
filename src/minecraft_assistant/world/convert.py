@@ -62,6 +62,35 @@ class ConversionRecord(Record):
         }
 
 
+def java_era(bedrock_version: str | None) -> tuple[int, ...] | None:
+    """The oldest Java version of the same era as a Bedrock version.
+
+    Bedrock kept 1.x numbering and jumped from 1.21.x to 1.26.x, while Java
+    moved to year.drop numbering after 1.21.11 (see knowledge/minecraft-versions.md).
+    """
+    if not bedrock_version:
+        return None
+    try:
+        parts = loadtest.parse_version(bedrock_version)
+    except loadtest.UnsupportedVersion:
+        return None
+    if len(parts) < 2 or parts[0] != 1:
+        return None
+    return (parts[1],) if parts[1] >= 26 else (1, parts[1])
+
+
+def older_era_warning(bedrock_version: str | None, java_version: str) -> str | None:
+    era = java_era(bedrock_version)
+    if era is None or loadtest.parse_version(java_version) >= era:
+        return None
+    era_name = ".".join(map(str, era)) + ".x"
+    return (
+        f"Java {java_version} is older than this Bedrock {bedrock_version} world's era "
+        f"(Java {era_name}); blocks, items, and biomes added since {java_version} "
+        "will be replaced or dropped"
+    )
+
+
 def output_format(minecraft_version: str) -> str:
     loadtest.parse_version(minecraft_version)
     return "JAVA_" + minecraft_version.replace(".", "_")
@@ -136,6 +165,10 @@ def convert(
     record.source["snapshot_sha256"] = manifest["archive_sha256"]
     record.check("source-snapshot").record("passed", snapshot_archive.name)
 
+    warning = older_era_warning(source_report.version, minecraft_version)
+    if warning:
+        record.message("warning", "minecraft-assistant", warning, check="converted")
+
     work = Path(tempfile.mkdtemp(prefix="minecraft-assistant-convert-", dir=work_root))
     try:
         working_copy = work / "source"
@@ -175,7 +208,7 @@ def convert(
     if output_report.edition != "java":
         record.check("output-inspected").record("failed", f"output is a {output_report.edition} world")
         return record
-    if output_report.version != minecraft_version:
+    if not loadtest.same_version(output_report.version, minecraft_version):
         record.check("output-inspected").record(
             "failed", f"output is Java {output_report.version}, not {minecraft_version}"
         )

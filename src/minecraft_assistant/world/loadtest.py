@@ -63,9 +63,24 @@ def image_for(minecraft_version: str) -> str:
 
 
 def parse_version(text: str) -> tuple[int, ...]:
+    """Parse a release version, ignoring trailing zeros: 26.3 == 26.3.0.
+
+    Snapshots, pre-releases, and release candidates (26.4-pre-2, 25w14a,
+    1.21-rc1) are refused: worlds are only ever converted or tested on releases.
+    """
     if not re.fullmatch(r"\d+(\.\d+)*", text):
         raise UnsupportedVersion(f"{text} is not a release version")
-    return tuple(int(part) for part in text.split("."))
+    parts = [int(part) for part in text.split(".")]
+    while len(parts) > 1 and parts[-1] == 0:
+        parts.pop()
+    return tuple(parts)
+
+
+def same_version(a: str | None, b: str) -> bool:
+    try:
+        return a is not None and parse_version(a) == parse_version(b)
+    except UnsupportedVersion:
+        return False
 
 
 def check_not_older(world_version: str | None, server_version: str) -> None:
