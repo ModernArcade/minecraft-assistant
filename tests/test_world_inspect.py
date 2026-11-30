@@ -1,0 +1,142 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import stat
+from pathlib import Path
+
+import pytest
+from worldgen import make_bedrock_world, make_java_world, write_region
+
+from minecraft_assistant.cli import run
+from minecraft_assistant.cli.output import EXIT_CANNOT_RUN, EXIT_OK
+from minecraft_assistant.world.inspection import NotAWorld, inspect
+
+
+def test_java_world_metadata_and_chunks(tmp_path: Path) -> None:
+    world = make_java_world(tmp_path / "w", chunks={"": 5, "DIM-1": 2})
+    report = inspect(world)
+    assert (report.edition, report.name, report.version, report.data_version) == (
+        "java",
+        "Test World",
+        "1.21.1",
+        3955,
+    )
+    assert [(d.name, d.region_files, d.chunks) for d in report.dimensions] == [
+        ("minecraft:overworld", 1, 5),
+        ("minecraft:the_nether", 1, 2),
+    ]
+    assert report.size_bytes > 0
+
+
+def test_custom_dimension_is_listed(tmp_path: Path) -> None:
+    world = make_java_world(tmp_path / "w", chunks={"": 1, "dimensions/example/mining": 4})
+    names = [(d.name, d.chunks) for d in inspect(world).dimensions]
+    assert names == [("minecraft:overworld", 1), ("example:mining", 4)]
+
+
+def test_entities_are_counted_including_passengers(tmp_path: Path) -> None:
+    world = make_java_world(
+        tmp_path / "w",
+        entities={
+            "": [
+                "minecraft:villager",
+                "minecraft:villager",
+                ("minecraft:boat", ["minecraft:wolf"]),
+            ]
+        },
+    )
+    report = inspect(world)
+    assert report.entity_totals == {
+        "minecraft:villager": 2,
+        "minecraft:boat": 1,
+        "minecraft:wolf": 1,
+    }
+    assert report.not_counted == []
+
+
+def test_pre_1_17_entities_are_reported_as_not_counted(tmp_path: Path) -> None:
+    world = make_java_world(tmp_path / "w", version="1.16.5", data_version=2586)
+    report = inspect(world)
+    assert all(d.entities is None for d in report.dimensions)
+    assert any("before Minecraft 1.17" in item for item in report.not_counted)
+
+
+def test_unsupported_chunk_compression_is_reported(tmp_path: Path) -> None:
+    world = make_java_world(tmp_path / "w")
+    write_region(world / "entities" / "r.0.0.mca", {(0, 0): b"lz4 data"}, compression=4)
+    report = inspect(world)
+    assert report.dimensions[0].unreadable_chunks == 1
+    assert any("LZ4" in item for item in report.not_counted)
+
+
+def test_bedrock_world_metadata(tmp_path: Path) -> None:
+    report = inspect(make_bedrock_world(tmp_path / "b"))
+    assert (report.edition, report.name, report.version) == ("bedrock", "Bedrock World", "1.21.50")
+    assert report.dimensions == []
+    assert any("Bedrock" in item for item in report.not_counted)
+
+
+@pytest.mark.parametrize("kind", ["missing", "file", "no-level"])
+def test_not_a_world(tmp_path: Path, kind: str) -> None:
+    path = tmp_path / "thing"
+    if kind == "file":
+        path.write_text("x")
+    elif kind == "no-level":
+        path.mkdir()
+    with pytest.raises(NotAWorld):
+        inspect(path)
+
+
+def test_inspection_never_modifies_the_world(tmp_path: Path) -> None:
+    world = make_java_world(
+        tmp_path / "w", chunks={"": 3, "DIM1": 1}, entities={"": ["minecraft:cat"]}
+    )
+
+    def snapshot() -> dict[str, tuple[str, int]]:
+        state = {}
+        for file in sorted(world.rglob("*")):
+            if file.is_file():
+                state[str(file)] = (hashlib.sha256(file.read_bytes()).hexdigest(), file.stat().st_mtime_ns)
+        return state
+
+    before = snapshot()
+    for file in world.rglob("*"):
+        file.chmod(file.stat().st_mode & ~(stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH))
+    try:
+        inspect(world)
+    finally:
+        for file in world.rglob("*"):
+            file.chmod(file.stat().st_mode | stat.S_IWUSR)
+    assert snapshot() == before
+    assert not any(name.endswith((".lock", ".tmp")) for name in os.listdir(world))
+
+
+def test_cli_inspect_prints_report_to_stdout(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    world = make_java_world(tmp_path / "w", entities={"": ["minecraft:villager"]})
+    code = run(["world", "inspect", str(world)])
+    out, err = capsys.readouterr()
+    assert code == EXIT_OK and err == ""
+    lines = out.splitlines()
+    assert lines[0] == "Test World"
+    assert "  edition   Java" in lines
+    assert any(line.split()[:2] == ["minecraft:villager", "1"] for line in lines)
+
+
+def test_cli_inspect_json(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    world = make_java_world(tmp_path / "w", entities={"": ["minecraft:wolf"]})
+    code = run(["world", "inspect", str(world), "--json"])
+    payload = json.loads(capsys.readouterr().out)
+    assert code == EXIT_OK
+    assert payload["edition"] == "java"
+    assert payload["entity_totals"] == {"minecraft:wolf": 1}
+    assert payload["dimensions"][0]["name"] == "minecraft:overworld"
+
+
+def test_cli_inspect_refuses_a_non_world(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    code = run(["world", "inspect", str(tmp_path)])
+    out, err = capsys.readouterr()
+    assert code == EXIT_CANNOT_RUN and out == ""
+    assert err.splitlines()[0] == "Not a Minecraft world"
+    assert err.splitlines()[-1].startswith("A world folder contains level.dat")

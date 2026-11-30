@@ -1,0 +1,169 @@
+"""Java Edition worlds: level.dat and Anvil region files.
+
+A region file starts with a 4 KiB table of 1,024 chunk locations. A non-zero
+entry means the chunk exists. Each chunk's data is a 4-byte length, a
+1-byte compression type, then NBT.
+"""
+
+from __future__ import annotations
+
+import gzip
+import io
+import struct
+import zlib
+from collections import Counter
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from pynbt import NBTFile
+
+SECTOR = 4096
+CHUNKS_PER_REGION = 1024
+
+# 1.17 (data version 2724) moved entities out of region files into entities/.
+ENTITY_FOLDER_DATA_VERSION = 2724
+
+COMPRESSION_GZIP = 1
+COMPRESSION_ZLIB = 2
+COMPRESSION_NONE = 3
+COMPRESSION_LZ4 = 4
+EXTERNAL_FLAG = 0x80
+
+VANILLA_DIMENSIONS = {
+    "minecraft:overworld": Path("."),
+    "minecraft:the_nether": Path("DIM-1"),
+    "minecraft:the_end": Path("DIM1"),
+}
+
+
+@dataclass(frozen=True)
+class Level:
+    name: str | None
+    version: str | None
+    data_version: int | None
+
+
+@dataclass
+class Dimension:
+    name: str
+    path: Path
+    region_files: int = 0
+    chunks: int = 0
+    entities: Counter[str] = field(default_factory=Counter)
+    unreadable_chunks: int = 0
+
+
+def read_level(world: Path) -> Level:
+    with gzip.open(world / "level.dat", "rb") as handle:
+        root = NBTFile(io.BytesIO(handle.read()))
+    data = _get(root, "Data")
+    return Level(
+        name=_value(data, "LevelName"),
+        version=_value(_get(data, "Version"), "Name"),
+        data_version=_value(data, "DataVersion"),
+    )
+
+
+def find_dimensions(world: Path) -> list[Dimension]:
+    """List dimensions that have region data, vanilla first, then custom ones."""
+    found = [
+        Dimension(name, world / relative)
+        for name, relative in VANILLA_DIMENSIONS.items()
+        if (world / relative / "region").is_dir()
+    ]
+    known = {dimension.path.resolve() for dimension in found}
+    custom_root = world / "dimensions"
+    if custom_root.is_dir():
+        for region in sorted(custom_root.glob("*/*/region")):
+            folder = region.parent
+            if folder.resolve() not in known:
+                found.append(Dimension(f"{folder.parent.name}:{folder.name}", folder))
+    return found
+
+
+def region_files(folder: Path) -> list[Path]:
+    return sorted(folder.glob("r.*.*.mca")) if folder.is_dir() else []
+
+
+def count_chunks(region: Path) -> int:
+    with region.open("rb") as handle:
+        header = handle.read(SECTOR)
+    if len(header) < SECTOR:
+        return 0
+    locations = struct.unpack(f">{CHUNKS_PER_REGION}I", header)
+    return sum(1 for location in locations if location)
+
+
+def iter_chunk_nbt(region: Path) -> Iterator[NBTFile | None]:
+    """Yield each stored chunk's NBT, or None for a chunk that can't be decoded."""
+    with region.open("rb") as handle:
+        data = handle.read()
+    if len(data) < SECTOR:
+        return
+    for location in struct.unpack(f">{CHUNKS_PER_REGION}I", data[:SECTOR]):
+        if not location:
+            continue
+        start = (location >> 8) * SECTOR
+        if start + 5 > len(data):
+            yield None
+            continue
+        length, compression = struct.unpack(">IB", data[start : start + 5])
+        payload = data[start + 5 : start + 4 + length]
+        if compression & EXTERNAL_FLAG:
+            yield None
+            continue
+        try:
+            yield NBTFile(io.BytesIO(_decompress(compression, payload)))
+        except Exception:
+            yield None
+
+
+def count_entities(dimension: Dimension, data_version: int | None) -> bool:
+    """Count entities by id. Returns False when this world's storage isn't supported."""
+    if data_version is None or data_version < ENTITY_FOLDER_DATA_VERSION:
+        return False
+    for region in region_files(dimension.path / "entities"):
+        for chunk in iter_chunk_nbt(region):
+            if chunk is None:
+                dimension.unreadable_chunks += 1
+                continue
+            for entity in _list(chunk, "Entities"):
+                _tally(entity, dimension.entities)
+    return True
+
+
+def _tally(entity: Any, counts: Counter[str]) -> None:
+    identifier = _value(entity, "id")
+    if identifier:
+        counts[identifier] += 1
+    for passenger in _list(entity, "Passengers"):
+        _tally(passenger, counts)
+
+
+def _decompress(compression: int, payload: bytes) -> bytes:
+    if compression == COMPRESSION_ZLIB:
+        return zlib.decompress(payload)
+    if compression == COMPRESSION_GZIP:
+        return gzip.decompress(payload)
+    if compression == COMPRESSION_NONE:
+        return payload
+    raise ValueError(f"unsupported chunk compression {compression}")
+
+
+def _get(tag: Any, key: str) -> Any:
+    try:
+        return tag[key]
+    except (KeyError, TypeError):
+        return None
+
+
+def _value(tag: Any, key: str) -> Any:
+    found = _get(tag, key)
+    return found.value if found is not None else None
+
+
+def _list(tag: Any, key: str) -> list[Any]:
+    found = _get(tag, key)
+    return list(found.value) if found is not None else []

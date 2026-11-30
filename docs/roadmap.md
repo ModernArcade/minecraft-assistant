@@ -98,6 +98,7 @@ Each milestone is a working vertical slice. Verification levels use the terms in
 
 | | |
 |---|---|
+| Status | In progress. Done: `world inspect` (Java: version, dimensions, chunks, and entities by type, including passengers; Bedrock: edition, version, and size). Remaining: `world.yaml`, `world add`, `world snapshot`, `world copy`, protected-region math. |
 | Deliverables | `world inspect <path>`: edition, version, dimensions, region and chunk counts, entity counts, and size, for Java and Bedrock. `world.yaml` model: id, edition, version, location, parent world, and protected regions. `world add` records a world in the worlds repository. `world snapshot`: archive plus a SHA-256 manifest, then verification. `world copy` makes a working copy. Protected-region coordinate math (block → chunk → region, correct for negative coordinates, with buffers). |
 | Acceptance | Inspection never writes to the source, which a test checks against a read-only fixture. Snapshot verification detects a modified file. Chunk math matches fixtures for negative coordinates and region boundaries. |
 | Verification | Unit tests with small fixture worlds for both editions. |
@@ -163,6 +164,7 @@ The previous MVP plan ([ADR-0004](decisions/archived/ADR-0004-thin-mvp.md), supe
 | CurseForge modpacks | `AUTO_CURSEFORGE` server definitions. API key supplied externally. |
 | Bedrock servers | `itzg/minecraft-bedrock-server` definitions. |
 | Activity-based trimming | `InhabitedTime` and content-based keep rules, alongside the protected regions. |
+| Bedrock chunk and entity counts | `world inspect` for Bedrock reads only `level.dat`. Counting needs a reader for Mojang's LevelDB variant; the only Python binding (amulet-leveldb) is non-commercially licensed. Worth building if manual je2be conversions need before/after comparisons. |
 | Backup prerequisites | Require a verified recovery point from the consumer's backup tooling before destructive operations. |
 | Troubleshooting | Log and crash-report analysis skill and commands. |
 | Upgrade planning | Minecraft and loader version bumps, with a dependency re-scan and a startup test. |
@@ -236,7 +238,6 @@ Write an additional component design only when implementation needs more detail 
 | Worlds-repository layout, including `worlds/<id>/world.yaml` | M0 | Draft: [ADR-0009](decisions/ADR-0009-worlds-repository-layout.md); confirm before implementation |
 | CLI exit codes and output streams | M0 | Draft: [ADR-0010](decisions/ADR-0010-exit-codes.md), [ADR-0011](decisions/ADR-0011-messages-on-stderr.md) |
 | Where world files live, and how the assistant finds them per machine | M1 | Proposed: `world.yaml` records a location relative to a storage root. Each machine supplies the root (`--storage` or `MINECRAFT_STORAGE`), so machine paths never enter the worlds repository. |
-| NBT and Bedrock LevelDB reading for inspection | M1 | Investigate: a Python NBT library for Java, and LevelDB access for Bedrock entity counts |
 | Readiness and load-error detection from itzg logs | M2 | Investigate: log markers versus RCON queries |
 | Chunker and MCA Selector headless use in a container | M3, M4 | Verify CLI flags against current releases. MCA Selector is a JavaFX application. |
 | WorldEdit build resolution per Minecraft version | M5 | Resolve from Modrinth by game version and loader |

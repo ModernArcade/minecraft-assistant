@@ -2,7 +2,7 @@
 
 A knowledge base, management toolkit, and set of Agent Skills for managing Minecraft environments. It builds on established Minecraft tools such as packwiz, Prism Launcher, `itzg/minecraft-server`, Chunker, MCA Selector, and WorldEdit, and does not replace them.
 
-The assistant holds the intelligence and the tooling. Your own servers, modpacks, and world records live in a separate **worlds repository** that you own ([ADR-0002](docs/decisions/ADR-0002-two-repositories.md)).
+The assistant holds the intelligence and the tooling. Your own servers, modpacks, and world records live in a separate **worlds repository** that you own.
 
 ## Status
 

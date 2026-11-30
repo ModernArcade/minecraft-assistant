@@ -12,7 +12,7 @@ from importlib.metadata import version
 
 import click
 
-from minecraft_assistant.cli import worlds
+from minecraft_assistant.cli import world, worlds
 from minecraft_assistant.cli.base import HelpGroup
 from minecraft_assistant.cli.output import EXIT_CANNOT_RUN, EXIT_OK, Refusal, block
 
@@ -23,6 +23,7 @@ USAGE
   minecraft-assistant <command> <subcommand> [flags]
 
 CORE COMMANDS
+  world       Inspect Minecraft worlds without changing them
   worlds      Work with the worlds repository that holds your Minecraft content
 
 FLAGS
@@ -30,7 +31,7 @@ FLAGS
   --version   Show the minecraft-assistant version
 
 EXAMPLES
-  $ minecraft-assistant worlds check
+  $ minecraft-assistant world inspect ~/worlds/family-survival
   $ minecraft-assistant worlds check --worlds ~/minecraft-worlds
 
 LEARN MORE
@@ -47,6 +48,7 @@ def cli() -> None:
     pass
 
 
+cli.add_command(world.group)
 cli.add_command(worlds.group)
 
 

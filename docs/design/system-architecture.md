@@ -465,6 +465,7 @@ If ownership is unclear, keep the data out of `minecraft-assistant` until it has
 | CLI framework | Click |
 | Data models and validation | pydantic v2. JSON Schema files are generated from the models (`uv run python -m minecraft_assistant.schemas`) and checked in. A test fails when they drift. |
 | YAML | ruamel.yaml, round-trip mode, so assistant edits to worlds-repository files preserve comments and ordering |
+| NBT (world files) | PyNBT (MIT), for Java and Bedrock `level.dat` and chunk data. Anvil region files are parsed in-project. |
 | TOML (packwiz) | `tomllib` for reading. packwiz itself performs writes. |
 | HTTP (Modrinth) | httpx |
 | Tests | pytest. Click's `CliRunner` tests command output and exit codes. |
@@ -479,7 +480,10 @@ minecraft-assistant/
 ├── uv.lock
 ├── src/minecraft_assistant/
 │   ├── cli/            # Click groups, help formatting, exit codes, output helpers
-│   ├── worlds.py       # worlds-repository discovery, validation, path safety
+│   ├── worlds.py       # worlds-repository discovery and validation
+│   ├── paths.py        # path safety
+│   ├── containers.py   # pinned tool containers
+│   ├── world/          # reading Java and Bedrock worlds (inspection)
 │   ├── server/         # server definition model, Compose rendering, locks, startup tests
 │   ├── packwiz.py      # packwiz invocation and metafile parsing
 │   ├── modrinth.py     # Modrinth API client
