@@ -165,7 +165,7 @@ The previous MVP plan ([ADR-0004](decisions/archived/ADR-0004-thin-mvp.md), supe
 | CurseForge modpacks | `AUTO_CURSEFORGE` server definitions. API key supplied externally. |
 | Bedrock servers | `itzg/minecraft-bedrock-server` definitions. |
 | Activity-based trimming | `InhabitedTime` and content-based keep rules, alongside the protected regions. |
-| Bedrock chunk and entity counts | `world inspect` for Bedrock reads only `level.dat`. Counting needs a reader for Mojang's LevelDB variant; the only Python binding (amulet-leveldb) is non-commercially licensed. Worth building if manual je2be conversions need before/after comparisons. |
+| Before/after counts for conversions | Entity and block-entity counts on both sides of a conversion, so what was dropped is explicit. Needs Bedrock counts: look for an established external tool first; build an in-project reader only if none fits and the format is stable ([ADR-0017](decisions/ADR-0017-lean-on-tools-not-readers.md)). The record format already has `source.entities`. |
 | Backup prerequisites | Require a verified recovery point from the consumer's backup tooling before destructive operations. |
 | Troubleshooting | Log and crash-report analysis skill and commands. |
 | Upgrade planning | Minecraft and loader version bumps, with a dependency re-scan and a startup test. |

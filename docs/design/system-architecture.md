@@ -956,7 +956,7 @@ A load test is evidence about one moment and one exact world state: those files 
       "detail": "level \"Family Survival\", seed matches level.dat" },
     { "id": "no-load-errors", "name": "no errors while loading", "result": "passed", "checked_at": "2026-11-30T20:40:42Z" }
   ],
-  "errors": []
+  "messages": []
 }
 ```
 
@@ -966,6 +966,59 @@ The fields work as follows:
 - `world.record` is present only when the tested world matches a recorded world.
 - `version`, `data_version`, `last_played` and `last_modified` describe the world at that moment. `last_played` comes from `level.dat` and is updated by Minecraft whenever it saves. `last_modified` is the newest file modification time, so it also catches offline edits by other tools. Both are hints. `content_sha256` is the exact identity.
 - A snapshot manifest records the same world fields as the load-test `world` section.
+- `messages` lists what tools reported, in order. Each entry has `level` (`error` or `warning`; `info` and `debug` are reserved), `source` (`minecraft-server`, `chunker`, or `minecraft-assistant`), an optional `check` id it relates to, and the `text`, verbatim when it comes from a tool.
+
+### Conversion record
+
+A conversion record is evidence about one conversion. `world convert` makes a verified snapshot of the source, converts it read-only with Chunker ([ADR-0015](../decisions/ADR-0015-chunker-converter.md)), and inspects the output. It then runs the load test, whose result is the `output-loads` check. With `--id`, it records the output world with `parent` set to the source's record. The record is printed with `--json` and written to a file only when requested.
+
+```json
+{
+  "format": 1,
+  "kind": "world-conversion",
+  "assistant_version": "0.1.0",
+  "result": "passed",
+  "source": {
+    "record": "family-bedrock",
+    "edition": "bedrock",
+    "version": "1.21.50",
+    "last_played": "2026-11-28T19:12:44Z",
+    "last_modified": "2026-11-28T19:12:50Z",
+    "content_sha256": "41ab…",
+    "snapshot_sha256": "7c50…"
+  },
+  "output": {
+    "record": "family-java",
+    "edition": "java",
+    "version": "1.21.1",
+    "data_version": 3955,
+    "content_sha256": "9f2c…",
+    "entities": { "minecraft:item_frame": 12, "minecraft:painting": 4 }
+  },
+  "tool": {
+    "name": "chunker",
+    "version": "1.21.0",
+    "sha256": "63148e58…",
+    "output_format": "JAVA_1_21_1",
+    "runtime_image": "eclipse-temurin:21.0.13_9-jre",
+    "runtime_digest": "sha256:…"
+  },
+  "checks": [
+    { "id": "source-snapshot", "name": "source snapshot verified", "result": "passed", "checked_at": "…" },
+    { "id": "converted", "name": "Chunker finished", "result": "passed", "checked_at": "…" },
+    { "id": "output-inspected", "name": "output is a Java 1.21.1 world", "result": "passed", "checked_at": "…" },
+    { "id": "output-loads", "name": "converted world loads", "result": "passed", "checked_at": "…",
+      "detail": "4 of 4 load checks passed on Minecraft 1.21.1" }
+  ],
+  "messages": [
+    { "level": "warning", "source": "chunker", "check": "converted", "text": "3 block identifiers could not be mapped: …" }
+  ]
+}
+```
+
+- `source.entities` and `output.entities` count entities by type. Each is present only when counting is possible. Bedrock sources aren't counted yet ([ADR-0017](../decisions/ADR-0017-lean-on-tools-not-readers.md)), so `source.entities` is absent for them. When both are present, the difference is what the conversion dropped. It is printed, not stored.
+- Chunker's known losses (mobs, structure data) are printed before converting. They aren't stored in each record.
+- `snapshot_sha256` is the archive checksum of the verified snapshot to restore from.
 - Timestamps are UTC, in ISO 8601, to the second.
 
 What each check proves, and does not prove:

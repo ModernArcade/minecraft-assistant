@@ -43,6 +43,7 @@ number it was decided under.
 | [ADR-0014 Run external Java tools in pinned Docker containers](ADR-0014-java-tools-in-docker.md) | provisional |
 | [ADR-0015 Chunker is the assistant's Bedrock to Java converter; other converters are manual and documented](ADR-0015-chunker-converter.md) | provisional |
 | [ADR-0016 The owner signs off on data structures and schemas before they are implemented](ADR-0016-owner-signs-off-data-structures.md) | provisional |
+| [ADR-0017 Lean on established tools; write in-project format readers only when needed and stable](ADR-0017-lean-on-tools-not-readers.md) | provisional |
 
 ## Archived
 

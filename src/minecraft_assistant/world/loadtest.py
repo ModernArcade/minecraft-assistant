@@ -137,7 +137,18 @@ class Evidence:
     world: dict[str, Any]
     server: dict[str, Any]
     checks: list[Check] = field(default_factory=lambda: [Check(i, n) for i, n in CHECKS])
-    errors: list[str] = field(default_factory=list)
+    messages: list[dict[str, str]] = field(default_factory=list)
+
+    def message(self, level: str, source: str, text: str, check: str | None = None) -> None:
+        entry = {"level": level, "source": source}
+        if check:
+            entry["check"] = check
+        entry["text"] = text
+        self.messages.append(entry)
+
+    @property
+    def errors(self) -> list[str]:
+        return [m["text"] for m in self.messages if m["level"] == "error"]
 
     @property
     def result(self) -> Literal["passed", "failed"]:
@@ -158,7 +169,7 @@ class Evidence:
                 {k: v for k, v in vars(c).items() if v is not None}
                 for c in self.checks
             ],
-            "errors": self.errors,
+            "messages": self.messages,
         }
 
 
@@ -232,7 +243,9 @@ def run(
                 break
             sleep(poll)
         before_ready = log[: log.find(ready_line)] if ready_line else log
-        evidence.errors = [line.strip() for line in before_ready.splitlines() if LOG_ERROR.search(line)]
+        for line in before_ready.splitlines():
+            if LOG_ERROR.search(line):
+                evidence.message("error", "minecraft-server", line.strip(), check="no-load-errors")
         if ready_line is None:
             reason = "server stopped before it was ready" if not docker.running(name) else f"not ready after {timeout:.0f} seconds"
             evidence.check("server-ready").record("failed", reason)

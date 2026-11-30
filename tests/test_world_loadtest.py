@@ -101,7 +101,14 @@ def test_errors_while_loading_fail_the_last_check(world: Path) -> None:
     log = "[Server thread/ERROR]: Couldn't load chunk [3, 4]\n" + READY
     evidence = run_with(world, FakeDocker(log))
     assert results(evidence)["no-load-errors"] == "failed"
-    assert evidence.errors == ["[Server thread/ERROR]: Couldn't load chunk [3, 4]"]
+    assert evidence.messages == [
+        {
+            "level": "error",
+            "source": "minecraft-server",
+            "check": "no-load-errors",
+            "text": "[Server thread/ERROR]: Couldn't load chunk [3, 4]",
+        }
+    ]
     assert evidence.result == "failed"
 
 
@@ -136,7 +143,7 @@ def test_the_original_world_is_never_changed(world: Path) -> None:
 
 def test_evidence_json_matches_the_signed_off_shape(world: Path) -> None:
     payload = run_with(world, FakeDocker(READY), record="family-survival").to_json()
-    assert list(payload) == ["format", "kind", "assistant_version", "result", "world", "server", "checks", "errors"]
+    assert list(payload) == ["format", "kind", "assistant_version", "result", "world", "server", "checks", "messages"]
     assert list(payload["world"]) == [
         "record", "edition", "version", "data_version", "last_played", "last_modified", "content_sha256",
     ]
