@@ -77,6 +77,20 @@ Bedrock tracks it differently, and converters may reset it.
   since conversion builds up time again. See
   [the MCA Selector evaluation](../docs/evals/mca-selector.md).
 
+## Check that a rule can work before trusting it
+
+A rule that silently matches nothing keeps nothing. Combined with a delete,
+it would remove what it was meant to protect. Before relying on a rule,
+check that the world can support it:
+
+- **Block rules:** every overworld has bedrock in its full chunks. If a
+  `bedrock` query finds no chunks, block filtering is broken for this world.
+  As of 2026-11-30, MCA Selector 2.9's block filter matches nothing on
+  Minecraft 26.x worlds, because 26.x changed how chunks store their block
+  list. This affects the desktop app's filter too.
+- **Time rules:** if no chunk has any `InhabitedTime`, which is typical after
+  a conversion, time rules can't distinguish anything.
+
 ## Marking protected areas without hunting for coordinates
 
 From easiest to most hands-on:

@@ -102,10 +102,34 @@ and edits the world files in place.** No undo is documented. (documented)
   time-based trim would delete every converted chunk.
 - Bedrock has no equivalent per-chunk field. (documented)
 
+## Hands-on trial
+
+Run on 2026-11-30 with MCA Selector 2.9 in `eclipse-temurin:21.0.13_9-jre`:
+no JavaFX, no display, no network. It used freshly generated worlds, one at
+1.21.1 and one at 26.3, with a 6×6-chunk area force-loaded and no players.
+
+| Question | Result |
+|---|---|
+| Headless in a plain Java container | **Works**, if `HOME` is writable. It writes a cache there |
+| Exit code on failure | **Always 0**, including for a bad query or an unknown mode. Errors appear only as `error:` lines |
+| Finds 26.x worlds by itself | **No.** It reports "no region folder detected". Pass `--region`, `--entities` and `--poi` for `dimensions/minecraft/overworld/` explicitly |
+| Misspelled block name | **Refused with an error.** The desk research said names are silently dropped; that is not true in 2.9 |
+| Block or entity names containing `_` | Must be double-quoted: `Palette intersects "nether_portal"`. Several names go in one quoted, comma-separated list |
+| `--radius 2` | Widens the selection in a circle: 1 chunk becomes 21 |
+| `Entities intersects "chest_minecart"` on 26.3 | Works, and finds the generated mineshaft's chest minecarts |
+| Lodestone or lit portals in a fresh world | None |
+| `InhabitedTime` in a world no player has entered | 0 everywhere |
+| **`Palette` filter on 26.3** | **Matches nothing, with no error.** 26.x section palettes store plain strings, or compounds keyed `id` instead of `Name`; 2.9 still reads `Name`. It works on 1.21.1. A block rule on a 26.x world would silently keep nothing |
+| Selection lines vs chunks | A fully matched region is one `rx;rz` line, so line counts aren't chunk counts |
+
 ## Assessment
 
 A headless trim is feasible with `select`, then `delete --selection`, then
-`defragment`, on a working copy, if it is wrapped defensively:
+`defragment`, on a working copy, if it is wrapped defensively. The trial adds
+these requirements: pass the dimension folders explicitly, quote names, and
+self-check every filter before trusting it. Every overworld has bedrock in its
+full chunks, so a `bedrock` query that matches nothing means block filtering is
+broken for that world.
 
 - pin the jar by checksum;
 - treat any `error:` line as failure;

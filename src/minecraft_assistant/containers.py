@@ -52,7 +52,10 @@ def run_args(
     if not network:
         args += ["--network", "none"]
     if hasattr(os, "getuid"):
-        args += ["--user", f"{os.getuid()}:{os.getgid()}"]
+        # Run as the caller so output files are theirs. That user has no home
+        # inside the container, and some tools write a cache there, so point
+        # HOME at the container's own scratch space (discarded with --rm).
+        args += ["--user", f"{os.getuid()}:{os.getgid()}", "--env", "HOME=/tmp"]
     for mount in mounts:
         args += ["--mount", mount_spec(mount)]
     if workdir:

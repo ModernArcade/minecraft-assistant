@@ -54,3 +54,8 @@ def test_missing_docker_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(containers.shutil, "which", lambda _: None)
     with pytest.raises(containers.DockerUnavailable, match="not installed"):
         containers.require_docker()
+
+
+def test_home_points_at_container_scratch_when_running_as_caller() -> None:
+    args = run_args(IMAGE, [], [])
+    assert "HOME=/tmp" in args
