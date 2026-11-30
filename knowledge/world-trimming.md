@@ -1,5 +1,8 @@
 # Trimming Java worlds
 
+**Checked:** 2026-11-30, against MCA Selector 2.9 (desk research) and the Minecraft Wiki
+**Upstream:** [MCA Selector releases](https://github.com/Querz/mcaselector/releases) · [MCA Selector wiki](https://github.com/Querz/mcaselector/wiki) · [Minecraft Wiki](https://minecraft.wiki/)
+
 Trimming deletes chunks from a world copy. The next time a player comes near
 a deleted chunk, Minecraft generates it fresh. That removes clutter such as
 stray pillars and abandoned dirt huts, and lets old terrain catch up with
@@ -37,6 +40,26 @@ Blocks that never generate naturally are the strongest signals: powered,
 detector and activator rails, signs, and shulker boxes. Name block families
 by pattern (`*_bed`, `*_sign`) rather than listing each wood type, so new
 variants are caught without updating a list.
+
+### Lit Nether portals are a player signal
+
+- The purple portal block (`nether_portal`) only exists when a portal is lit.
+- Ruined portals generate naturally but unlit: obsidian, crying obsidian,
+  netherrack, magma and gold, never the lit block.
+- Travelling through a portal makes the game create a matching lit portal on
+  the other side. That is player-caused too.
+
+So a chunk containing `nether_portal` means someone lit or used a portal
+there. Confirmed against the Minecraft Wiki
+([Ruined portal](https://minecraft.wiki/w/Ruined_portal),
+[Nether portal](https://minecraft.wiki/w/Nether_portal_(block))).
+
+### Good marker blocks
+
+To mark a chunk to keep by placing a block, use one that never generates
+naturally. **Lodestone** is the best choice. World generation never places it;
+it appears only as chest loot. Since 1.21.5 its recipe uses an iron ingot
+instead of netherite, so it's cheap.
 
 ## Converted worlds: time-based rules may not work
 

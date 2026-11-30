@@ -99,3 +99,11 @@ def test_skill_frontmatter(skill: Path) -> None:
     fields = dict(line.split(": ", 1) for line in match.group(1).splitlines() if ": " in line)
     assert fields.get("name") == skill.parent.name
     assert len(fields.get("description", "")) > 50
+
+
+@pytest.mark.parametrize("page", sorted(ROOT.glob("knowledge/*.md")), ids=lambda p: p.name)
+def test_knowledge_pages_are_dated_and_sourced(page: Path) -> None:
+    lines = page.read_text(encoding="utf-8").splitlines()
+    assert lines[0].startswith("# ")
+    assert re.match(r"\*\*Checked:\*\* \d{4}-\d\d-\d\d, against .+", lines[2]), "line 3 must be the Checked date"
+    assert lines[3].startswith("**Upstream:** [") and "](http" in lines[3], "line 4 must link upstream"

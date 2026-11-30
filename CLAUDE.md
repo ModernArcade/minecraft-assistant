@@ -21,6 +21,7 @@ All memories and preferences should be stored in this file, not in Claude's memo
 - **Don't maintain what Minecraft changes every release** ([ADR-0017](docs/decisions/ADR-0017-lean-on-tools-not-readers.md)).
   - Blocks, items, data components, biomes, entity data beyond ids, recipes, tags, and DataFixer logic are left to established tools.
   - Before writing any reader for a Minecraft format, look for a tool that already does it. Build one only if it's really needed, or the format is small and stable. Even then, read only the narrowest part of it.
+- **Knowledge pages start with a Checked date and Upstream links** ([ADR-0019](docs/decisions/ADR-0019-dated-knowledge.md)). Skills check those links for newer changes before relying on version-specific details.
 - **Protect worlds.**
   - Never modify the only copy of a world.
   - Never open a world in a newer Minecraft version than its own, except on a disposable copy.

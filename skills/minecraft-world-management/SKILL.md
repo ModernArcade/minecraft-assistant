@@ -17,6 +17,14 @@ work and enforces the safety rules. Your job is the judgment around it:
 first, and check a command's `--help` before using a flag. Never invent
 commands or flags.
 
+## Check knowledge for newer changes
+
+Knowledge pages state when they were last checked and where their subject
+announces changes. Before relying on version-specific details from a page,
+open its **Upstream** links. If anything was released after the **Checked**
+date, read what changed and tell the user how it affects these steps
+([ADR-0019](../../docs/decisions/ADR-0019-dated-knowledge.md)).
+
 ## Safety rules you must follow
 
 - **Never act on a live world.** Ask the user to stop the server, or close

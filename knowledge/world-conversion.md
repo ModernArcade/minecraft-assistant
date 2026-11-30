@@ -1,5 +1,8 @@
 # Converting Bedrock worlds to Java
 
+**Checked:** 2026-11-30, against Chunker 1.21.0 and je2be-core (last commit 2025-11-19)
+**Upstream:** [Chunker releases](https://github.com/HiveGamesOSS/Chunker/releases) · [je2be-core](https://github.com/kbinani/je2be-core)
+
 `minecraft-assistant world convert` uses Chunker
 ([ADR-0015](../docs/decisions/ADR-0015-chunker-converter.md)). The tool
 comparison is in

@@ -1,7 +1,8 @@
 # Minecraft version numbers
 
-Checked against Mojang's Java version manifest and a Bedrock 1.26.66 server
-on 2026-11-30.
+**Checked:** 2026-11-30, against Mojang's version manifest (latest Java release 26.3) and a Bedrock 1.26.66 server
+**Upstream:** [Java version manifest](https://piston-meta.mojang.com/mc/game/version_manifest_v2.json) · [Java Edition version history](https://minecraft.wiki/w/Java_Edition_version_history) · [Bedrock Edition version history](https://minecraft.wiki/w/Bedrock_Edition_version_history)
+
 
 ## Java Edition
 

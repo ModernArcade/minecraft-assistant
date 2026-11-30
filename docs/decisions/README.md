@@ -45,6 +45,7 @@ number it was decided under.
 | [ADR-0016 The owner signs off on data structures and schemas before they are implemented](ADR-0016-owner-signs-off-data-structures.md) | provisional |
 | [ADR-0017 Lean on established tools; write in-project format readers only when needed and stable](ADR-0017-lean-on-tools-not-readers.md) | provisional |
 | [ADR-0018 Settings come from flags, then environment, then the settings file, then defaults](ADR-0018-settings-precedence.md) | provisional |
+| [ADR-0019 Knowledge pages are dated and name their upstream sources; skills check upstream for newer changes](ADR-0019-dated-knowledge.md) | provisional |
 
 ## Archived
 
