@@ -131,7 +131,7 @@ Two supported modes: a guided desktop workflow you run yourself, and a command-l
 | | |
 |---|---|
 | Deliverables | **M4a research:** a dated MCA Selector evaluation covering the release, the desktop workflow, headless capabilities and reliability, and whether it runs in a container. **M4b knowledge:** `knowledge/world-trimming.md`, covering how trimming works (regeneration, seams), keep rules, and a desktop walkthrough. **M4c skill:** `minecraft-world-trimming` guides the desktop app, with `world snapshot`, `world copy`, `world test`, and `world add --parent` around the manual steps. **M4d command line:** a trim mode, only if M4a shows it is reliable. |
-| Keep rules | Protected regions always apply. Time spent nearby defaults to keeping chunks with 5 minutes or more; `0` turns it off. Player-made blocks default to on, with a small, stable default block list that the owner approves, which users can extend. Defaults live in the settings file's `trim` section, which is signed off with the list ([ADR-0018](decisions/ADR-0018-settings-precedence.md)). |
+| Keep rules | Protected regions, painted on MCA Selector's map or given as coordinates, always apply. Time spent nearby defaults to keeping chunks with 5 minutes or more; `0` turns it off. It is refused for worlds with no time data. Defaults live in the settings file's `trim` section, which is signed off with the trim formats ([ADR-0018](decisions/ADR-0018-settings-precedence.md)). Rules based on blocks are parked; see [later extensions](#later-extensions). |
 | Acceptance | The desktop workflow is documented end to end and works on a working copy. If the command-line mode is built, a plan touching a protected chunk is refused, and so is a plan made for a different world state. The trimmed copy passes `world test`. |
 | Verification | Live trial of the desktop workflow on a generated world. If the command-line mode is built: unit tests on chunk math, a live trim, and a startup test. |
 | Depends on | M2 |
@@ -177,6 +177,7 @@ The previous MVP plan ([ADR-0004](decisions/archived/ADR-0004-thin-mvp.md), supe
 
 ### Later extensions
 
+- Trim rules based on blocks: player-made blocks, and marker blocks such as lodestone. Revisit once MCA Selector reads Minecraft 26.x chunks' block lists ([trial](evals/mca-selector.md#hands-on-trial)), and only with a self-check that the block filter works for the world.
 - Structure copying across editions, and Bedrock-native trimming. See [evals/structure-migration.md](evals/structure-migration.md) and [evals/world-trimming-tools.md](evals/world-trimming-tools.md).
 - Offline world editing with Amulet (licensing to verify).
 - Paper and plugin support.
