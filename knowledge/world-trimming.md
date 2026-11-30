@@ -8,8 +8,11 @@ a deleted chunk, Minecraft generates it fresh. That removes clutter such as
 stray pillars and abandoned dirt huts, and lets old terrain catch up with
 newer world generation.
 
-This page collects what we know so far. The MCA Selector research for
-roadmap M4 will add the tool walkthrough.
+Trimming has two modes: `minecraft-assistant world trim plan` followed by
+`minecraft-assistant world trim apply`, or
+MCA Selector's desktop app by hand. The `minecraft-world-trimming` skill
+guides both. Details of the tool are in
+[the MCA Selector evaluation](../docs/evals/mca-selector.md).
 
 ## Minecraft doesn't record who changed a chunk
 
@@ -84,6 +87,22 @@ From easiest to most hands-on:
 3. **Later options:** a web map such as BlueMap to draw areas, importing
    land claims from a claims plugin such as FTB Chunks, or marker blocks once
    block rules are supported.
+
+## MCA Selector's desktop app
+
+Untested here; taken from MCA Selector's wiki for version 2.9.
+
+- **Opening:** File → Open World, choose the world folder, then a dimension.
+  **Open only a copy:** deleting is instant, edits the files in place, and has
+  no undo.
+- **Selecting:** left-drag selects chunks, right-drag deselects, and Shift
+  paints. Zoom out to select whole regions.
+- **Selection menu:** Invert, Export selection, Import selection, and Delete
+  selected chunks. Exported selections work with
+  `minecraft-assistant world protect --selection` and with the command-line
+  trim's plan files.
+- **Filter dialog:** queries such as `InhabitedTime < "5 minutes"`. Don't use
+  the block (`Palette`) filter on 26.x worlds; see above.
 
 ## After trimming
 
