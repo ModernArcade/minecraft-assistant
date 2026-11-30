@@ -39,7 +39,7 @@ Large and persistent data stays in external storage. Credentials stay in
 external secret management.
 
 The details are in
-[architecture Part V](../design/system-architecture.md#part-v--repositories-and-ownership).
+[architecture: Repositories and Ownership](../design/system-architecture.md#repositories-and-ownership).
 
 ## Why
 
@@ -70,4 +70,4 @@ mechanism.
 
 ## References
 
-- [design/directive.md §3](../design/directive.md#3-established-architectural-decisions)
+- [design/directive.md Established Architectural Decisions](../design/directive.md#established-architectural-decisions)

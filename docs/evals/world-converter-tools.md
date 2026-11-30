@@ -4,7 +4,7 @@
 **Status:** Evaluation — dated snapshot, findings as of 2026-11-30 (not updated as implementation proceeds; see [ADR-0012](../decisions/ADR-0012-living-designs-dated-evals.md))  
 **Delivery scope:** [roadmap.md](../roadmap.md) · **Decisions:** [decisions/](../decisions/README.md)
 
-## 1. Overview
+## Overview
 
 Minecraft Java Edition and Bedrock Edition use different world storage formats, block representations, entity definitions, and game mechanics. Migrating worlds between editions requires specialized conversion tools that understand these differences.
 
@@ -22,7 +22,7 @@ This document evaluates Minecraft world converters with an emphasis on:
 
 The primary objective is to identify tooling suitable for both one-time world migrations and repeatable, automated Minecraft world-management workflows.
 
-## 2. Tool Comparison
+## Tool Comparison
 
 | Tool | License / Cost | CLI | Bedrock ↔ Java | Recommendation |
 |---|---|---|---|---|
@@ -35,9 +35,9 @@ The primary objective is to identify tooling suitable for both one-time world mi
 
 Recommendations prioritize open-source licensing, automation, operational independence, and maintainability rather than conversion fidelity alone.
 
-## 3. Individual Tool Evaluations
+## Individual Tool Evaluations
 
-### 3.1. Chunker
+### Chunker
 
 **Recommendation: Preferred default converter**
 
@@ -141,7 +141,7 @@ It should be the default converter unless specific world-preservation requiremen
 
 ---
 
-### 3.2. je2be
+### je2be
 
 **Recommendation: Primary alternative to Chunker**
 
@@ -193,7 +193,7 @@ For valuable survival worlds containing villagers, pets, and extensive animal fa
 
 ---
 
-### 3.3. Amulet
+### Amulet
 
 **Recommendation: World manipulation and custom tooling**
 
@@ -248,7 +248,7 @@ It should be considered when existing CLI tools cannot perform a required operat
 
 ---
 
-### 3.4. MCToolKit
+### MCToolKit
 
 **Recommendation: Experimental all-in-one toolkit**
 
@@ -316,7 +316,7 @@ However, it should remain experimental until its conversion fidelity, platform c
 
 ---
 
-### 3.5. WorldBridge
+### WorldBridge
 
 **Recommendation: Emerging converter worth monitoring**
 
@@ -380,7 +380,7 @@ It warrants evaluation alongside Chunker and je2be but should not yet replace a 
 
 ---
 
-### 3.6. Universal Minecraft Tool
+### Universal Minecraft Tool
 
 **Recommendation: Commercial fallback**
 
@@ -442,7 +442,7 @@ Universal Minecraft Tool should not be the default choice for an open-source or 
 
 It may nevertheless be worthwhile for a one-time migration of a valuable world when other converters fail to preserve critical data.
 
-## 4. Conversion Fidelity
+## Conversion Fidelity
 
 World conversion should not be treated as a simple file-format transformation.
 
@@ -473,7 +473,7 @@ Java and Bedrock differ in their internal representations and gameplay mechanics
 
 No converter should be assumed to provide lossless conversion between editions.
 
-## 5. Evaluation by Use Case
+## Evaluation by Use Case
 
 | Use Case | Preferred Tool |
 |---|---|
@@ -490,7 +490,7 @@ No converter should be assumed to provide lossless conversion between editions.
 | Experimental all-in-one management | MCToolKit |
 | Commercial high-fidelity migration | Universal Minecraft Tool |
 
-## 6. Complementary World-Trimming Tools
+## Complementary World-Trimming Tools
 
 World conversion and world trimming are separate responsibilities. Although some converters support both operations, dedicated trimming tools may provide more granular control.
 
@@ -527,7 +527,7 @@ Documentation:
 - https://github.com/Querz/mcaselector/wiki/CLI-Mode
 - https://github.com/Querz/mcaselector/wiki/Chunk-Filter
 
-## 7. Recommended Migration Workflow
+## Recommended Migration Workflow
 
 The preferred approach is to separate conversion, validation, and trimming into independently verifiable operations.
 
@@ -586,7 +586,7 @@ Production Minecraft Server
 - Validate each dimension independently.
 - Store player inventories and Ender Chest contents in ordinary containers before conversion when using a converter that does not support player data.
 
-## 8. Conversion Validation Checklist
+## Conversion Validation Checklist
 
 ### World Integrity
 
@@ -629,14 +629,14 @@ Production Minecraft Server
 - [ ] Terrain seams are acceptable.
 - [ ] Final world size is recorded.
 
-## 9. Automation and Repository Placement
+## Automation and Repository Placement
 
 An earlier draft proposed a separate `minecraft-world-tools/` repository here. It is superseded by the two-repository model ([ADR-0002](../decisions/ADR-0002-two-repositories.md)):
 
-- **`minecraft-assistant`** holds conversion, trimming and validation scripts, the world-conversion skill, policies and knowledge. See [architecture §23](../design/system-architecture.md#23-implementation-structure).
-- **The user's worlds repository** holds per-world conversion configuration, protected-region definitions and chunk-deletion manifests. See [architecture §24](../design/system-architecture.md#24-worlds-repository-contract).
+- **`minecraft-assistant`** holds conversion, trimming and validation scripts, the world-conversion skill, policies and knowledge. See [architecture: Implementation Structure](../design/system-architecture.md#implementation-structure).
+- **The user's worlds repository** holds per-world conversion configuration, protected-region definitions and chunk-deletion manifests. See [architecture: Worlds Repository Contract](../design/system-architecture.md#worlds-repository-contract).
 
-Large Minecraft world files should reside outside Git in dedicated storage ([architecture §20](../design/system-architecture.md#20-ownership-model)).
+Large Minecraft world files should reside outside Git in dedicated storage ([architecture: Ownership Model](../design/system-architecture.md#ownership-model)).
 
 For reproducibility, record:
 
@@ -651,7 +651,7 @@ For reproducibility, record:
 - Backup or snapshot identifiers.
 - Conversion and validation results.
 
-## 10. Recommended Technology Stack
+## Recommended Technology Stack
 
 | Responsibility | Preferred Tool |
 |---|---|
@@ -668,7 +668,7 @@ For reproducibility, record:
 
 Note that Chunky and Chunker are different projects. Chunky is primarily a terrain pre-generation tool, not a world converter.
 
-## 11. Final Recommendation
+## Final Recommendation
 
 Adopt **Chunker and MCA Selector** as the standard toolchain for Minecraft world migration and maintenance.
 
@@ -693,7 +693,7 @@ Adopt **Chunker and MCA Selector** as the standard toolchain for Minecraft world
 
 The preferred solution should remain locally executable, configuration-driven, reproducible, and independent of commercial subscriptions.
 
-## 12. References
+## References
 
 ### Chunker
 
@@ -731,7 +731,7 @@ The preferred solution should remain locally executable, configuration-driven, r
 - https://github.com/Querz/mcaselector/wiki/CLI-Mode
 - https://github.com/Querz/mcaselector/wiki/Chunk-Filter
 
-## 13. Evaluation Limitations
+## Evaluation Limitations
 
 This evaluation is based on upstream repositories, published documentation, licensing information, and documented capabilities rather than independent conversion benchmarks.
 

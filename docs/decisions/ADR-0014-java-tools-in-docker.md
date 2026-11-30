@@ -47,7 +47,7 @@ container, not the user's machine.
 - Docker is required for world operations, not just for servers.
 - Tools that expect a display (MCA Selector is a JavaFX application) must be
   verified to run headless in a container. See
-  [roadmap §4](../roadmap.md#4-open-decisions-and-investigations).
+  [roadmap: Open Decisions and Investigations](../roadmap.md#open-decisions-and-investigations).
 
 ## Alternatives
 

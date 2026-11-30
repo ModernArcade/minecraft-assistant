@@ -11,6 +11,7 @@ All memories and preferences should be stored in this file, not in Claude's memo
   - A changed decision gets a new number. The old record moves to `archived/` with `superseded_by`.
 - **There is one roadmap: [docs/roadmap.md](docs/roadmap.md).** Documents link to each other rather than repeat each other ([ADR-0007](docs/decisions/ADR-0007-single-roadmap.md)).
   - Design documents must not restate milestone scope. They link to the roadmap.
+  - Don't number headings or write `§N` references. Link to sections by their heading anchor, e.g. `[architecture: Worlds Repository Contract](docs/design/system-architecture.md#worlds-repository-contract)`. Stable IDs are the exception: ADR numbers and milestone IDs (`M0`, `S1`) are labels, not positions, and are never renumbered.
 - **Designs stay current; evaluations are dated snapshots** ([ADR-0012](docs/decisions/ADR-0012-living-designs-dated-evals.md)).
   - A change that alters behavior, a contract, a schema, or ownership updates the affected `docs/design/` document in the same change.
   - Do not update `docs/evals/` to track the implementation.
@@ -65,7 +66,7 @@ That command can't catch names of worlds, players, or other repositories, so rea
 
 ## Project structure
 
-The planned layout and stack are in [architecture §23](docs/design/system-architecture.md#23-implementation-structure) ([ADR-0005](docs/decisions/ADR-0005-python-stack.md): Python, uv, Click, pydantic). Create directories when their first real content arrives, not before.
+The planned layout and stack are in [architecture: Implementation Structure](docs/design/system-architecture.md#implementation-structure) ([ADR-0005](docs/decisions/ADR-0005-python-stack.md): Python, uv, Click, pydantic). Create directories when their first real content arrives, not before.
 
 ## Command line
 

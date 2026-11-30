@@ -48,4 +48,4 @@ already work there. The assistant shouldn't compete with them.
 
 ## References
 
-- [architecture §27](../design/system-architecture.md#27-deployment-artifacts-remain-independent)
+- [architecture: Deployment Artifacts Remain Independent](../design/system-architecture.md#deployment-artifacts-remain-independent)

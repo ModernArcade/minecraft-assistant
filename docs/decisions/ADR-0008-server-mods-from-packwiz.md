@@ -51,7 +51,7 @@ pack URL to be published and reachable at start time.
 - **itzg `PACKWIZ_URL`.** The server installs directly from the published pack.
   This avoids re-rendering, but makes server start depend on the pack URL. Its
   handling of datapack-type projects is also unverified. It will be evaluated
-  later (see the [roadmap](../roadmap.md#4-open-decisions-and-investigations)).
+  later (see the [roadmap](../roadmap.md#open-decisions-and-investigations)).
 
 Disposable server definitions that clients never need to match may list
 server-side mods directly in the definition, with no packwiz pack. An example

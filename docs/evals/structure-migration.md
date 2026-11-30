@@ -4,7 +4,7 @@
 **Status:** Evaluation — dated snapshot, findings as of 2026-11-30 (not updated as implementation proceeds; see [ADR-0012](../decisions/ADR-0012-living-designs-dated-evals.md))  
 **Delivery scope:** [roadmap.md](../roadmap.md) · **Decisions:** [decisions/](../decisions/README.md)
 
-## 1. Overview
+## Overview
 
 Minecraft buildings and other player-created structures can be transferred between worlds without manually reconstructing them.
 
@@ -23,7 +23,7 @@ Unlike world conversion or chunk migration, structure migration allows individua
 - Support automated structure extraction and placement.
 - Minimize dependence on proprietary software and subscriptions.
 
-## 2. Tool Comparison
+## Tool Comparison
 
 | Tool | License / Cost | CLI / API | Java | Bedrock | Recommendation |
 |---|---|---|---|---|---|
@@ -41,7 +41,7 @@ Native support for both Minecraft editions does not necessarily mean that a tool
 
 For example, Java and Bedrock structure blocks use different, incompatible file formats.
 
-## 3. Recommended Tools by Use Case
+## Recommended Tools by Use Case
 
 | Use Case | Preferred Tool |
 |---|---|
@@ -59,7 +59,7 @@ For example, Java and Bedrock structure blocks use different, incompatible file 
 | Vanilla Minecraft without mods | Structure Blocks |
 | Advanced visual placement and editing | Axiom |
 
-## 4. Structure File Formats
+## Structure File Formats
 
 Structure files provide a portable representation of a Minecraft building.
 
@@ -75,7 +75,7 @@ Rather than retaining an entire world to preserve a building, the building can b
 | Amulet Construction | `.construction` | Amulet | Amulet-based cross-world operations |
 | Anvil Region | `.mca` | Java Edition | Complete chunk and terrain migration |
 
-### 4.1. Sponge Schematic
+### Sponge Schematic
 
 The Sponge Schematic format is the preferred general-purpose format for Java Edition buildings.
 
@@ -93,7 +93,7 @@ Advantages include:
 
 The modern `.schem` format should generally be preferred over the older `.schematic` format.
 
-### 4.2. Bedrock Structure
+### Bedrock Structure
 
 The `.mcstructure` format is Minecraft Bedrock Edition's native portable structure format.
 
@@ -101,13 +101,13 @@ It supports saving blocks and associated structure data for importing into anoth
 
 It is not directly interchangeable with Java Edition's native structure files or Sponge schematics.
 
-### 4.3. Litematica
+### Litematica
 
 The `.litematic` format is particularly useful for storing buildings that will subsequently be previewed or reconstructed.
 
 Litematica supports visual overlays, material lists, placement configuration, and creative-mode pasting.
 
-### 4.4. Recommended Archival Format
+### Recommended Archival Format
 
 | Source Edition | Preferred Archive | Optional Additional Format |
 |---|---|---|
@@ -119,7 +119,7 @@ Always retain the original exported structure alongside converted copies.
 
 No single format guarantees lossless preservation across every Minecraft edition and version.
 
-## 5. WorldEdit
+## WorldEdit
 
 **Recommendation: Preferred default for Java Edition structure migration**
 
@@ -316,7 +316,7 @@ WorldEdit provides the most straightforward and established workflow for moving 
 
 It should be the standard tool for exporting Java buildings into a reusable structure library.
 
-## 6. FastAsyncWorldEdit
+## FastAsyncWorldEdit
 
 **Recommendation: Preferred for large-scale Java server operations**
 
@@ -365,7 +365,7 @@ Use conventional WorldEdit for ordinary buildings.
 
 Evaluate FastAsyncWorldEdit when structure size, server load, or editing throughput becomes a significant operational concern.
 
-## 7. Minecraft Structure Blocks
+## Minecraft Structure Blocks
 
 **Recommendation: Preferred vanilla Bedrock migration method**
 
@@ -392,7 +392,7 @@ Java and Bedrock implement structure blocks differently and use different storag
 
 Larger buildings must generally be divided into multiple structures when using native structure blocks.
 
-### 7.1. Bedrock Edition Procedure
+### Bedrock Edition Procedure
 
 #### Step 1 — Obtain a Structure Block
 
@@ -453,7 +453,7 @@ Configure:
 
 Load the structure into the destination world.
 
-### 7.2. Java Edition Procedure
+### Java Edition Procedure
 
 Obtain a structure block:
 
@@ -509,7 +509,7 @@ Structure blocks are the preferred solution for moving ordinary buildings betwee
 
 For Java Edition, WorldEdit generally offers greater flexibility and easier handling of large buildings.
 
-## 8. Amulet Editor
+## Amulet Editor
 
 **Recommendation: Preferred offline cross-edition editor to evaluate**
 
@@ -587,7 +587,7 @@ Amulet is a particularly attractive option when moving a single building from Be
 
 However, the more established Chunker-to-WorldEdit workflow should remain available as a fallback when Amulet cannot correctly open or translate the source world.
 
-## 9. Litematica
+## Litematica
 
 **Recommendation: Preferred client-side structure library and visual placement tool**
 
@@ -657,7 +657,7 @@ Litematica is an excellent complement to WorldEdit.
 
 WorldEdit is generally preferable for automated extraction and direct server-side placement, while Litematica is particularly valuable for previewing and maintaining personal building collections.
 
-## 10. Amulet Core
+## Amulet Core
 
 **Recommendation: Preferred framework for custom structure automation**
 
@@ -687,7 +687,7 @@ It can serve as the foundation for custom tools that extract structures, transla
 
 ### Illustrative Automation Interface
 
-An earlier draft illustrated a hypothetical `minecraft-structures export` / `import` CLI here. These are not existing Amulet Core commands. Any such commands would be `minecraft-assistant` subcommands ([ADR-0006](../decisions/ADR-0006-cli-name.md)), not a separate application. Structure and asset libraries are an advanced future capability ([roadmap §3.4](../roadmap.md#34-advanced-future)).
+An earlier draft illustrated a hypothetical `minecraft-structures export` / `import` CLI here. These are not existing Amulet Core commands. Any such commands would be `minecraft-assistant` subcommands ([ADR-0006](../decisions/ADR-0006-cli-name.md)), not a separate application. Structure and asset libraries are an advanced future capability ([roadmap: Advanced future](../roadmap.md#advanced-future)).
 
 ### Advantages
 
@@ -711,7 +711,7 @@ Amulet Core is the strongest candidate to evaluate when building a dedicated, au
 
 For occasional manual migrations, established graphical or in-game tools require considerably less implementation effort.
 
-## 11. MCA Selector
+## MCA Selector
 
 **Recommendation: Use for complete chunk or settlement migration**
 
@@ -753,7 +753,7 @@ MCA Selector should not be the default for moving a single house.
 
 Use it when preserving complete geographical regions is an explicit requirement.
 
-## 12. Other Tools
+## Other Tools
 
 ### Axiom
 
@@ -775,9 +775,9 @@ A dedicated, documented single-building export/import automation workflow was no
 
 Website: https://www.universalminecrafttool.com/
 
-## 13. Moving Buildings Between Editions
+## Moving Buildings Between Editions
 
-### 13.1. Java to Java
+### Java to Java
 
 Preferred workflow:
 
@@ -799,7 +799,7 @@ Destination Java World
 
 This is the simplest established migration workflow for Java Edition.
 
-### 13.2. Bedrock to Bedrock
+### Bedrock to Bedrock
 
 Preferred workflow:
 
@@ -821,7 +821,7 @@ Destination Bedrock World
 
 Use Amulet if native structure blocks are too restrictive or platform export limitations prevent the transfer.
 
-### 13.3. Bedrock to Java — Direct Migration
+### Bedrock to Java — Direct Migration
 
 ```text
 Source Bedrock World
@@ -840,7 +840,7 @@ Alternatively, use an intermediate structure format supported by the selected Am
 
 This approach avoids converting the entire source world.
 
-### 13.4. Bedrock to Java — Conversion-Based Migration
+### Bedrock to Java — Conversion-Based Migration
 
 ```text
 Source Bedrock World
@@ -876,7 +876,7 @@ Chunker can optionally prune the source world during conversion, retaining only 
 
 However, Chunker's documented cross-edition conversion limitations include entities and player inventories. These should not be expected to survive simply because the subsequent WorldEdit export supports entities.
 
-## 14. Structure Preservation and Fidelity
+## Structure Preservation and Fidelity
 
 Not all components of a building are guaranteed to survive migration.
 
@@ -921,9 +921,9 @@ Examples include:
 
 A structure file should therefore not be treated as a complete backup of every gameplay dependency associated with a building.
 
-## 15. Structure Placement Considerations
+## Structure Placement Considerations
 
-### 15.1. Placement Anchor
+### Placement Anchor
 
 Each exported structure should have a documented reference point.
 
@@ -937,7 +937,7 @@ Examples include:
 
 A consistent anchor simplifies placement and automation.
 
-### 15.2. Elevation
+### Elevation
 
 The destination placement must account for:
 
@@ -948,7 +948,7 @@ The destination placement must account for:
 - Water level.
 - Destination world height restrictions.
 
-### 15.3. Air Blocks
+### Air Blocks
 
 There are two common placement strategies.
 
@@ -961,7 +961,7 @@ Including air is preferable when transferring rooms, basements, caves, and other
 
 Ignoring air can be preferable when placing buildings into open terrain, but it may leave existing blocks inside rooms.
 
-### 15.4. Terrain Integration
+### Terrain Integration
 
 A building should generally be separated from surrounding terrain unless the terrain is integral to its design.
 
@@ -977,7 +977,7 @@ Buildings that may require terrain-inclusive exports include:
 
 For these structures, preserve a larger selection or migrate complete chunks.
 
-### 15.5. Rotation
+### Rotation
 
 Structure rotation must correctly transform orientation-sensitive blocks.
 
@@ -995,7 +995,7 @@ Examples include:
 
 Always inspect these components after applying a rotation.
 
-## 16. Personal Minecraft Structure Library
+## Personal Minecraft Structure Library
 
 Individual buildings can be treated as reusable, independently versioned assets.
 
@@ -1003,11 +1003,11 @@ Individual buildings can be treated as reusable, independently versioned assets.
 
 An earlier draft proposed a separate `minecraft-structures/` repository here. It is superseded by the two-repository model ([ADR-0002](../decisions/ADR-0002-two-repositories.md)):
 
-- **`minecraft-assistant`** would hold export, import, conversion and validation scripts, the structure-migration skill, and general knowledge. See [architecture §23](../design/system-architecture.md#23-implementation-structure).
-- **The user's worlds repository** would hold personal structure metadata and its link to source worlds. See [architecture §24](../design/system-architecture.md#24-worlds-repository-contract).
-- **External storage** would hold large structure artifacts and previews ([architecture §20](../design/system-architecture.md#20-ownership-model)).
+- **`minecraft-assistant`** would hold export, import, conversion and validation scripts, the structure-migration skill, and general knowledge. See [architecture: Implementation Structure](../design/system-architecture.md#implementation-structure).
+- **The user's worlds repository** would hold personal structure metadata and its link to source worlds. See [architecture: Worlds Repository Contract](../design/system-architecture.md#worlds-repository-contract).
+- **External storage** would hold large structure artifacts and previews ([architecture: Ownership Model](../design/system-architecture.md#ownership-model)).
 
-Structure and asset libraries are an advanced future capability ([architecture Part XIII](../design/system-architecture.md#part-xiii--structure-and-asset-libraries), [roadmap §3.4](../roadmap.md#34-advanced-future)). The metadata and storage findings below remain valid input for that work.
+Structure and asset libraries are an advanced future capability ([architecture: Structure and Asset Libraries](../design/system-architecture.md#structure-and-asset-libraries), [roadmap: Advanced future](../roadmap.md#advanced-future)). The metadata and storage findings below remain valid input for that work.
 
 ### Structure Metadata
 
@@ -1089,7 +1089,7 @@ Small structure files can be stored in Git where practical.
 
 Large structures, previews, and generated artifacts may be better stored on NAS storage, object storage, or Git LFS.
 
-## 17. Automation Architecture
+## Automation Architecture
 
 A reusable structure-management system can separate structure policies from the underlying editing tools.
 
@@ -1131,7 +1131,7 @@ Providers should advertise which Minecraft editions, versions, structure formats
 
 Unsupported requirements should cause an explicit failure rather than silent data loss.
 
-## 18. Command-Line Automation
+## Command-Line Automation
 
 ### Existing Automation Interfaces
 
@@ -1192,7 +1192,7 @@ Import Structure
 Validate Result
 ```
 
-## 19. Validation Checklist
+## Validation Checklist
 
 ### Before Export
 
@@ -1241,7 +1241,7 @@ Validate Result
 - [ ] Terrain transitions are acceptable.
 - [ ] Destination world loads successfully.
 
-## 20. Final Recommendation
+## Final Recommendation
 
 ### Adopt
 
@@ -1311,7 +1311,7 @@ For migrating buildings from an existing Bedrock survival world into a new Java 
 
 For an individual Bedrock building, direct extraction with Amulet may be more efficient if the installed release supports both world versions.
 
-## 21. References
+## References
 
 ### WorldEdit
 
@@ -1352,7 +1352,7 @@ For an individual Bedrock building, direct extraction with Amulet may be more ef
 - https://github.com/Querz/mcaselector
 - https://github.com/Querz/mcaselector/wiki
 
-## 22. Evaluation Limitations
+## Evaluation Limitations
 
 This evaluation is based on upstream repositories, published documentation, and documented tool capabilities.
 

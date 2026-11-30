@@ -17,7 +17,7 @@ Where a component design lists features beyond the scope given here, this roadma
 
 ---
 
-## 1. Scope Classification
+## Scope Classification
 
 | Classification | Meaning |
 |---|---|
@@ -28,11 +28,11 @@ Where a component design lists features beyond the scope given here, this roadma
 
 ---
 
-## 2. MVP
+## MVP
 
 The MVP delivers Java world workflows first ([ADR-0013](decisions/ADR-0013-world-workflows-first.md)).
 
-### 2.1 Goal
+### Goal
 
 A user can safely:
 
@@ -46,9 +46,9 @@ Each operation:
 - produces a result that has been checked by loading it on a disposable server;
 - records evidence: tool versions, checksums, what was checked, and what wasn't.
 
-Agent Skills guide the judgment calls: preparing a world, choosing what to protect, and walking through WorldEdit in game. Commands perform every operation that must be repeatable ([design/directive.md §10](design/directive.md#10-skills-and-deterministic-tools)).
+Agent Skills guide the judgment calls: preparing a world, choosing what to protect, and walking through WorldEdit in game. Commands perform every operation that must be repeatable ([design/directive.md Skills and Deterministic Tools](design/directive.md#skills-and-deterministic-tools)).
 
-### 2.2 In scope
+### In scope
 
 - World records in the worlds repository: identity, edition, version, location, lineage, and protected regions.
 - World inspection, checksummed snapshots, and working copies.
@@ -59,17 +59,17 @@ Agent Skills guide the judgment calls: preparing a world, choosing what to prote
 - External Java tools run in pinned containers ([ADR-0014](decisions/ADR-0014-java-tools-in-docker.md)).
 - Skills: `minecraft-world-management` (inspection, conversion, trimming) and `minecraft-structure-management` (structure copy).
 
-### 2.3 Out of scope for the MVP
+### Out of scope for the MVP
 
-- Server definitions for real deployments, packwiz, client artifacts, the catalog, and migrating hand-maintained servers ([§3.1](#31-next-server-management)).
+- Server definitions for real deployments, packwiz, client artifacts, the catalog, and migrating hand-maintained servers ([Next: server management](#next-server-management)).
 - Bedrock-native trimming. Any structure copying that involves Bedrock.
 - Pasting into a live world or a running production server.
-- Activity-based trimming rules such as `InhabitedTime` ([§3.2](#32-early-extensions)).
+- Activity-based trimming rules such as `InhabitedTime` ([Early extensions](#early-extensions)).
 - Amulet-based offline editing.
 - Structure libraries.
 - Automated backup orchestration.
 
-### 2.4 Definition of Done
+### Definition of Done
 
 - [ ] A real Bedrock world has been converted to Java. The converted world loads on a disposable server, and the conversion evidence records what was lost.
 - [ ] A real Java world has been trimmed. Every protected chunk is present afterwards, and the trimmed world loads.
@@ -80,15 +80,15 @@ Agent Skills guide the judgment calls: preparing a world, choosing what to prote
 - [ ] The CLI follows the [CLI conventions](design/system-architecture.md#cli-conventions).
 - [ ] Known limitations and untested behavior are documented.
 
-### 2.5 Milestones
+### Milestones
 
-Each milestone is a working vertical slice. Verification levels use the terms in [design/directive.md §12](design/directive.md#12-testing-and-verification).
+Each milestone is a working vertical slice. Verification levels use the terms in [design/directive.md Testing and Verification](design/directive.md#testing-and-verification).
 
 #### M0 — Foundations
 
 | | |
 |---|---|
-| Deliverables | `uv` project using the [implementation stack](design/system-architecture.md#23-implementation-structure). CLI skeleton covering help layout, the exit-code table, stdout/stderr discipline, and `--json`. Worlds-repository contract and discovery ([architecture §24](design/system-architecture.md#24-worlds-repository-contract)). `minecraft-assistant worlds check`. Container runner for pinned tools, with only explicit mounts ([ADR-0014](decisions/ADR-0014-java-tools-in-docker.md)). Path-safety checks: no writes outside explicit outputs, and no symlink escapes. |
+| Deliverables | `uv` project using the [implementation stack](design/system-architecture.md#implementation-structure). CLI skeleton covering help layout, the exit-code table, stdout/stderr discipline, and `--json`. Worlds-repository contract and discovery ([architecture: Worlds Repository Contract](design/system-architecture.md#worlds-repository-contract)). `minecraft-assistant worlds check`. Container runner for pinned tools, with only explicit mounts ([ADR-0014](decisions/ADR-0014-java-tools-in-docker.md)). Path-safety checks: no writes outside explicit outputs, and no symlink escapes. A documentation link check runs in the test suite, so broken links and anchors fail it. |
 | Acceptance | `--help` matches the conventions. `worlds check` validates a fixture repository and refuses an invalid one, naming the command that resolves it. A missing Docker installation produces a refusal with install guidance. |
 | Verification | Unit tests. Schema validation. Tests of CLI output shape. |
 | Depends on | — |
@@ -118,7 +118,7 @@ Each milestone is a working vertical slice. Verification levels use the terms in
 | Deliverables | `world convert <source> --to java --minecraft <version> --output <dir>` with the chosen tool, run in a pinned container. Evidence covers tool version, input checksum, and entity counts before and after (from `world inspect`). A converted world is recorded with its parent link. The `minecraft-world-management` skill covers preparation (moving player inventories into chests), conversion, and review. |
 | Acceptance | Conversion refuses to run without a verified snapshot of the source. The converted world passes `world test`. Evidence reports entity counts per dimension before and after, so any loss is visible. |
 | Verification | Live integration test on a fixture world. Runtime startup test. A manual in-game check of important builds, with evidence recorded. |
-| Depends on | M2. The converter decision ([§4](#4-open-decisions-and-investigations)). |
+| Depends on | M2. The converter decision ([Open Decisions and Investigations](#open-decisions-and-investigations)). |
 
 #### M4 — Java trimming
 
@@ -140,9 +140,9 @@ Each milestone is a working vertical slice. Verification levels use the terms in
 
 ---
 
-## 3. After the MVP
+## After the MVP
 
-### 3.1 Next: server management
+### Next: server management
 
 The previous MVP plan ([ADR-0004](decisions/archived/ADR-0004-thin-mvp.md), superseded) follows directly. Each server is defined once in the worlds repository, and everything needed to run and join it is generated from that definition.
 
@@ -155,7 +155,7 @@ The previous MVP plan ([ADR-0004](decisions/archived/ADR-0004-thin-mvp.md), supe
 | S5 | Skills, knowledge, and catalog | `minecraft-research`, `minecraft-mod-management` (absorbs modpack management), `minecraft-catalog-management`. Catalog seed. Modrinth search. |
 | S6 | Migration | A guide and tooling for moving a hand-maintained setup into a worlds repository. Consumer integration documented generically. |
 
-### 3.2 Early extensions
+### Early extensions
 
 | Capability | Notes |
 |---|---|
@@ -167,7 +167,7 @@ The previous MVP plan ([ADR-0004](decisions/archived/ADR-0004-thin-mvp.md), supe
 | Upgrade planning | Minecraft and loader version bumps, with a dependency re-scan and a startup test. |
 | Profiles | Shared defaults across server definitions, once duplication is demonstrated. |
 
-### 3.3 Later extensions
+### Later extensions
 
 - Structure copying across editions, and Bedrock-native trimming. See [evals/structure-migration.md](evals/structure-migration.md) and [evals/world-trimming-tools.md](evals/world-trimming-tools.md).
 - Offline world editing with Amulet (licensing to verify).
@@ -178,14 +178,14 @@ The previous MVP plan ([ADR-0004](decisions/archived/ADR-0004-thin-mvp.md), supe
 - External pack directories, in addition to the single worlds repository.
 - Optional MCP interface.
 - Generated catalog index.
-- Evaluating `PACKWIZ_URL` as a replacement for the generated server mod list ([§4](#4-open-decisions-and-investigations)).
+- Evaluating `PACKWIZ_URL` as a replacement for the generated server mod list ([Open Decisions and Investigations](#open-decisions-and-investigations)).
 
-### 3.4 Advanced future
+### Advanced future
 
 Structure and asset libraries, AI-assisted building, autonomous gameplay, public pack registries, and graphical interfaces.
-See [architecture §114](design/system-architecture.md#114-advanced-future-capabilities).
+See [architecture: Advanced Future Capabilities](design/system-architecture.md#advanced-future-capabilities).
 
-### 3.5 Knowledge and design backlog
+### Knowledge and design backlog
 
 Technology evaluations are knowledge-base deliverables. They do not imply a matching implementation.
 
@@ -228,7 +228,7 @@ Write an additional component design only when implementation needs more detail 
 
 ---
 
-## 4. Open Decisions and Investigations
+## Open Decisions and Investigations
 
 | Item | Needed by | Current direction |
 |---|---|---|
@@ -247,7 +247,7 @@ Write an additional component design only when implementation needs more detail 
 
 Decided items are recorded in [decisions/](decisions/README.md); this table holds only what is still open.
 
-## 5. Risks
+## Risks
 
 | Risk | Mitigation |
 |---|---|

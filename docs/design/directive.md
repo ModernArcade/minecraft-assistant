@@ -1,6 +1,6 @@
 # Minecraft Assistant — Implementation Directive
 
-## 1. Objective
+## Objective
 
 Implement Minecraft Assistant incrementally using the provided architecture, component designs, technology evaluations, and existing repository contents.
 
@@ -8,7 +8,7 @@ The objective is to deliver a practical, maintainable Minecraft knowledge base, 
 
 Do not treat the designs as a requirement to implement every identified capability immediately.
 
-## 2. Authoritative Design Documents
+## Authoritative Design Documents
 
 Review the following documents before implementation:
 
@@ -28,7 +28,7 @@ Precedence, highest first:
 
 Supporting technology evaluations provide findings and recommendations, not unconditional implementation requirements.
 
-## 3. Established Architectural Decisions
+## Established Architectural Decisions
 
 These decisions are recorded individually in [decisions/](../decisions/README.md); the list below summarizes them. The following decisions should be preserved unless a material technical issue requires reconsideration:
 
@@ -46,7 +46,7 @@ These decisions are recorded individually in [decisions/](../decisions/README.md
 - Defer comprehensive structure and asset management until after the MVP.
 - Avoid unnecessary services, databases, frameworks, and abstraction layers.
 
-## 4. Initial Repository Assessment
+## Initial Repository Assessment
 
 Before making substantial changes, inspect the actual repository.
 
@@ -69,7 +69,7 @@ Prefer adapting the designs to useful existing conventions rather than restructu
 
 Separate assessment findings from implementation recommendations.
 
-## 5. Design Reconciliation
+## Design Reconciliation
 
 Reconcile the component designs with Overall System Architecture v0.3.
 
@@ -88,7 +88,7 @@ In particular:
 
 Update existing design documents where necessary rather than create redundant documents.
 
-## 6. Implementation Planning
+## Implementation Planning
 
 The prioritized implementation plan is [roadmap.md](../roadmap.md). It covers MVP requirements, milestones, dependencies, deferred functionality, risks, acceptance criteria, verification, and open investigations.
 
@@ -98,13 +98,13 @@ Record material decisions as decision records rather than in design documents ([
 
 When a change alters behavior, a contract, a schema, or ownership, update the affected design document in the same change. Do not update evaluations to track the implementation. They are dated snapshots ([ADR-0012](../decisions/ADR-0012-living-designs-dated-evals.md)).
 
-## 7. Implementation Sequence
+## Implementation Sequence
 
-Follow the milestones in [roadmap.md §2.5](../roadmap.md#25-milestones).
+Follow the milestones in [roadmap.md Milestones](../roadmap.md#milestones).
 
 Implement working vertical slices. Adjust ordering based on actual dependencies and existing functionality.
 
-## 8. Preferred Technical Direction
+## Preferred Technical Direction
 
 Use established technologies where practical:
 
@@ -129,7 +129,7 @@ These preferences do not eliminate the need to verify current tool capabilities,
 
 The implementation stack is recorded in [ADR-0005](../decisions/ADR-0005-python-stack.md). Change it only through a new decision record.
 
-## 9. Simplicity Requirements
+## Simplicity Requirements
 
 Prefer:
 
@@ -161,7 +161,7 @@ Before introducing an abstraction, establish what current problem it solves.
 
 Do not mistake architectural completeness for implementation complexity.
 
-## 10. Skills and Deterministic Tools
+## Skills and Deterministic Tools
 
 Use Agent Skills for:
 
@@ -186,7 +186,7 @@ Do not implement functionality exclusively as natural-language instructions when
 
 Conversely, do not build custom software when an existing tool or a documented procedure adequately satisfies the requirement.
 
-## 11. Content Ownership
+## Content Ownership
 
 For every feature, distinguish:
 
@@ -206,7 +206,7 @@ Gameplay-specific executable content may reside with its associated Minecraft en
 
 Never duplicate framework-management logic in the worlds repository.
 
-## 12. Testing and Verification
+## Testing and Verification
 
 Every implemented capability should have appropriate verification.
 
@@ -233,7 +233,7 @@ Collect and preserve appropriate evidence.
 
 Use disposable worlds and isolated environments for destructive or potentially incompatible testing.
 
-## 13. Security and Persistent Data
+## Security and Persistent Data
 
 Protect user-owned Minecraft content.
 
@@ -252,15 +252,15 @@ Do not:
 
 Preserve recovery options before potentially destructive operations.
 
-## 14. Deferred Functionality
+## Deferred Functionality
 
-Do not implement functionality outside the current roadmap scope unless separately authorized. Deferred work is listed in [roadmap.md §3](../roadmap.md#3-after-the-mvp) and [architecture §114](system-architecture.md#114-advanced-future-capabilities).
+Do not implement functionality outside the current roadmap scope unless separately authorized. Deferred work is listed in [roadmap.md After the MVP](../roadmap.md#after-the-mvp) and [architecture: Advanced Future Capabilities](system-architecture.md#advanced-future-capabilities).
 
 Retain these capabilities in the roadmap.
 
 Do not create extensive scaffolding for them.
 
-## 15. Decision-Making Authority
+## Decision-Making Authority
 
 The coding agent may make ordinary implementation decisions consistent with the designs.
 
@@ -291,7 +291,7 @@ Do not request approval for every minor implementation decision.
 
 Escalate decisions when they materially affect architecture, compatibility, security, persistent data, or long-term maintenance. Record escalated decisions as `draft` decision records. A record leaves `draft` only when the owner approves it.
 
-## 16. Required Implementation Reporting
+## Required Implementation Reporting
 
 Maintain an accurate record in [roadmap.md](../roadmap.md) and [decisions/](../decisions/README.md) of:
 
@@ -310,7 +310,7 @@ Do not present planned functionality as implemented.
 
 Do not present untested functionality as validated.
 
-## 17. Initial Assignment
+## Initial Assignment
 
 Begin by:
 
@@ -327,7 +327,7 @@ Avoid spending excessive time producing additional architectural documents.
 
 The objective is working, tested functionality.
 
-## 18. Governing Principle
+## Governing Principle
 
 Build the intelligence once.
 

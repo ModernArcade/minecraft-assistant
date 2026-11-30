@@ -8,7 +8,7 @@ The assistant holds the intelligence and the tooling. Your own servers, modpacks
 
 Design phase. There is no CLI yet.
 
-The first milestones deliver three safe, verified Java world workflows ([roadmap §2](docs/roadmap.md#2-mvp)):
+The first milestones deliver three safe, verified Java world workflows ([roadmap: MVP](docs/roadmap.md#mvp)):
 
 1. Convert a Bedrock world to Java.
 2. Trim a Java world.

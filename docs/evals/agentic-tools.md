@@ -12,9 +12,9 @@
 - [Minecraft Modded Clients and Launchers — Tool Evaluation](client-launchers.md)
 - [Overall System Architecture](../design/system-architecture.md) and [Roadmap](../roadmap.md)
 
-# Part I — Evaluation Scope
+# Evaluation Scope
 
-## 1. Overview
+## Overview
 
 AI agents can assist with Minecraft server administration, infrastructure management, mod development, world manipulation, creative building, knowledge retrieval, and autonomous gameplay.
 
@@ -28,7 +28,7 @@ The evaluation is divided into three distinct areas:
 
 This separation allows the findings to remain useful independently of the architectural decisions and technology preferences.
 
-## 2. Objectives
+## Objectives
 
 - Enable AI-assisted Minecraft engineering and administration.
 - Automate infrastructure deployment and maintenance.
@@ -44,7 +44,7 @@ This separation allows the findings to remain useful independently of the archit
 - Minimize proprietary dependencies and subscriptions.
 - Maintain appropriate authorization and operational safety boundaries.
 
-## 3. Evaluation Criteria
+## Evaluation Criteria
 
 Technologies are evaluated against the following criteria:
 
@@ -66,7 +66,7 @@ Technologies are evaluated against the following criteria:
 
 The evaluation emphasizes Minecraft engineering and infrastructure management rather than autonomous gameplay alone.
 
-## 4. Terminology
+## Terminology
 
 | Component | Responsibility | Examples |
 |---|---|---|
@@ -84,9 +84,9 @@ The evaluation emphasizes Minecraft engineering and infrastructure management ra
 
 ---
 
-# Part II — Findings
+# Findings
 
-## 5. Minecraft Agentic Ecosystem
+## Minecraft Agentic Ecosystem
 
 The existing Minecraft agentic ecosystem contains several complementary technology categories.
 
@@ -105,7 +105,7 @@ The ecosystem is not limited to AI-controlled Minecraft players.
 
 Existing projects address infrastructure administration, world editing, software development, asset creation, and technical knowledge retrieval.
 
-## 6. Capability Landscape
+## Capability Landscape
 
 | Capability Area | Responsibilities |
 |---|---|
@@ -130,9 +130,9 @@ These categories describe functionality rather than individual applications.
 
 A single application may implement multiple capabilities, and multiple applications may implement the same capability.
 
-## 7. Agent Skills Findings
+## Agent Skills Findings
 
-### 7.1. Comparison
+### Comparison
 
 | Project | License / Cost | Primary Focus | Agent Compatibility |
 |---|---|---|---|
@@ -145,7 +145,7 @@ Free repository access does not establish unrestricted open-source licensing.
 
 Repository licenses must be reviewed before redistribution or incorporation into other projects.
 
-### 7.2. Minecraft Agent Skills — Jahrome907
+### Minecraft Agent Skills — Jahrome907
 
 **Repository:** https://github.com/Jahrome907/minecraft-agent-skills
 
@@ -192,7 +192,7 @@ The exact skill identifier and installer compatibility should be verified before
 
 ---
 
-### 7.3. Minecraft Agent Skills Bundle — AIKUSAN
+### Minecraft Agent Skills Bundle — AIKUSAN
 
 **Repository:** https://github.com/AIKUSAN/minecraft-agent-skills-bundle
 
@@ -231,7 +231,7 @@ A Minecraft skill collection addressing both Java and Bedrock Edition engineerin
 
 ---
 
-### 7.4. Minecraft Codex Skills
+### Minecraft Codex Skills
 
 **Repository:** https://github.com/shixinzia/minecraft-codex-skills
 
@@ -262,7 +262,7 @@ Reusable Minecraft development and administration instructions oriented toward C
 
 ---
 
-### 7.5. Minecraft Modding Workbench
+### Minecraft Modding Workbench
 
 **Repository:** https://github.com/adhi-jp/agent-skills/tree/main/skills/minecraft-modding-workbench
 
@@ -299,9 +299,9 @@ The skill is associated with a companion MCP server that exposes Minecraft devel
 - Supported mappings and versions require validation.
 - Does not replace conventional compilation and testing.
 
-## 8. MCP Server Findings
+## MCP Server Findings
 
-### 8.1. Comparison
+### Comparison
 
 | MCP Server | Primary Capability | Underlying Interface | Edition / Environment |
 |---|---|---|---|
@@ -319,7 +319,7 @@ The skill is associated with a companion MCP server that exposes Minecraft devel
 
 Project-specific licensing, current maintenance status, and exact compatibility require verification.
 
-### 8.2. Minecraft MCP — aomarai
+### Minecraft MCP — aomarai
 
 **Repository:** https://github.com/aomarai/minecraft-mcp
 
@@ -360,7 +360,7 @@ Its architecture includes server integrations rather than exclusively relying on
 
 ---
 
-### 8.3. MC-World-MCP
+### MC-World-MCP
 
 **Repository:** https://github.com/Asakitan/MC-World-MCP
 
@@ -402,7 +402,7 @@ An MCP server exposing structured operations for offline Minecraft Java Edition 
 
 ---
 
-### 8.4. Minecraft Modding MCP
+### Minecraft Modding MCP
 
 **Repository:** https://github.com/adhi-jp/minecraft-modding-mcp
 
@@ -437,7 +437,7 @@ An MCP server providing technical inspection capabilities for Minecraft mod engi
 
 ---
 
-### 8.5. Minecraft Wiki MCP
+### Minecraft Wiki MCP
 
 **Repository:** https://github.com/L3-N0X/Minecraft-Wiki-MCP
 
@@ -473,7 +473,7 @@ An MCP server providing structured access to Minecraft Wiki information.
 
 ---
 
-### 8.6. VibeCraft
+### VibeCraft
 
 **Repository:** https://github.com/amenti-labs/vibecraft
 
@@ -508,7 +508,7 @@ An MCP integration focused on AI-assisted Minecraft construction and natural-lan
 
 ---
 
-### 8.7. Minecraft MCP — Yuniko
+### Minecraft MCP — Yuniko
 
 **Repository:** https://github.com/yuniko-software/minecraft-mcp-server
 
@@ -553,7 +553,7 @@ A gameplay-oriented MCP that enables an AI agent to participate in Minecraft thr
 
 ---
 
-### 8.8. Mine AI MCP
+### Mine AI MCP
 
 **Repository:** https://github.com/aibengineering/mine-ai-mcp
 
@@ -587,7 +587,7 @@ An MCP project focused on advanced and sustained autonomous Minecraft gameplay.
 
 ---
 
-### 8.9. Haksnbot Ecosystem
+### Haksnbot Ecosystem
 
 **Organization:** https://github.com/haksndot
 
@@ -619,7 +619,7 @@ A modular ecosystem addressing several responsibilities associated with persiste
 
 ---
 
-### 8.10. Minecraft Blockbench MCP
+### Minecraft Blockbench MCP
 
 **Repository:** https://github.com/adhi-jp/minecraft-blockbench-mcp
 
@@ -657,7 +657,7 @@ An MCP integration connecting AI agents with Minecraft model, texture, and anima
 
 ---
 
-### 8.11. WorldEdit CraftScript MCP
+### WorldEdit CraftScript MCP
 
 **Repository:** https://github.com/Lucas-Buckley/mcp-worldedit-craftscript
 
@@ -688,7 +688,7 @@ An agent integration centered around WorldEdit CraftScripts and programmatic edi
 
 ---
 
-### 8.12. MineServer
+### MineServer
 
 **Repository:** https://github.com/The-INTJ/mineserver
 
@@ -716,7 +716,7 @@ An additional candidate for agent-assisted Minecraft server lifecycle management
 - Overlaps with Docker and established server-management tooling.
 - Operational security requires review.
 
-## 9. Supporting Tools and Libraries
+## Supporting Tools and Libraries
 
 The Minecraft ecosystem contains numerous mature utilities that can already be used by agents without dedicated MCP integrations.
 
@@ -743,9 +743,9 @@ The Minecraft ecosystem contains numerous mature utilities that can already be u
 | Git | CLI | Configuration and source versioning |
 | ZFS | Filesystem / CLI | Snapshots, replication, recovery |
 
-## 10. Architectural Findings
+## Architectural Findings
 
-### 10.1. Skills and MCP Servers Serve Different Responsibilities
+### Skills and MCP Servers Serve Different Responsibilities
 
 | Concern | Agent Skill | MCP Server |
 |---|---|---|
@@ -764,7 +764,7 @@ MCP servers provide structured access to functionality.
 
 Neither inherently guarantees appropriate authorization or safe execution.
 
-### 10.2. MCP Is Not Required for Every Tool
+### MCP Is Not Required for Every Tool
 
 Agents with shell access can already invoke tools such as Chunker, MCA Selector, packwiz, Docker, Git, and ZFS.
 
@@ -779,7 +779,7 @@ MCP introduces an additional interface that can provide:
 
 An MCP wrapper does not automatically improve the underlying functionality of an existing CLI.
 
-### 10.3. Gameplay and Administration Are Different Capabilities
+### Gameplay and Administration Are Different Capabilities
 
 Gameplay bots typically interact with Minecraft through player-like actions.
 
@@ -796,7 +796,7 @@ Administration tools interact through server commands, plugins, configuration fi
 
 The permissions and operational risks differ substantially.
 
-### 10.4. Java Edition Has Broader Observed Tooling Coverage
+### Java Edition Has Broader Observed Tooling Coverage
 
 The identified MCP ecosystem is predominantly focused on Java Edition.
 
@@ -813,7 +813,7 @@ Bedrock functionality is available through selected world converters, editors, s
 
 Equivalent native Bedrock MCP coverage was not established during this evaluation.
 
-### 10.5. Existing Tools Cover Many Deterministic Operations
+### Existing Tools Cover Many Deterministic Operations
 
 Several important Minecraft engineering operations already have specialized implementations.
 
@@ -830,7 +830,7 @@ Several important Minecraft engineering operations already have specialized impl
 
 An agentic implementation does not need to recreate these underlying engines.
 
-### 10.6. Project Maturity Varies
+### Project Maturity Varies
 
 Established Minecraft utilities generally have more extensive operational history than the newly identified Minecraft MCP projects.
 
@@ -838,7 +838,7 @@ Several MCP servers expose substantial documented functionality but remain early
 
 Documentation and demonstrations do not establish production reliability.
 
-## 11. Identified Gaps
+## Identified Gaps
 
 The evaluation did not establish comprehensive, mature coverage for several Minecraft engineering capabilities.
 
@@ -859,7 +859,7 @@ The evaluation did not establish comprehensive, mature coverage for several Mine
 
 These are gaps identified within the evaluated projects, not proof that no other implementation exists.
 
-## 12. Security Findings
+## Security Findings
 
 Minecraft agentic tooling introduces several distinct risk categories.
 
@@ -879,7 +879,7 @@ Natural-language instructions in skills do not constitute independent technical 
 
 Direct world modifications, server commands, and privileged operations require separate authorization and validation mechanisms.
 
-## 13. Findings Summary
+## Findings Summary
 
 The evaluated ecosystem demonstrates:
 
@@ -896,9 +896,9 @@ The evaluation did not include independent installations, security audits, perfo
 
 ---
 
-# Part III — Recommendations
+# Recommendations
 
-## 14. Recommended Technical Direction
+## Recommended Technical Direction
 
 Adopt a hybrid Minecraft agentic toolchain combining:
 
@@ -912,7 +912,7 @@ Adopt a hybrid Minecraft agentic toolchain combining:
 
 Use existing Minecraft software as the execution foundation rather than recreating mature functionality within agent-specific implementations.
 
-## 15. Agent Skill Recommendations
+## Agent Skill Recommendations
 
 | Project | Disposition | Rationale |
 |---|---|---|
@@ -930,7 +930,7 @@ Select skills according to quality, portability, maintenance, technical accuracy
 
 Where multiple skills address the same capability, consolidate the strongest guidance rather than maintaining unnecessary duplicates.
 
-## 16. MCP Server Recommendations
+## MCP Server Recommendations
 
 | MCP Server | Disposition | Preferred Responsibility |
 |---|---|---|
@@ -948,7 +948,7 @@ Where multiple skills address the same capability, consolidate the strongest gui
 
 No MCP server should be considered an approved production dependency solely on the basis of documented capabilities.
 
-## 17. Supporting Tool Recommendations
+## Supporting Tool Recommendations
 
 | Responsibility | Preferred Tool | Alternative |
 |---|---|---|
@@ -974,7 +974,7 @@ No MCP server should be considered an approved production dependency solely on t
 
 MCP integrations should complement established providers where they introduce useful functionality.
 
-## 18. Recommended Custom Skills
+## Recommended Custom Skills
 
 Develop reusable skills for engineering capabilities not adequately addressed by existing collections.
 
@@ -1017,7 +1017,7 @@ Each skill should:
 
 Skills should describe how to perform Minecraft engineering work without assuming a specific network, server inventory, filesystem layout, or storage provider.
 
-## 19. Recommended Architecture
+## Recommended Architecture
 
 ```text
 AI Agent
@@ -1074,7 +1074,7 @@ Introduce an MCP integration when it provides meaningful value through structure
 
 Avoid wrapping an established CLI simply because MCP is available.
 
-## 20. Integration with the Agentic Engineering System
+## Integration with the Agentic Engineering System
 
 Minecraft can be implemented as a domain-specific extension of a broader Agentic Engineering System (AES).
 
@@ -1094,7 +1094,7 @@ Minecraft can be implemented as a domain-specific extension of a broader Agentic
 
 The Minecraft implementation supplies domain-specific capabilities, skills, tools, and workflows without redefining the general AES planes.
 
-## 21. Recommended Security Controls
+## Recommended Security Controls
 
 | Operation | Recommended Controls |
 |---|---|
@@ -1139,7 +1139,7 @@ Enforcement mechanisms include:
 - Approval gates.
 - Execution isolation.
 
-## 22. Adoption Dispositions
+## Adoption Dispositions
 
 | Technology | Type | Disposition |
 |---|---|---|
@@ -1162,9 +1162,9 @@ Rows are listed in the evaluation's order of relative value. That order reflects
 
 ---
 
-# Part IV — Proposed Implementation
+# Proposed Implementation
 
-## 23. Capability and Tool Registries
+## Capability and Tool Registries
 
 Maintain separate descriptions of system capabilities and concrete tool implementations.
 
@@ -1249,7 +1249,7 @@ lifecycle:
 
 The registry schema is illustrative.
 
-## 24. Skill Implementation Example
+## Skill Implementation Example
 
 ### Directory Structure
 
@@ -1329,7 +1329,7 @@ preserving important structures and infrastructure.
 - Rollback remains available.
 ```
 
-## 25. MCP Deployment Strategy
+## MCP Deployment Strategy
 
 | MCP Category | Deployment Environment | Access |
 |---|---|---|
@@ -1346,9 +1346,9 @@ Use local process-based MCP servers for occasional operations.
 
 Consider persistent services only where ongoing connections, shared access, or service-level availability justify them.
 
-## 26. Proposed Workflows
+## Proposed Workflows
 
-### 26.1. Bedrock-to-Java World Migration
+### Bedrock-to-Java World Migration
 
 ```text
 Inspect Bedrock World
@@ -1385,7 +1385,7 @@ Deploy Validated World
 
 **Tools:** Chunker, MCA Selector, backup utilities, Minecraft test server.
 
-### 26.2. Structure Migration
+### Structure Migration
 
 ```text
 Identify Source Building
@@ -1416,7 +1416,7 @@ Validate Result
 
 **Tools:** WorldEdit, Amulet, Litematica, Chunker where required.
 
-### 26.3. Reproducible Modpack Management
+### Reproducible Modpack Management
 
 ```text
 Define Minecraft Version
@@ -1450,7 +1450,7 @@ Distribute to Prism Clients
 
 **Tools:** packwiz, Git, Prism Launcher, Modrinth, CurseForge.
 
-### 26.4. AI-Assisted Creative Building
+### AI-Assisted Creative Building
 
 ```text
 Define Building Requirements
@@ -1481,7 +1481,7 @@ Import into Destination World
 
 **Tools:** VibeCraft, WorldEdit, Litematica.
 
-### 26.5. Minecraft Mod Development
+### Minecraft Mod Development
 
 ```text
 Define Mod Requirements
@@ -1512,7 +1512,7 @@ Publish Versioned Release
 
 **Tools:** Minecraft Modding MCP, Gradle, Git, Prism Launcher, Blockbench where required.
 
-## 27. Observability and Auditing
+## Observability and Auditing
 
 Agent-driven operations should generate structured execution evidence.
 
@@ -1551,12 +1551,12 @@ Agent-driven operations should generate structured execution evidence.
 
 Operational records should exclude credentials, account tokens, and other sensitive authentication material.
 
-## 28. Repository Organization
+## Repository Organization
 
 An earlier draft proposed a separate `minecraft-agent-toolkit/` repository here. It is superseded by the two-repository model ([ADR-0002](../decisions/ADR-0002-two-repositories.md)):
 
-- **`minecraft-assistant`** holds skills, workflow procedures, policies, capability and tool registries (where justified), scripts, knowledge and tests. See [architecture §23](../design/system-architecture.md#23-implementation-structure).
-- **The user's worlds repository** holds per-world configuration, retention policies, manifests and protected regions. See [architecture §24](../design/system-architecture.md#24-worlds-repository-contract).
+- **`minecraft-assistant`** holds skills, workflow procedures, policies, capability and tool registries (where justified), scripts, knowledge and tests. See [architecture: Implementation Structure](../design/system-architecture.md#implementation-structure).
+- **The user's worlds repository** holds per-world configuration, retention policies, manifests and protected regions. See [architecture: Worlds Repository Contract](../design/system-architecture.md#worlds-repository-contract).
 
 ### Organization Principles
 
@@ -1572,13 +1572,13 @@ The initial implementation should remain small.
 
 Introduce additional provider directories and abstractions only when they address demonstrated requirements.
 
-## 29. Delivery Sequencing
+## Delivery Sequencing
 
-Implementation phases and sequencing are not defined in this evaluation. See [roadmap.md](../roadmap.md): agentic capabilities in scope are listed in its MVP milestones and later extensions, and autonomous gameplay is an advanced future capability ([roadmap §3.4](../roadmap.md#34-advanced-future)).
+Implementation phases and sequencing are not defined in this evaluation. See [roadmap.md](../roadmap.md): agentic capabilities in scope are listed in its MVP milestones and later extensions, and autonomous gameplay is an advanced future capability ([roadmap: Advanced future](../roadmap.md#advanced-future)).
 
 Keep autonomous gameplay environments separate from privileged infrastructure administration.
 
-## 30. Final Architectural Decision
+## Final Architectural Decision
 
 The preferred Minecraft agentic architecture combines:
 
@@ -1644,9 +1644,9 @@ Skills explain how to perform operations. Tools implement operations. Workflows 
 
 ---
 
-# Part V — References and Evaluation Limitations
+# References and Evaluation Limitations
 
-## 31. References
+## References
 
 ### Agent Skills
 
@@ -1715,7 +1715,7 @@ Skills explain how to perform operations. Tools implement operations. Workflows 
 - https://modrinth.com/
 - https://www.curseforge.com/minecraft
 
-## 32. Evaluation Limitations
+## Evaluation Limitations
 
 ### Findings Limitations
 

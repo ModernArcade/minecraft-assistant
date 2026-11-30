@@ -4,7 +4,7 @@
 **Status:** Evaluation — dated snapshot, findings as of 2026-11-30 (not updated as implementation proceeds; see [ADR-0012](../decisions/ADR-0012-living-designs-dated-evals.md))  
 **Delivery scope:** [roadmap.md](../roadmap.md) · **Decisions:** [decisions/](../decisions/README.md)
 
-## 1. Overview
+## Overview
 
 Modded Minecraft requires managing game versions, Java runtimes, mod loaders, individual mods, dependencies, configuration files, and modpacks.
 
@@ -26,7 +26,7 @@ A well-designed Minecraft client-management solution should allow players to mai
 - Minimize dependence on proprietary software and subscriptions.
 - Simplify connecting multiple household members to modded Minecraft servers.
 
-## 2. Terminology
+## Terminology
 
 Several distinct components make up a modded Minecraft environment.
 
@@ -47,7 +47,7 @@ Prism Launcher manages Minecraft installations, while Fabric, Forge, NeoForge, a
 
 Similarly, Modrinth and CurseForge are distribution platforms that also offer their own launcher applications.
 
-## 3. Evaluation Criteria
+## Evaluation Criteria
 
 This evaluation prioritizes:
 
@@ -68,7 +68,7 @@ This evaluation prioritizes:
 - Project maturity and long-term maintainability.
 - Independence from a single commercial ecosystem.
 
-## 4. Launcher Comparison
+## Launcher Comparison
 
 | Tool | License / Cost | CLI | Platforms | Mod Sources | Recommendation |
 |---|---|---|---|---|---|
@@ -106,7 +106,7 @@ Free launcher software does not mean Minecraft itself is free.
 | Reproducible modpack development | packwiz |
 | Vanilla compatibility testing | Official Minecraft Launcher |
 
-## 5. Mod Loader Compatibility
+## Mod Loader Compatibility
 
 | Launcher | Fabric | Forge | NeoForge | Quilt | Legacy Mod Loaders |
 |---|---|---|---|---|---|
@@ -123,9 +123,9 @@ Compatibility depends on both the installed launcher release and the Minecraft v
 
 Support for a particular mod loader does not guarantee compatibility with every historical version of that loader.
 
-## 6. Individual Launcher Evaluations
+## Individual Launcher Evaluations
 
-### 6.1. Prism Launcher
+### Prism Launcher
 
 **Recommendation: Preferred standard launcher**
 
@@ -217,7 +217,7 @@ It should be adopted as the standard Minecraft launcher.
 
 ---
 
-### 6.2. ATLauncher
+### ATLauncher
 
 **Recommendation: Primary general-purpose alternative**
 
@@ -274,7 +274,7 @@ It does not provide sufficient advantages to justify replacing Prism as the stan
 
 ---
 
-### 6.3. Modrinth App
+### Modrinth App
 
 **Recommendation: Preferred Modrinth-native launcher**
 
@@ -330,7 +330,7 @@ Prism remains preferable when repository independence and advanced instance mana
 
 ---
 
-### 6.4. MultiMC
+### MultiMC
 
 **Recommendation: Established lightweight alternative**
 
@@ -381,7 +381,7 @@ Prism provides a more comprehensive implementation of the same general instance-
 
 ---
 
-### 6.5. GDLauncher Carbon
+### GDLauncher Carbon
 
 **Recommendation: Modern alternative with licensing reservations**
 
@@ -433,7 +433,7 @@ Prism remains the preferred solution.
 
 ---
 
-### 6.6. CurseForge App
+### CurseForge App
 
 **Recommendation: CurseForge-specific compatibility fallback**
 
@@ -487,7 +487,7 @@ Install it only when a required mod or modpack cannot be conveniently obtained t
 
 ---
 
-### 6.7. FTB App
+### FTB App
 
 **Recommendation: FTB-specific fallback**
 
@@ -537,7 +537,7 @@ Otherwise, prefer Prism Launcher.
 
 ---
 
-### 6.8. Technic Launcher
+### Technic Launcher
 
 **Recommendation: Legacy and ecosystem-specific compatibility**
 
@@ -572,7 +572,7 @@ Retain as an optional compatibility launcher for Technic-specific requirements.
 
 ---
 
-### 6.9. HMCL
+### HMCL
 
 **Recommendation: Additional open-source alternative**
 
@@ -608,7 +608,7 @@ HMCL is a legitimate open-source alternative worth considering when evaluating l
 
 ---
 
-### 6.10. X Minecraft Launcher
+### X Minecraft Launcher
 
 **Recommendation: Advanced alternative worth monitoring**
 
@@ -646,7 +646,7 @@ Prism remains the preferred standard.
 
 ---
 
-### 6.11. Official Minecraft Launcher
+### Official Minecraft Launcher
 
 **Recommendation: Baseline compatibility and troubleshooting**
 
@@ -684,7 +684,7 @@ Retain the official launcher as a troubleshooting baseline and for official Mine
 
 It should not be the standard launcher for modded Java Edition.
 
-## 7. Specialized Minecraft Clients
+## Specialized Minecraft Clients
 
 Specialized Minecraft clients should be evaluated separately from general-purpose modded launchers.
 
@@ -701,7 +701,7 @@ Some include proprietary components, premium cosmetics, subscriptions, or servic
 
 They may be appropriate for specific gameplay communities but should not replace Prism Launcher as the general-purpose standard.
 
-## 8. Minecraft Mod Loaders
+## Minecraft Mod Loaders
 
 Selecting the appropriate mod loader is independent of selecting a launcher.
 
@@ -715,7 +715,7 @@ Selecting the appropriate mod loader is independent of selecting a launcher.
 | [Quilt](https://quiltmc.org/) | Open-source, component-specific | Fabric-related alternative ecosystem | Use when specifically required |
 | Vanilla | Proprietary Minecraft game | No modifications | Compatibility and troubleshooting baseline |
 
-### 8.1. Fabric
+### Fabric
 
 Fabric is a lightweight mod loader commonly used for performance improvements, quality-of-life enhancements, client-side modifications, and rapidly updated Minecraft installations.
 
@@ -734,7 +734,7 @@ Many of these mods also support other loaders, depending on the release.
 
 **Recommendation:** Use Fabric as the default for lightweight custom Minecraft clients when all required mods are available.
 
-### 8.2. NeoForge
+### NeoForge
 
 NeoForge is a continuation and evolution of the Forge-related modding ecosystem.
 
@@ -751,13 +751,13 @@ Typical use cases include:
 
 **Recommendation:** Prefer NeoForge for modern content-heavy installations when the required mods support it.
 
-### 8.3. Forge
+### Forge
 
 Forge is one of the longest-established Minecraft mod loaders and remains essential for many popular historical and contemporary modpacks.
 
 **Recommendation:** Use Forge when required by the selected Minecraft version or modpack.
 
-### 8.4. Quilt
+### Quilt
 
 Quilt is a Fabric-related mod loader and development ecosystem.
 
@@ -775,7 +775,7 @@ Compatibility with Fabric mods can vary, and Quilt-specific dependencies may be 
 - Do not assume Fabric and Quilt compatibility is universal.
 - Maintain separate instances when incompatible loaders are required.
 
-## 9. Mod Distribution Platforms
+## Mod Distribution Platforms
 
 | Platform | Primary Purpose | Recommendation |
 |---|---|---|
@@ -799,7 +799,7 @@ Modrinth is preferred for its modern metadata, API, open-source ecosystem, and p
 
 CurseForge remains essential because many popular mods and modpacks are distributed through its platform.
 
-## 10. Prism Launcher Installation
+## Prism Launcher Installation
 
 ### Linux
 
@@ -851,7 +851,7 @@ The portable distribution is useful when maintaining self-contained launcher env
 9. Create the desired modded instances.
 10. Validate Minecraft startup.
 
-## 11. Minecraft Instance Management
+## Minecraft Instance Management
 
 An instance represents an independent Minecraft installation.
 
@@ -919,7 +919,7 @@ They do not provide a security sandbox.
 
 Minecraft mods execute Java code with the permissions of the Minecraft process and may be capable of accessing files outside their own instance directories.
 
-## 12. Creating a Modded Instance
+## Creating a Modded Instance
 
 ### Creating a Custom Fabric Instance
 
@@ -971,9 +971,9 @@ Family Survival - Testing
 Family Survival - Previous
 ```
 
-## 13. Recommended Baseline Client Configurations
+## Recommended Baseline Client Configurations
 
-### 13.1. Vanilla-Compatible Performance Client
+### Vanilla-Compatible Performance Client
 
 Purpose: Connect to ordinary Java servers while improving client performance and usability.
 
@@ -995,7 +995,7 @@ Recommended loader: Fabric.
 
 Only install versions compatible with the selected Minecraft release. Some servers restrict minimaps, entity information, or other client-side enhancements.
 
-### 13.2. Creative Building Client
+### Creative Building Client
 
 Purpose: Create, edit, preserve, and migrate Minecraft buildings.
 
@@ -1014,7 +1014,7 @@ Recommended loader: Fabric, where compatible.
 
 WorldEdit operations on multiplayer servers require appropriate server-side installation and permissions.
 
-### 13.3. Family Survival Client
+### Family Survival Client
 
 Purpose: Provide a consistent experience across household Minecraft installations.
 
@@ -1038,7 +1038,7 @@ Recommended approach:
 - Avoid unnecessary experimental modifications.
 - Test updates before distributing them to other players.
 
-## 14. Prebuilt Modpacks
+## Prebuilt Modpacks
 
 A prebuilt modpack can provide a stronger baseline than individually selecting and testing numerous mods.
 
@@ -1059,7 +1059,7 @@ Create a separate instance for creative building tools, heavy gameplay modificat
 
 Avoid installing large numbers of performance mods indiscriminately. Well-maintained optimization packs already account for many interactions and incompatibilities.
 
-## 15. Client-Side and Server-Side Mods
+## Client-Side and Server-Side Mods
 
 Understanding mod deployment requirements is essential when operating multiplayer Minecraft servers.
 
@@ -1103,7 +1103,7 @@ Mods that introduce new blocks, items, entities, dimensions, or network protocol
 - Do not assume every mod is compatible with both environments.
 - Validate connection and gameplay before distributing client updates.
 
-## 16. Java Runtime Management
+## Java Runtime Management
 
 Different Minecraft versions require different Java runtime versions.
 
@@ -1129,7 +1129,7 @@ Prism Launcher can manage independent Java configurations for each instance, avo
 
 Potential Java distributions include Eclipse Temurin, Azul Zulu, and distribution-provided OpenJDK packages.
 
-## 17. Memory Allocation
+## Memory Allocation
 
 Allocating excessive memory to Minecraft does not necessarily improve performance.
 
@@ -1161,7 +1161,7 @@ The operating system, graphics subsystem, launcher, native Java allocations, and
 
 Increase memory only when monitoring or observed behavior indicates a need.
 
-## 18. Instance Portability and Modpack Formats
+## Instance Portability and Modpack Formats
 
 ### Format Comparison
 
@@ -1215,7 +1215,7 @@ This is distinct from a manifest-based modpack export.
 | Preserve an exact historical environment | Complete instance backup |
 | Preserve individual saved worlds | Independent world backup |
 
-## 19. Command-Line Automation
+## Command-Line Automation
 
 Prism Launcher provides a documented command-line interface.
 
@@ -1264,7 +1264,7 @@ It should not be treated as a complete declarative modpack-management CLI or a d
 
 For comprehensive unattended modpack management, combine Prism with packwiz or another suitable package-management tool.
 
-## 20. Prism Launcher Lifecycle Hooks
+## Prism Launcher Lifecycle Hooks
 
 Prism supports custom commands associated with instance execution.
 
@@ -1325,7 +1325,7 @@ Scripts should use those variables where appropriate rather than hardcoding inst
 - Log synchronization and validation results.
 - Keep authentication credentials out of scripts and repositories.
 
-## 21. Reproducible Modpack Management with packwiz
+## Reproducible Modpack Management with packwiz
 
 **Recommendation: Preferred companion tool for Prism Launcher**
 
@@ -1453,7 +1453,7 @@ Prism provides the client execution environment.
 
 The Minecraft server runs its own separately managed server runtime.
 
-## 22. Household Minecraft Client Management
+## Household Minecraft Client Management
 
 For a household containing multiple Minecraft players and computers, individually configuring every client creates unnecessary administrative overhead.
 
@@ -1532,7 +1532,7 @@ A centralized modpack-management approach is preferable.
 
 The objective is to prevent configuration drift without overwriting legitimate player-specific preferences.
 
-## 23. Storage and Backup Strategy
+## Storage and Backup Strategy
 
 ### Prism Data Locations
 
@@ -1605,12 +1605,12 @@ The preferred design is:
 
 Avoid opening the same writable Minecraft instance or saved world simultaneously from multiple computers.
 
-## 24. Repository Placement
+## Repository Placement
 
 An earlier draft proposed a separate `minecraft-client-management/` repository here. It is superseded by the two-repository model ([ADR-0002](../decisions/ADR-0002-two-repositories.md)):
 
-- **`minecraft-assistant`** holds launcher documentation and knowledge, scripts (install, update, validate, lifecycle hooks), Agent Skills and tests. See [architecture §23](../design/system-architecture.md#23-implementation-structure).
-- **The user's worlds repository** holds each server's packwiz modpack, shared configuration and client launcher metadata, one folder per server. See [architecture §24](../design/system-architecture.md#24-worlds-repository-contract) and [ADR-0009](../decisions/ADR-0009-worlds-repository-layout.md).
+- **`minecraft-assistant`** holds launcher documentation and knowledge, scripts (install, update, validate, lifecycle hooks), Agent Skills and tests. See [architecture: Implementation Structure](../design/system-architecture.md#implementation-structure).
+- **The user's worlds repository** holds each server's packwiz modpack, shared configuration and client launcher metadata, one folder per server. See [architecture: Worlds Repository Contract](../design/system-architecture.md#worlds-repository-contract) and [ADR-0009](../decisions/ADR-0009-worlds-repository-layout.md).
 
 The data classification below still applies.
 
@@ -1639,7 +1639,7 @@ The data classification below still applies.
 - Crash dumps.
 - Machine-specific settings unless explicitly templated.
 
-## 25. Modpack Release Management
+## Modpack Release Management
 
 Modpacks should be treated as versioned software releases.
 
@@ -1690,7 +1690,7 @@ Each modpack release should record:
 
 Avoid automatically upgrading stable installations to the latest upstream mod versions without compatibility testing.
 
-## 26. Security Considerations
+## Security Considerations
 
 Minecraft mods are executable software.
 
@@ -1744,7 +1744,7 @@ Authentication tokens should never be:
 
 Open-source launchers provide transparency but do not automatically make downloaded mods trustworthy.
 
-## 27. Troubleshooting
+## Troubleshooting
 
 | Symptom | Likely Cause | Recommended Action |
 |---|---|---|
@@ -1777,7 +1777,7 @@ Do not troubleshoot by repeatedly modifying the only working instance.
 
 Duplicate the instance and reproduce the issue in the duplicate.
 
-## 28. Recommended Technology Stack
+## Recommended Technology Stack
 
 | Responsibility | Preferred Tool |
 |---|---|
@@ -1804,7 +1804,7 @@ Duplicate the instance and reproduce the issue in the duplicate.
 | Lifecycle integration | Prism custom commands |
 | Vanilla troubleshooting | Official Minecraft Launcher |
 
-## 29. Final Recommendation
+## Final Recommendation
 
 ### Adopt
 
@@ -1896,7 +1896,7 @@ This separation provides:
 
 **Prism Launcher is the preferred client launcher, while packwiz and Git provide the preferred foundation for centrally managed, reproducible modpacks.**
 
-## 30. References
+## References
 
 ### Prism Launcher
 
@@ -1945,7 +1945,7 @@ This separation provides:
 - https://modrinth.com/modpack/adrenaline
 - https://modrinth.com/modpack/additive
 
-## 31. Evaluation Limitations
+## Evaluation Limitations
 
 This evaluation is based on upstream repositories, published documentation, licensing information, and documented capabilities rather than independent performance benchmarks.
 

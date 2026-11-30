@@ -32,7 +32,7 @@ We will use:
   models and checked in, so schema and code can't drift apart.
 
 Supporting libraries are ordinary implementation choices, listed in
-[architecture §23](../design/system-architecture.md#23-implementation-structure).
+[architecture: Implementation Structure](../design/system-architecture.md#implementation-structure).
 
 ## Why
 

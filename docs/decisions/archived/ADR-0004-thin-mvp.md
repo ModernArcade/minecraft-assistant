@@ -29,8 +29,8 @@ Meanwhile, hand-maintained setups suffer mainly from duplicated facts: mod lists
 ## Decision
 
 We will build the MVP and its milestones as defined in
-[roadmap §2](../../roadmap.md#2-mvp). Capabilities outside that scope are
-classified in [roadmap §3](../../roadmap.md#3-after-the-mvp). They stay in the
+[roadmap: MVP](../../roadmap.md#mvp). Capabilities outside that scope are
+classified in [roadmap: After the MVP](../../roadmap.md#after-the-mvp). They stay in the
 designs as intended behavior, not as delivery commitments.
 
 ## Why
@@ -52,4 +52,4 @@ design harder than reference examples do.
 
 ## References
 
-- [design/directive.md §9](../../design/directive.md#9-simplicity-requirements)
+- [design/directive.md Simplicity Requirements](../../design/directive.md#simplicity-requirements)

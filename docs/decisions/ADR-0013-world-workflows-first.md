@@ -29,7 +29,7 @@ world workflows depend on.
 
 ## Decision
 
-The MVP will deliver the milestones in [roadmap §2](../roadmap.md#2-mvp), in
+The MVP will deliver the milestones in [roadmap: MVP](../roadmap.md#mvp), in
 this order:
 
 1. Foundations.
@@ -42,7 +42,7 @@ this order:
 Structure copying is strictly Java world to Java world. It runs against working
 copies on a disposable WorldEdit server, never against a live world. Server
 migration, packwiz integration, client artifacts and the catalog move to
-[roadmap §3.1](../roadmap.md#31-next-server-management). This was the owner's
+[roadmap: Next: server management](../roadmap.md#next-server-management). This was the owner's
 choice. It is also the easier path:
 
 - Each world milestone mostly wraps one established tool on a copy of a world.

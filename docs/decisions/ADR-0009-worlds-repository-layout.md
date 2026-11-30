@@ -34,7 +34,7 @@ naming convention, and every change has to be mirrored across them.
 ## Decision
 
 We will use the layout in
-[architecture §24](../design/system-architecture.md#24-worlds-repository-contract),
+[architecture: Worlds Repository Contract](../design/system-architecture.md#worlds-repository-contract),
 and locate the repository by `--worlds`, then `MINECRAFT_WORLDS`, then the
 nearest ancestor of the current directory that contains the marker file.
 

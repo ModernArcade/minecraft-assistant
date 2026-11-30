@@ -7,9 +7,9 @@
 
 ---
 
-# Part I — Vision and Scope
+# Vision and Scope
 
-## 1. Executive Summary
+## Executive Summary
 
 The Minecraft Assistant provides a reusable knowledge base, software management framework, operational toolset, and agentic assistant for managing Minecraft environments.
 
@@ -41,7 +41,7 @@ Personal configurations, deployment instances, world inventories, operational re
 
 The architecture should enable this separation without introducing unnecessary repositories, services, frameworks, or abstraction layers.
 
-## 2. Product Vision
+## Product Vision
 
 The assistant should eventually enable a user to make requests such as:
 
@@ -71,7 +71,7 @@ The assistant should not require an AI agent to perform deterministic operations
 
 Agents provide expertise, reasoning, coordination, and assistance. Established tools and independently usable interfaces provide execution.
 
-## 3. Architectural Priorities
+## Architectural Priorities
 
 The following priorities should guide implementation, in approximately this order:
 
@@ -87,7 +87,7 @@ The following priorities should guide implementation, in approximately this orde
 10. Introduce complexity only when demonstrated requirements justify it.
 11. Support streamlined upgrade paths
 
-## 4. Non-Goals
+## Non-Goals
 
 The project will not initially attempt to:
 
@@ -109,9 +109,9 @@ The project will not initially attempt to:
 
 ---
 
-# Part II — Existing Designs and Findings
+# Existing Designs and Findings
 
-## 5. Existing Design Coverage
+## Existing Design Coverage
 
 The following areas have already been addressed through architectural designs or technology evaluations.
 
@@ -133,7 +133,7 @@ The following areas have already been addressed through architectural designs or
 
 These documents provide useful foundations but do not independently establish the overall system ownership model.
 
-## 6. Existing Technology Findings
+## Existing Technology Findings
 
 Established Minecraft and infrastructure tools already provide significant functionality.
 
@@ -159,7 +159,7 @@ Established Minecraft and infrastructure tools already provide significant funct
 
 The framework should primarily provide integration, coordination, curation, validation, and reusable workflows over these technologies.
 
-## 7. Remaining Architectural Gaps
+## Remaining Architectural Gaps
 
 The preceding designs identify several areas requiring additional architectural decisions.
 
@@ -184,9 +184,9 @@ Some may initially require only a directory convention, structured metadata, and
 
 ---
 
-# Part III — Architectural Principles
+# Architectural Principles
 
-## 8. Separation by Ownership and Lifecycle
+## Separation by Ownership and Lifecycle
 
 Components should be separated when they have meaningfully different:
 
@@ -207,7 +207,7 @@ For example:
 - Personal world data and general Minecraft knowledge have different ownership and storage requirements and should remain separate.
 - A structure library may be consumed by the assistant without being owned or maintained by the assistant project.
 
-## 9. Shared Framework, Independent User Data
+## Shared Framework, Independent User Data
 
 The Minecraft Assistant must not assume that the repository containing its implementation is also the repository containing a user's Minecraft environment.
 
@@ -217,7 +217,7 @@ User data must remain independently maintainable.
 
 Updating, reinstalling, or replacing the assistant must not require moving or recreating personal Minecraft data.
 
-## 10. Local-First Architecture
+## Local-First Architecture
 
 Prefer:
 
@@ -231,13 +231,13 @@ Prefer:
 
 Avoid introducing centralized services unless a demonstrated requirement cannot be satisfied adequately through local tooling.
 
-## 11. Reference Rather Than Replicate
+## Reference Rather Than Replicate
 
 External software repositories remain authoritative for current upstream information.
 
 The assistant should reference external software, packs, artifacts, worlds, and libraries rather than unnecessarily copy them.
 
-## 12. Prefer Composition Over Deep Inheritance
+## Prefer Composition Over Deep Inheritance
 
 Reusable profiles, explicit references, and configuration composition should be preferred over deep inheritance hierarchies.
 
@@ -245,7 +245,7 @@ External content should be consumed through well-defined formats and locations.
 
 Avoid creating a complex extension framework simply to load files from another directory.
 
-## 13. One Authoritative Source per Concern
+## One Authoritative Source per Concern
 
 Each piece of information should have a clear authoritative owner.
 
@@ -260,7 +260,7 @@ Examples:
 - Runtime observations belong to operational records.
 - User preferences belong to the worlds repository.
 
-## 14. Optional Capabilities Remain Optional
+## Optional Capabilities Remain Optional
 
 The assistant should remain useful when optional capabilities are unavailable.
 
@@ -273,7 +273,7 @@ Examples:
 - Research should not require a worlds repository.
 - Vanilla deployment should not require CurseForge credentials.
 
-## 15. Independent Execution and Verification
+## Independent Execution and Verification
 
 Agent Skills guide behavior.
 
@@ -285,7 +285,7 @@ Verification establishes whether operations succeeded.
 
 These responsibilities must remain distinguishable even when implemented within the same application.
 
-## 16. Progressive Complexity
+## Progressive Complexity
 
 Begin with the simplest implementation that satisfies the requirement.
 
@@ -306,9 +306,9 @@ Do not implement the later evolution until it solves an actual problem.
 
 ---
 
-# Part IV — Overall System Architecture
+# Overall System Architecture
 
-## 17. Logical Architecture
+## Logical Architecture
 
 ```text
 Human Administrator / AI Agent
@@ -350,7 +350,7 @@ This diagram describes logical relationships.
 
 It does not require separate applications, network services, or runtime processes.
 
-## 18. Architectural Components
+## Architectural Components
 
 | Component | Responsibility | Initial Scope |
 |---|---|---|
@@ -370,7 +370,7 @@ It does not require separate applications, network services, or runtime processe
 | Structure and Asset Library | Manage reusable Minecraft creations | Advanced future |
 | Autonomous Gameplay | AI-controlled Minecraft players | Advanced future |
 
-## 19. Relationship to Existing Agentic Engineering Architecture
+## Relationship to Existing Agentic Engineering Architecture
 
 The assistant may be used within a broader Agentic Engineering System.
 
@@ -392,9 +392,9 @@ The Minecraft Assistant supplies domain-specific knowledge, capabilities, workfl
 
 ---
 
-# Part V — Repositories and Ownership
+# Repositories and Ownership
 
-## 20. Ownership Model
+## Ownership Model
 
 The system uses two repositories plus external storage.
 
@@ -416,7 +416,7 @@ Rules:
 
 These categories describe ownership and storage boundaries. They do not imply separate applications or services.
 
-## 21. Ownership Decision Framework
+## Ownership Decision Framework
 
 | Question | Destination |
 |---|---|
@@ -432,7 +432,7 @@ These categories describe ownership and storage boundaries. They do not imply se
 
 If ownership is unclear, keep the data out of `minecraft-assistant` until it has been shown to be generally reusable.
 
-## 22. Ownership Examples
+## Ownership Examples
 
 | Information or Asset | Location |
 |---|---|
@@ -452,9 +452,9 @@ If ownership is unclear, keep the data out of `minecraft-assistant` until it has
 
 ---
 
-# Part VI — Repository Organization
+# Repository Organization
 
-## 23. Implementation Structure
+## Implementation Structure
 
 ### Technology
 
@@ -496,7 +496,7 @@ minecraft-assistant/
 
 Directories are created when their first real content arrives, not before. Modules split when they grow, not in advance.
 
-## 24. Worlds Repository Contract
+## Worlds Repository Contract
 
 A worlds repository is any directory containing a `minecraft-worlds.yaml` marker file. The marker declares a `schema_version` and optional shared defaults.
 
@@ -521,7 +521,7 @@ minecraft-worlds/
 
 Each server's content lives together in one folder. Nothing else needs to be kept in sync with it.
 
-Worlds are recorded separately from servers, because a world can move between servers (Part X). A `world.yaml` holds metadata only. World files stay in external storage, located relative to a storage root that each machine supplies, so machine paths never enter the worlds repository.
+Worlds are recorded separately from servers, because a world can move between servers ([World Management](#world-management)). A `world.yaml` holds metadata only. World files stay in external storage, located relative to a storage root that each machine supplies, so machine paths never enter the worlds repository.
 
 The assistant locates the worlds repository in this order:
 
@@ -533,7 +533,7 @@ Commands that need a worlds repository and cannot find one refuse. The refusal n
 
 Relative paths resolve against the file that declares them. References must not escape the worlds repository except through explicitly configured storage roots.
 
-## 25. Read and Write Behavior
+## Read and Write Behavior
 
 | Location | Normal Write Behavior |
 |---|---|
@@ -542,12 +542,12 @@ Relative paths resolve against the file that declares them. References must not 
 | Worlds repository | Writable only by commands whose purpose is to change it. Personal configuration is never silently overwritten. |
 | Explicit output path | Writable |
 | Cache | Writable and disposable |
-| World storage | Restricted per operation. See Part X. |
+| World storage | Restricted per operation. See [World Management](#world-management). |
 | Backup storage | Restricted per provider |
 
 Reading a location never implies permission to modify it.
 
-## 26. Deployment Pack Sources
+## Deployment Pack Sources
 
 The assistant owns the Deployment Pack contract: schemas, validation, resolution, rendering, and testing. It does not need to own the packs.
 
@@ -565,7 +565,7 @@ Rules:
 - All sources use the same schema.
 - Pack definitions are declarative and untrusted until validated. They cannot authorize arbitrary shell execution, privileged containers, arbitrary host mounts, credential access, production deployment, or destructive world operations.
 
-## 27. Deployment Artifacts Remain Independent
+## Deployment Artifacts Remain Independent
 
 Generated deployments are usable without the assistant installed or running. A consumer can:
 
@@ -578,9 +578,9 @@ The assistant is a management and engineering layer. It is not a runtime depende
 
 ---
 
-# Part VII — Knowledge Base Architecture
+# Knowledge Base Architecture
 
-## 28. Knowledge Management Responsibilities
+## Knowledge Management Responsibilities
 
 The knowledge base should preserve useful Minecraft understanding independently of particular agent sessions.
 
@@ -599,7 +599,7 @@ It should contain:
 
 Skills should consume this knowledge rather than duplicate it.
 
-## 29. Findings vs. Recommendations
+## Findings vs. Recommendations
 
 Maintain an explicit separation.
 
@@ -622,7 +622,7 @@ Maintain an explicit separation.
 
 A new finding should not automatically change an approved recommendation.
 
-## 30. Knowledge Organization
+## Knowledge Organization
 
 Prefer a domain-oriented organization rather than a deep hierarchy based exclusively on document types.
 
@@ -648,7 +648,7 @@ This allows related information to remain together.
 
 Do not reorganize existing documents merely to satisfy a theoretical taxonomy.
 
-## 31. Knowledge Metadata
+## Knowledge Metadata
 
 Where useful, documents may include:
 
@@ -680,7 +680,7 @@ Potential metadata includes:
 
 Do not require extensive metadata for every simple knowledge document.
 
-## 32. Knowledge Discovery
+## Knowledge Discovery
 
 Initial knowledge discovery should use:
 
@@ -695,7 +695,7 @@ A generated index may be introduced when useful.
 
 Vector databases, embeddings, and dedicated retrieval services are not MVP requirements.
 
-## 33. Shared vs. Personal Knowledge
+## Shared vs. Personal Knowledge
 
 General knowledge belongs in the assistant.
 
@@ -720,15 +720,15 @@ Useful generalized findings may be contributed from a worlds repository back to 
 
 ---
 
-# Part VIII — Hybrid Mod Management
+# Hybrid Mod Management
 
-## 34. Responsibility
+## Responsibility
 
 Hybrid Mod Management remains the authoritative component for Minecraft software discovery, curation, evaluation, compatibility analysis, and release selection.
 
 Its implementation is defined in the separate Hybrid Mod Management design.
 
-## 35. Shared and Personal Catalogs
+## Shared and Personal Catalogs
 
 The assistant provides a curated general-purpose catalog.
 
@@ -743,7 +743,7 @@ The framework should support querying both sources.
 
 Do not require users to fork or modify the shared catalog to maintain personal preferences.
 
-## 36. Catalog Composition
+## Catalog Composition
 
 Initially, prefer explicit source-aware querying over complex merging.
 
@@ -759,7 +759,7 @@ A personal recommendation may take precedence for that user's requested environm
 
 It must not silently become a universal recommendation.
 
-## 37. Managed Modpacks
+## Managed Modpacks
 
 Managed modpacks may reside in:
 
@@ -772,9 +772,9 @@ The framework should consume modpacks by reference rather than assume they are s
 
 ---
 
-# Part IX — Deployment Management
+# Deployment Management
 
-## 38. Responsibility
+## Responsibility
 
 Deployment Management is responsible for translating a reusable Minecraft environment definition into deployable artifacts.
 
@@ -782,7 +782,7 @@ The separate Deployment Packs design remains authoritative for its detailed beha
 
 The architecture defined here adds external source discovery and ownership separation.
 
-## 39. Deployment Domain Model
+## Deployment Domain Model
 
 ```text
 Deployment Pack
@@ -808,7 +808,7 @@ A release may be deployed into multiple instances.
 
 A world may be migrated between compatible instances.
 
-## 40. Core Deployment Responsibilities
+## Core Deployment Responsibilities
 
 - Pack discovery.
 - Pack validation.
@@ -827,9 +827,9 @@ Production orchestration may remain a later extension.
 
 ---
 
-# Part X — World Management
+# World Management
 
-## 41. World Management Overview
+## World Management Overview
 
 Minecraft worlds are among the most valuable persistent assets managed by the assistant.
 
@@ -839,7 +839,7 @@ Worlds must therefore be treated as first-class entities independently of server
 
 **A server hosts a world. A world is not a server.**
 
-## 42. Initial World Management Scope
+## Initial World Management Scope
 
 The initial implementation should support practical world-management workflows using established tools.
 
@@ -862,7 +862,7 @@ The initial implementation should support practical world-management workflows u
 
 A full world-management platform is not required for the initial implementation.
 
-## 43. World Metadata
+## World Metadata
 
 World metadata belongs to the worlds repository.
 
@@ -903,7 +903,7 @@ relationships:
 
 The coordinate convention, dimension identifiers, and storage reference format must be explicitly defined during implementation.
 
-## 44. World Identity
+## World Identity
 
 A world should retain a stable identity while being:
 
@@ -919,7 +919,7 @@ Copies and conversions may receive new identifiers while preserving lineage to t
 
 Do not identify a world exclusively by its directory name.
 
-## 45. World Lineage
+## World Lineage
 
 World lineage may eventually record:
 
@@ -937,7 +937,7 @@ Initially, simple parent-world references and operation records are sufficient.
 
 Do not build a complex version-control system for Minecraft world files.
 
-## 46. Protected Regions
+## Protected Regions
 
 Protected regions identify locations that must be preserved during world operations.
 
@@ -958,7 +958,7 @@ Protected regions must be independently checked before destructive operations.
 
 Natural-language descriptions alone are insufficient for executing chunk deletion.
 
-## 47. World Conversion
+## World Conversion
 
 Use established tools such as Chunker and je2be where compatible.
 
@@ -976,7 +976,7 @@ The workflow should:
 
 The assistant should not implement a new conversion engine.
 
-## 48. World Trimming
+## World Trimming
 
 Use established tools such as MCA Selector and other compatible providers.
 
@@ -994,7 +994,7 @@ Trimming workflows should:
 
 Do not assume that uninhabited or low-activity chunks are necessarily unimportant.
 
-## 49. World Visualization
+## World Visualization
 
 Future integrations may provide:
 
@@ -1009,7 +1009,7 @@ Potential providers include BlueMap, Dynmap, compatible offline renderers, and e
 
 A dedicated mapping interface is not part of the MVP.
 
-## 50. World Management Boundary
+## World Management Boundary
 
 World-management metadata and workflows may reside in the assistant and the worlds repository.
 
@@ -1019,9 +1019,9 @@ The assistant must not require converting world files into a proprietary storage
 
 ---
 
-# Part XI — Environment and Instance Inventory
+# Environment and Instance Inventory
 
-## 51. Inventory Purpose
+## Inventory Purpose
 
 Deployment Packs describe intended environments.
 
@@ -1037,7 +1037,7 @@ The assistant should eventually answer questions such as:
 - Which servers need updates?
 - Which worlds lack recoverable backups?
 
-## 52. Inventory Entities
+## Inventory Entities
 
 | Entity | Responsibility |
 |---|---|
@@ -1053,7 +1053,7 @@ Additional entities should be introduced when required.
 
 Player accounts should not become an independent identity-management system.
 
-## 53. Initial Inventory Storage
+## Initial Inventory Storage
 
 Use YAML files within the worlds repository.
 
@@ -1068,7 +1068,7 @@ A small installation may instead use a single inventory file.
 
 Do not require a database server.
 
-## 54. Server Inventory Example
+## Server Inventory Example
 
 ```yaml
 schema_version: 1
@@ -1096,7 +1096,7 @@ Avoid duplicating all information already present in the Deployment Instance.
 
 Where an existing instance definition already serves as inventory, reuse it.
 
-## 55. Desired State vs. Observed State
+## Desired State vs. Observed State
 
 Distinguish:
 
@@ -1111,7 +1111,7 @@ Do not present a configured version as the observed running version without veri
 
 Dynamic observations should generally be generated or refreshed rather than manually maintained in inventory.
 
-## 56. Inventory Integration
+## Inventory Integration
 
 The assistant may integrate with an existing infrastructure inventory.
 
@@ -1119,7 +1119,7 @@ If an organization already maintains host identities, deployment locations, or n
 
 Do not introduce a competing infrastructure inventory.
 
-## 57. Initial Inventory Scope
+## Initial Inventory Scope
 
 The initial implementation needs enough metadata to:
 
@@ -1133,9 +1133,9 @@ Comprehensive automatic discovery, fleet management, and continuous reconciliati
 
 ---
 
-# Part XII — Artifact and Storage Management
+# Artifact and Storage Management
 
-## 58. Artifact Categories
+## Artifact Categories
 
 The assistant may consume or generate multiple artifact types.
 
@@ -1154,7 +1154,7 @@ The assistant may consume or generate multiple artifact types.
 | Screenshots and maps | Configurable generated output |
 | Future structure files | Independent asset libraries |
 
-## 59. Initial Artifact Model
+## Initial Artifact Model
 
 Use simple file references and checksums.
 
@@ -1179,7 +1179,7 @@ Additional metadata may include:
 
 Do not require every local file to receive a globally unique artifact identifier.
 
-## 60. Storage Roots
+## Storage Roots
 
 Support configurable storage roots for:
 
@@ -1200,7 +1200,7 @@ Users may select:
 - Existing artifact repositories.
 - Other approved storage implementations.
 
-## 61. Artifact Integrity
+## Artifact Integrity
 
 Preserve checksums where artifacts are:
 
@@ -1215,7 +1215,7 @@ Integrity verification does not establish that an artifact is safe.
 
 Licensing, provenance, and trust remain separate concerns.
 
-## 62. Artifact Caching
+## Artifact Caching
 
 An optional local cache may reduce repeated downloads.
 
@@ -1231,7 +1231,7 @@ Content-addressed caching and deduplication may be introduced when duplicate sto
 
 Do not initially build a general artifact repository.
 
-## 63. Retention and Garbage Collection
+## Retention and Garbage Collection
 
 Distinguish between:
 
@@ -1248,9 +1248,9 @@ Deletion of managed persistent assets requires separate authorization.
 
 ---
 
-# Part XIII — Structure and Asset Libraries
+# Structure and Asset Libraries
 
-## 64. Advanced Future Capability
+## Advanced Future Capability
 
 The Structure and Asset Library is an advanced future feature.
 
@@ -1258,7 +1258,7 @@ It is explicitly outside the MVP.
 
 The architecture should avoid decisions that unnecessarily prevent future support, but no comprehensive asset-management implementation is required now.
 
-## 65. Library Independence
+## Library Independence
 
 Structure and asset libraries must remain independent of the Minecraft assistant repository.
 
@@ -1275,7 +1275,7 @@ The assistant may:
 
 The assistant should not require personal Minecraft creations to be stored within its source repository.
 
-## 66. Potential Asset Types
+## Potential Asset Types
 
 Future libraries may contain:
 
@@ -1296,7 +1296,7 @@ Future libraries may contain:
 
 These assets may have different formats and operational requirements.
 
-## 67. Future Library Organization
+## Future Library Organization
 
 Illustrative structure:
 
@@ -1326,7 +1326,7 @@ Libraries may be:
 - Publicly distributed.
 - Independently versioned.
 
-## 68. Future Asset Metadata
+## Future Asset Metadata
 
 Potential metadata includes:
 
@@ -1349,7 +1349,7 @@ Potential metadata includes:
 - License and redistribution permissions.
 - Validation evidence.
 
-## 69. Existing Format Preference
+## Existing Format Preference
 
 Use established Minecraft structure formats wherever practical.
 
@@ -1363,7 +1363,7 @@ Potential formats include:
 
 Do not implement a proprietary structure format without demonstrated requirements.
 
-## 70. Future Library Operations
+## Future Library Operations
 
 Potential future operations:
 
@@ -1379,7 +1379,7 @@ Potential future operations:
 - Group assets into collections.
 - Publish reusable structures.
 
-## 71. Initial Boundary
+## Initial Boundary
 
 Until this capability is prioritized, the assistant may include a basic Agent Skill or guide explaining how to move a building between worlds using WorldEdit, Amulet, or native structure tools.
 
@@ -1398,9 +1398,9 @@ Do not implement these capabilities as foundational dependencies.
 
 ---
 
-# Part XIV — Tool and Provider Integration
+# Tool and Provider Integration
 
-## 72. Purpose
+## Purpose
 
 The assistant must coordinate numerous established Minecraft tools.
 
@@ -1408,7 +1408,7 @@ A consistent integration approach can improve tool selection, execution, error r
 
 However, the project should avoid creating a comprehensive provider framework before simpler integrations are demonstrated.
 
-## 73. Initial Integration Approach
+## Initial Integration Approach
 
 Prefer straightforward adapters around existing tools.
 
@@ -1427,7 +1427,7 @@ Not every tool needs an adapter.
 
 A skill may invoke a documented CLI directly when that is sufficiently reliable.
 
-## 74. Capability Model
+## Capability Model
 
 Capabilities describe what the assistant can accomplish.
 
@@ -1451,7 +1451,7 @@ These identifiers are illustrative.
 
 A comprehensive capability taxonomy is not required before implementing useful operations.
 
-## 75. Provider Selection
+## Provider Selection
 
 Where multiple providers exist, selection should consider:
 
@@ -1467,7 +1467,7 @@ Where multiple providers exist, selection should consider:
 
 Preferred providers should guide decisions rather than prevent alternatives.
 
-## 76. Tool Registry
+## Tool Registry
 
 A lightweight tool registry may identify:
 
@@ -1485,7 +1485,7 @@ Initially, this information may reside in existing documentation, catalog record
 
 A separate registry service is unnecessary.
 
-## 77. Tool Installation
+## Tool Installation
 
 The assistant should detect missing dependencies and provide actionable installation guidance.
 
@@ -1493,7 +1493,7 @@ Automatically installing arbitrary tools should not be required.
 
 Where automatic installation is supported, use explicit approval, verified sources, and documented versions.
 
-## 78. CLI and MCP
+## CLI and MCP
 
 The shared CLI, `minecraft-assistant` ([ADR-0006](../decisions/ADR-0006-cli-name.md)), is the primary interface for deterministic functionality.
 
@@ -1523,15 +1523,15 @@ Additional rules:
 
 ---
 
-# Part XV — Testing and Compatibility Lab
+# Testing and Compatibility Lab
 
-## 79. Purpose
+## Purpose
 
 The assistant should establish actual compatibility evidence rather than rely solely on upstream metadata.
 
 A testing capability should support isolated Minecraft configurations and representative validation workflows.
 
-## 80. Initial Testing Scope
+## Initial Testing Scope
 
 The initial implementation should support:
 
@@ -1547,7 +1547,7 @@ The initial implementation should support:
 
 A comprehensive compatibility laboratory is not required initially.
 
-## 81. Future Compatibility Lab Capabilities
+## Future Compatibility Lab Capabilities
 
 Potential later capabilities:
 
@@ -1564,7 +1564,7 @@ Potential later capabilities:
 | Regression testing | Detect behavior changes |
 | Multi-version testing | Evaluate several Minecraft versions |
 
-## 82. Isolated Test Environments
+## Isolated Test Environments
 
 Tests must:
 
@@ -1578,7 +1578,7 @@ Tests must:
 
 Test environments must not automatically gain access to production worlds.
 
-## 83. Validation Evidence
+## Validation Evidence
 
 Validation evidence should identify:
 
@@ -1596,7 +1596,7 @@ Validation evidence should identify:
 
 Successful startup does not establish that every gameplay feature works.
 
-## 84. Evidence Ownership
+## Evidence Ownership
 
 Generally reusable compatibility findings may contribute to the core knowledge base or curated catalog.
 
@@ -1606,9 +1606,9 @@ A successful test must not automatically promote a project or pack to a universa
 
 ---
 
-# Part XVI — Backup and Recovery
+# Backup and Recovery
 
-## 85. Backup Responsibilities
+## Backup Responsibilities
 
 The assistant should coordinate existing backup systems rather than build a new backup engine.
 
@@ -1622,7 +1622,7 @@ Potential providers include:
 
 The framework describes backup requirements and verifies available recovery evidence.
 
-## 86. Backup Scope
+## Backup Scope
 
 Important assets include:
 
@@ -1640,7 +1640,7 @@ Important assets include:
 | Download caches | Usually optional |
 | Reproducible generated output | Usually optional |
 
-## 87. Application Consistency
+## Application Consistency
 
 World backups must account for Minecraft's active writes.
 
@@ -1655,7 +1655,7 @@ The selected approach must be appropriate for the server runtime and storage pro
 
 A filesystem snapshot does not automatically establish application consistency.
 
-## 88. Recovery Points
+## Recovery Points
 
 A recovery-point reference may identify:
 
@@ -1670,7 +1670,7 @@ A recovery-point reference may identify:
 
 The assistant should reference existing backup artifacts rather than unnecessarily duplicate them.
 
-## 89. Recovery Verification
+## Recovery Verification
 
 Backup creation and backup recoverability are distinct outcomes.
 
@@ -1683,7 +1683,7 @@ Where required, verify:
 - Compatibility with the required Minecraft runtime.
 - Successful restoration into an isolated environment.
 
-## 90. Rollback
+## Rollback
 
 A Minecraft software rollback may require restoring world data.
 
@@ -1691,7 +1691,7 @@ The system must not assume that an older runtime can safely open a world modifie
 
 Retain the previous runtime identities and the appropriate recovery point.
 
-## 91. Initial Backup Scope
+## Initial Backup Scope
 
 The initial implementation should provide:
 
@@ -1705,9 +1705,9 @@ A comprehensive backup scheduler, retention engine, and restoration service are 
 
 ---
 
-# Part XVII — Server Operations and Lifecycle Management
+# Server Operations and Lifecycle Management
 
-## 92. Operational Scope
+## Operational Scope
 
 Once a Minecraft environment has been deployed, it requires ongoing management.
 
@@ -1728,7 +1728,7 @@ Potential responsibilities include:
 - Troubleshooting.
 - Configuration drift detection.
 
-## 93. Existing Infrastructure Integration
+## Existing Infrastructure Integration
 
 The assistant should integrate with existing infrastructure and operational systems.
 
@@ -1744,7 +1744,7 @@ Examples:
 
 Do not require a Minecraft-specific monitoring platform when suitable infrastructure already exists.
 
-## 94. Operational Hooks
+## Operational Hooks
 
 Deployment Packs may declare operational requirements.
 
@@ -1761,7 +1761,7 @@ Potential hooks include:
 
 Hooks must refer to registered operations rather than arbitrary executable commands embedded in untrusted content.
 
-## 95. Drift Detection
+## Drift Detection
 
 Future drift detection may compare:
 
@@ -1777,7 +1777,7 @@ Drift should be reported before automatic reconciliation is attempted.
 
 Do not overwrite user-owned or runtime-owned configuration merely because it differs from generic defaults.
 
-## 96. Initial Operational Scope
+## Initial Operational Scope
 
 Initially prioritize:
 
@@ -1792,15 +1792,15 @@ Continuous fleet monitoring, scheduled operations, and automated production reco
 
 ---
 
-# Part XVIII — Agent Skills and Assistant Integration
+# Agent Skills and Assistant Integration
 
-## 97. Responsibility
+## Responsibility
 
 Agent Skills provide reusable procedures that connect the framework's knowledge, catalog, tools, and deployment capabilities.
 
 The existing Agent Skills design defines the detailed implementation.
 
-## 98. Ownership Awareness
+## Ownership Awareness
 
 Skills should be able to distinguish:
 
@@ -1818,7 +1818,7 @@ For example:
 - A family's protected world regions belong in its worlds repository.
 - An exported castle belongs in an external asset library when that capability exists.
 
-## 99. Agent Write Behavior
+## Agent Write Behavior
 
 The assistant should not automatically write all discovered information to the framework repository.
 
@@ -1838,7 +1838,7 @@ Default behavior should distinguish:
 
 Changes to shared recommendations should remain independently reviewable.
 
-## 100. Skill Availability
+## Skill Availability
 
 Skills should consume currently implemented tools.
 
@@ -1852,7 +1852,7 @@ The assistant should degrade gracefully when:
 - Required credentials are missing.
 - A particular runtime is unsupported.
 
-## 101. Avoid a Monolithic Assistant
+## Avoid a Monolithic Assistant
 
 The assistant should remain skill-driven.
 
@@ -1864,9 +1864,9 @@ Introduce specialized agents only when distinct permissions, isolation, independ
 
 ---
 
-# Part XIX — Security, Privacy, and Operational Boundaries
+# Security, Privacy, and Operational Boundaries
 
-## 102. Data Privacy
+## Data Privacy
 
 Personal Minecraft information may include:
 
@@ -1882,7 +1882,7 @@ Personal Minecraft information may include:
 
 Such information should not automatically become part of shared knowledge, public releases, or external libraries.
 
-## 103. Secret Management
+## Secret Management
 
 Credentials must remain outside committed assistant and worlds-repository files.
 
@@ -1898,7 +1898,7 @@ Examples:
 
 Secrets must not appear in generated reports, public releases, or logs.
 
-## 104. Content Trust
+## Content Trust
 
 Treat external content as untrusted until appropriately reviewed.
 
@@ -1917,7 +1917,7 @@ This includes:
 
 Declarative content must not implicitly grant execution authority.
 
-## 105. Operational Authorization
+## Operational Authorization
 
 Separate:
 
@@ -1935,7 +1935,7 @@ A skill's instructions do not constitute authorization.
 
 Critical restrictions must be enforced independently where applicable.
 
-## 106. Filesystem Boundaries
+## Filesystem Boundaries
 
 The assistant should restrict operations to approved locations.
 
@@ -1950,7 +1950,7 @@ Validate:
 
 Do not allow untrusted pack definitions to introduce arbitrary host filesystem access.
 
-## 107. Protection of Persistent Data
+## Protection of Persistent Data
 
 Never treat the following as ordinary disposable build artifacts:
 
@@ -1964,9 +1964,9 @@ Destructive operations require explicit authorization and appropriate recovery e
 
 ---
 
-# Part XX — Cross-Cutting Verification and Observability
+# Cross-Cutting Verification and Observability
 
-## 108. Verification Principles
+## Verification Principles
 
 Every significant operation should identify:
 
@@ -1979,7 +1979,7 @@ Every significant operation should identify:
 
 Prefer tool-generated evidence over unsupported natural-language assertions.
 
-## 109. Common Operation Records
+## Common Operation Records
 
 Where useful, operation records may include:
 
@@ -2000,7 +2000,7 @@ Initially, structured JSON or YAML reports are sufficient.
 
 Do not require a centralized event-processing system.
 
-## 110. Observability Integration
+## Observability Integration
 
 Operational telemetry should integrate with existing systems.
 
@@ -2017,9 +2017,9 @@ Do not build a separate observability platform.
 
 ---
 
-# Part XXI — Consolidated Domain Model
+# Consolidated Domain Model
 
-## 111. Primary Entities
+## Primary Entities
 
 | Entity | Meaning | Primary Owner |
 |---|---|---|
@@ -2043,7 +2043,7 @@ Do not build a separate observability platform.
 | Provider | Concrete capability implementation | Framework or external integration |
 | Asset | Reusable Minecraft creation | Future external asset library |
 
-## 112. Entity Relationships
+## Entity Relationships
 
 ```text
 Core Knowledge
@@ -2090,7 +2090,7 @@ Not every modpack requires a server.
 
 Not every assistant operation requires a worlds repository.
 
-## 113. Data Ownership Summary
+## Data Ownership Summary
 
 | Data | Authoritative Location |
 |---|---|
@@ -2112,11 +2112,11 @@ Not every assistant operation requires a worlds repository.
 
 ---
 
-# Part XXII — Scope
+# Scope
 
 Delivery scope, milestones, and classification are maintained only in [roadmap.md](../roadmap.md) ([ADR-0007](../decisions/ADR-0007-single-roadmap.md)). Sections titled "Initial …" elsewhere in this document describe the minimum shape of a capability once it is implemented; the roadmap decides when. The advanced future capabilities below are recorded here so that the architecture does not preclude them.
 
-## 114. Advanced Future Capabilities
+## Advanced Future Capabilities
 
 The following are explicitly outside current implementation scope:
 
@@ -2136,7 +2136,7 @@ These features should remain optional and independently maintainable.
 
 Do not create extensive scaffolding for them.
 
-## 115. Anti-Scope
+## Anti-Scope
 
 The implementation agent must not interpret the complete architectural vision as a requirement to implement every component.
 
@@ -2157,9 +2157,9 @@ In particular, do not initially create:
 
 ---
 
-# Part XXIII — Testing and Acceptance Criteria
+# Testing and Acceptance Criteria
 
-## 116. Architecture Acceptance Scenarios
+## Architecture Acceptance Scenarios
 
 ### Scenario A — Assistant Without a Worlds Repository
 
@@ -2210,7 +2210,7 @@ The world is never treated as disposable data.
 
 Additional pack directories and future asset libraries can be referenced without restructuring the assistant or the worlds repository.
 
-## 117. Cross-Cutting Tests
+## Cross-Cutting Tests
 
 Relevant tests should verify:
 
@@ -2228,19 +2228,19 @@ Relevant tests should verify:
 - Graceful handling of unavailable optional tools.
 - Correct reporting of untested functionality.
 
-The MVP Definition of Done is maintained in [roadmap.md §2.4](../roadmap.md#24-definition-of-done).
+The MVP Definition of Done is maintained in [roadmap.md Definition of Done](../roadmap.md#definition-of-done).
 
 ---
 
-# Part XXIV — Implementation Agent Instructions
+# Implementation Agent Instructions
 
-Instructions for implementation agents are maintained in [design/directive.md](directive.md). Open investigations are tracked in [roadmap.md §4](../roadmap.md#4-open-decisions-and-investigations).
+Instructions for implementation agents are maintained in [design/directive.md](directive.md). Open investigations are tracked in [roadmap.md Open Decisions and Investigations](../roadmap.md#open-decisions-and-investigations).
 
 ---
 
-# Part XXV — Architectural Decisions Summary
+# Architectural Decisions Summary
 
-## 118. Consolidated Decisions
+## Consolidated Decisions
 
 Decisions made since this architecture was drafted are recorded individually in [decisions/](../decisions/README.md). They take precedence over this table where the two overlap.
 
@@ -2273,7 +2273,7 @@ The architectural direction below remains in force:
 | Security | Independent enforcement |
 | Architecture evolution | Driven by demonstrated requirements |
 
-## 119. Relationship Between Design Documents
+## Relationship Between Design Documents
 
 ```text
 docs/
@@ -2290,7 +2290,7 @@ docs/
 
 Each document links to the others instead of repeating them ([ADR-0007](../decisions/ADR-0007-single-roadmap.md)).
 
-## 120. Final Architectural Recommendation
+## Final Architectural Recommendation
 
 Build a portable Minecraft management framework with reusable knowledge, structured software management, Deployment Packs, Agent Skills, and integration with established tools.
 
@@ -2316,9 +2316,9 @@ The long-term architecture should remain extensible, but the initial implementat
 
 ---
 
-# Part XXVI — Design Limitations
+# Design Limitations
 
-## 121. Limitations and Assumptions
+## Limitations and Assumptions
 
 This document is a proposed umbrella architecture. It has been reconciled with the two-repository model, but the following remain true:
 

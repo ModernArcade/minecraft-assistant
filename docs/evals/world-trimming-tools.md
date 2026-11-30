@@ -4,7 +4,7 @@
 **Status:** Evaluation — dated snapshot, findings as of 2026-11-30 (not updated as implementation proceeds; see [ADR-0012](../decisions/ADR-0012-living-designs-dated-evals.md))  
 **Delivery scope:** [roadmap.md](../roadmap.md) · **Decisions:** [decisions/](../decisions/README.md)
 
-## 1. Overview
+## Overview
 
 Minecraft worlds accumulate generated terrain as players explore, travel between locations, and pre-generate chunks. Over time, this can result in substantial amounts of world data that provide little or no value to players.
 
@@ -38,7 +38,7 @@ This evaluation prioritizes:
 - Project maturity and maintainability.
 - Independence from subscriptions and commercial services.
 
-## 2. Tool Comparison
+## Tool Comparison
 
 | Tool | License / Cost | CLI / API | Java | Bedrock | Recommendation |
 |---|---|---|---|---|---|
@@ -67,9 +67,9 @@ This evaluation prioritizes:
 | Experimental storage optimization | Minecraft World Trimmer |
 | Experimental unified toolkit | MCToolKit |
 
-## 3. Individual Tool Evaluations
+## Individual Tool Evaluations
 
-### 3.1. MCA Selector
+### MCA Selector
 
 **Recommendation: Preferred default for Java Edition**
 
@@ -201,7 +201,7 @@ It should be the standard trimming tool for Java Edition worlds.
 
 ---
 
-### 3.2. Chunker
+### Chunker
 
 **Recommendation: Preferred conversion-integrated pruning tool**
 
@@ -282,7 +282,7 @@ For Bedrock-only trimming, the preservation implications of a Chunker round trip
 
 ---
 
-### 3.3. Chunky
+### Chunky
 
 **Recommendation: Preferred server-side trimming and terrain-management tool**
 
@@ -367,7 +367,7 @@ Use Chunky for server-side geographical maintenance and MCA Selector for offline
 
 ---
 
-### 3.4. Amulet Core
+### Amulet Core
 
 **Recommendation: Preferred framework for custom world-management tooling**
 
@@ -449,7 +449,7 @@ It is particularly interesting for developing cross-edition automation, but its 
 
 ---
 
-### 3.5. FoxyNoTail MCBE Prune Tool
+### FoxyNoTail MCBE Prune Tool
 
 **Recommendation: Legacy Bedrock-specific trimming option**
 
@@ -504,7 +504,7 @@ However, it should not be selected as the default for modern Linux-based automat
 
 ---
 
-### 3.6. MCToolKit
+### MCToolKit
 
 **Recommendation: Experimental unified world-management toolkit**
 
@@ -591,7 +591,7 @@ It should remain experimental until its reliability has been independently estab
 
 ---
 
-### 3.7. Minecraft World Trimmer
+### Minecraft World Trimmer
 
 **Recommendation: Experimental bulk storage optimization**
 
@@ -682,7 +682,7 @@ Its limited documented compatibility and aggressive deletion behavior prevent it
 
 ---
 
-### 3.8. WorldBridge
+### WorldBridge
 
 **Recommendation: Emerging cross-edition world-management alternative**
 
@@ -735,7 +735,7 @@ It should not yet replace established tools for routine production trimming.
 
 ---
 
-### 3.9. Universal Minecraft Tool
+### Universal Minecraft Tool
 
 **Recommendation: Commercial fallback**
 
@@ -785,7 +785,7 @@ Universal Minecraft Tool is not recommended as the standard tool for automated o
 
 It may be worth considering for a one-time migration or trimming operation when free alternatives cannot process a particular world.
 
-## 4. Chunk-Selection Capability Comparison
+## Chunk-Selection Capability Comparison
 
 Not all trimming tools provide the same level of control.
 
@@ -809,11 +809,11 @@ MCA Selector provides the most comprehensive established filtering capabilities 
 
 Amulet Core offers greater theoretical flexibility but requires implementing and validating those capabilities independently.
 
-## 5. World Storage Architecture
+## World Storage Architecture
 
 Understanding Minecraft's storage model is important when performing destructive operations.
 
-### 5.1. Java Edition
+### Java Edition
 
 Java Edition primarily uses Anvil region files.
 
@@ -854,7 +854,7 @@ A world-trimming tool must account for associated entity and point-of-interest r
 
 Deleting entire `.mca` files manually is generally discouraged because it removes up to 1,024 chunks at once and may leave associated data behind.
 
-### 5.2. Bedrock Edition
+### Bedrock Edition
 
 Bedrock Edition primarily uses a Minecraft-specific LevelDB database.
 
@@ -888,9 +888,9 @@ A compatible Bedrock pruning tool must remove relevant records while maintaining
 
 Database compaction may also be necessary to reclaim physical disk space following logical deletion.
 
-## 6. World-Trimming Strategies
+## World-Trimming Strategies
 
-### 6.1. Coordinate-Based Trimming
+### Coordinate-Based Trimming
 
 Retain chunks within explicitly defined geographical boundaries.
 
@@ -921,7 +921,7 @@ Delete:
 
 **Recommended use:** Initial world migration and bounded multiplayer servers.
 
-### 6.2. Activity-Based Trimming
+### Activity-Based Trimming
 
 Identify chunks with minimal recorded player activity.
 
@@ -948,7 +948,7 @@ InhabitedTime < 6000
 
 **Recommended use:** Candidate identification, combined with protected-region rules.
 
-### 6.3. Content-Based Trimming
+### Content-Based Trimming
 
 Identify chunks using blocks, structures, entities, or other world contents.
 
@@ -978,7 +978,7 @@ Example indicators of possible development:
 
 **Recommended use:** Additional protection layer rather than an exclusive deletion criterion.
 
-### 6.4. Timestamp-Based Trimming
+### Timestamp-Based Trimming
 
 Identify chunks that have not been updated within a specified period.
 
@@ -997,7 +997,7 @@ Identify chunks that have not been updated within a specified period.
 
 **Recommended use:** Supplemental candidate-identification heuristic.
 
-### 6.5. World-Border Trimming
+### World-Border Trimming
 
 Remove chunks outside an established server world boundary.
 
@@ -1016,7 +1016,7 @@ Remove chunks outside an established server world boundary.
 
 **Recommended tools:** Chunky or MCA Selector.
 
-### 6.6. Dimension Reset
+### Dimension Reset
 
 Remove all generated terrain in a selected dimension.
 
@@ -1030,7 +1030,7 @@ A dimension reset must account for associated entity data, points of interest, p
 
 **Recommended use:** Dimensions with no important player-created infrastructure.
 
-### 6.7. Hybrid Policy-Based Trimming
+### Hybrid Policy-Based Trimming
 
 Combine explicit geographical protection with multiple indicators of unnecessary terrain.
 
@@ -1052,7 +1052,7 @@ This approach combines deterministic safety boundaries with data-driven selectio
 
 **Recommended use:** Mature, automated world-maintenance workflows.
 
-## 7. Protected Regions and Retention Buffers
+## Protected Regions and Retention Buffers
 
 World-trimming policies should explicitly define locations that must never be removed.
 
@@ -1097,7 +1097,7 @@ A chunk that satisfies an activity-based or timestamp-based deletion rule must s
 
 When converting block coordinates to chunk coordinates, use mathematical floor division rather than truncation toward zero. This is especially important for negative coordinates.
 
-## 8. Terrain Regeneration and World Compatibility
+## Terrain Regeneration and World Compatibility
 
 Deleting chunks does not permanently prevent terrain from existing in those locations.
 
@@ -1125,7 +1125,7 @@ A 4,096-block square world has a border size of 4,096 blocks, not a radius of 4,
 
 World-border settings and trimming boundaries should use the same coordinate center and clearly distinguish radius from diameter.
 
-## 9. Storage Optimization Considerations
+## Storage Optimization Considerations
 
 World trimming reduces the amount of retained terrain data, but physical storage savings depend on the underlying storage format and filesystem.
 
@@ -1152,7 +1152,7 @@ When Minecraft worlds are stored on ZFS:
 
 ZFS snapshots provide convenient rollback but should not replace independent backups.
 
-## 10. Recommended Operational Workflow
+## Recommended Operational Workflow
 
 The preferred approach separates retention planning from destructive execution.
 
@@ -1216,7 +1216,7 @@ For server-side tools such as Chunky, use a maintenance window, prevent player a
 11. Restart and validate the intended Minecraft server before restoring player access.
 12. Require explicit approval for significant destructive operations.
 
-## 11. Automated Retention Policies
+## Automated Retention Policies
 
 A mature world-management system should separate retention policies from the implementation of the trimming tool.
 
@@ -1313,7 +1313,7 @@ A retention-policy engine should:
 
 A chunk should only be removed when it is eligible for deletion and no higher-priority protection rule applies.
 
-## 12. Automation Architecture
+## Automation Architecture
 
 A provider-based architecture can support multiple trimming tools without binding the entire world-management workflow to a single implementation.
 
@@ -1366,12 +1366,12 @@ For example, if a retention policy requires block-content filtering and the sele
 | Validate | Verify the resulting world |
 | Rollback | Restore a pre-operation backup |
 
-## 13. Repository Placement
+## Repository Placement
 
 An earlier draft proposed a separate `minecraft-world-tools/` repository here. It is superseded by the two-repository model ([ADR-0002](../decisions/ADR-0002-two-repositories.md)):
 
-- **`minecraft-assistant`** holds provider implementations, automation scripts (inspect, plan, apply, compact, validate, rollback), validation logic, the world-trimming skill, default policies and knowledge. See [architecture §23](../design/system-architecture.md#23-implementation-structure).
-- **The user's worlds repository** holds per-world configuration, retention policies, protected-region definitions, selection manifests and operation summaries. See [architecture §24](../design/system-architecture.md#24-worlds-repository-contract).
+- **`minecraft-assistant`** holds provider implementations, automation scripts (inspect, plan, apply, compact, validate, rollback), validation logic, the world-trimming skill, default policies and knowledge. See [architecture: Implementation Structure](../design/system-architecture.md#implementation-structure).
+- **The user's worlds repository** holds per-world configuration, retention policies, protected-region definitions, selection manifests and operation summaries. See [architecture: Worlds Repository Contract](../design/system-architecture.md#worlds-repository-contract).
 
 The classification below still applies; version-controlled data is split between the two repositories as described above.
 
@@ -1395,7 +1395,7 @@ The classification below still applies; version-controlled data is split between
 - Temporary working copies.
 - Archived worlds.
 
-## 14. Validation Checklist
+## Validation Checklist
 
 ### Pre-Trimming Validation
 
@@ -1432,7 +1432,7 @@ The classification below still applies; version-controlled data is split between
 - [ ] World-border configuration remains correct.
 - [ ] Final storage consumption is recorded.
 
-## 15. Operational Metrics
+## Operational Metrics
 
 World-maintenance operations should generate measurable results.
 
@@ -1469,7 +1469,7 @@ Example:
 
 Actual physical storage savings may differ because of compression, snapshots, and filesystem allocation behavior.
 
-## 16. Recommended Technology Stack
+## Recommended Technology Stack
 
 | Responsibility | Preferred Tool |
 |---|---|
@@ -1490,7 +1490,7 @@ Actual physical storage savings may differ because of compression, snapshots, an
 | World visualization | MCA Selector or existing map-rendering tools |
 | Final validation | Target Minecraft server |
 
-## 17. Final Recommendation
+## Final Recommendation
 
 ### Adopt
 
@@ -1567,7 +1567,7 @@ Management and Pre-generation
 
 This combination provides a strong foundation using established, locally executable, open-source software without requiring subscriptions.
 
-## 18. References
+## References
 
 ### MCA Selector
 
@@ -1617,7 +1617,7 @@ This combination provides a strong foundation using established, locally executa
 - https://www.universalminecrafttool.com/
 - https://www.universalminecrafttool.com/guides/pruner/how-to-prune-minecraft-world
 
-## 19. Evaluation Limitations
+## Evaluation Limitations
 
 This evaluation is based on upstream source repositories, published documentation, licensing information, and documented functionality.
 
