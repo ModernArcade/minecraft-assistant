@@ -35,7 +35,7 @@ The system should be useful to both human administrators and AI agents.
 
 The assistant must distinguish between generally reusable functionality and information belonging to individual users, families, communities, and infrastructure environments.
 
-The assistant should contain portable capabilities, general knowledge, curated recommendations, and reusable examples.
+The assistant should contain portable capabilities, general knowledge, and curated recommendations. Reusable example content lives in a starter worlds repository ([ADR-0021](../decisions/ADR-0021-starter-worlds-repository.md), draft).
 
 Personal configurations, deployment instances, world inventories, operational records, and persistent Minecraft assets should be independently maintainable.
 
@@ -492,8 +492,6 @@ minecraft-assistant/
 ├── catalog/            # curated project YAML + taxonomy
 ├── knowledge/          # Markdown knowledge base
 ├── skills/             # canonical Agent Skills (SKILL.md folders)
-├── examples/
-│   └── minecraft-worlds/   # reference worlds repository: bundled reference definitions and test fixture
 ├── docs/               # architecture, designs, evaluations, roadmap
 └── tests/
 ```
@@ -795,7 +793,7 @@ It must not silently become a universal recommendation.
 
 Managed modpacks may reside in:
 
-- The assistant for reusable examples.
+- The starter worlds repository for reusable examples ([ADR-0021](../decisions/ADR-0021-starter-worlds-repository.md), draft).
 - The worlds repository for a user's own modpacks.
 
 Use packwiz as the preferred authoritative format.
@@ -2560,7 +2558,7 @@ Keep personal Minecraft information independently owned.
 
 Allow the assistant to consume Deployment Packs and other content from the worlds repository without requiring that content to be bundled into the project.
 
-Provide a small, useful collection of shared examples rather than attempting to maintain every possible Minecraft environment.
+Provide a small, useful collection of shared examples, in the starter worlds repository, rather than attempting to maintain every possible Minecraft environment.
 
 Keep personal configuration and content in the user's worlds repository.
 

@@ -504,7 +504,7 @@ Mod management follows the two-repository model ([ADR-0002](../decisions/ADR-000
 | Generated JSON Schema for catalog records | `minecraft-assistant`, under `schemas/` |
 | General findings and evaluations of mods and modpacks | `minecraft-assistant`, under `knowledge/` |
 | Mod-management Agent Skills | `minecraft-assistant`, under `skills/` |
-| Reusable example packwiz modpacks | `minecraft-assistant`, in the bundled reference worlds repository (`examples/minecraft-worlds/`) |
+| Reusable example packwiz modpacks | The starter worlds repository, a worlds repository people start from ([ADR-0021](../decisions/ADR-0021-starter-worlds-repository.md), draft) |
 | A user's packwiz modpacks | Worlds repository, one pack per server (`servers/<id>/pack/`) |
 | Server-side mod configuration | Worlds repository (`servers/<id>/config/`) |
 | Personal catalog additions, personal recommendations, personal collections, and private compatibility findings | Worlds repository ([architecture: Shared and Personal Catalogs](system-architecture.md#shared-and-personal-catalogs)) |
@@ -518,7 +518,7 @@ Three kinds of modpack content must not become interchangeable:
 
 - Written modpack evaluations, in the assistant's knowledge base.
 - Catalog records describing third-party modpacks, in the assistant's `catalog/`.
-- Actual maintained packwiz modpacks, in the worlds repository (or as bundled examples).
+- Actual maintained packwiz modpacks, in the worlds repository (or, as examples, in the starter worlds repository).
 
 Additional pack directories and shared libraries beyond the single worlds repository are a later extension ([roadmap: Later extensions](../roadmap.md#later-extensions)).
 
@@ -1685,7 +1685,7 @@ Do not duplicate the full packwiz manifest structure in the local project catalo
 
 ## Managed Modpack Organization
 
-A user's managed modpacks live in the worlds repository, one packwiz pack per server; reusable examples live in the assistant's bundled reference worlds repository ([Repository Placement](#repository-placement), [architecture: Managed Modpacks](system-architecture.md#managed-modpacks)). The location of each pack is set by the [worlds repository contract](system-architecture.md#worlds-repository-contract) (draft: [ADR-0009](../decisions/ADR-0009-worlds-repository-layout.md)).
+A user's managed modpacks live in the worlds repository, one packwiz pack per server; reusable examples live in the starter worlds repository ([Repository Placement](#repository-placement), [architecture: Managed Modpacks](system-architecture.md#managed-modpacks)). The location of each pack is set by the [worlds repository contract](system-architecture.md#worlds-repository-contract) (draft: [ADR-0009](../decisions/ADR-0009-worlds-repository-layout.md)).
 
 Inside a pack, the file structure follows packwiz conventions. For example:
 
