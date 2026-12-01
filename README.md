@@ -10,14 +10,14 @@ The assistant holds the intelligence and the tooling. Your own world records, st
 
 Every job works on a copy of your world and ends with a check on a real Minecraft server. Your agent guides you through each step, in plain language.
 
-- [x] Convert Bedrock worlds to Java. [Docs](knowledge/world-conversion.md)
+- [x] [Convert Bedrock worlds](knowledge/world-conversion.md) to Java.
   - [x] See what won't survive, before you convert.
   - [x] Holes and lost items caught and fixed.
-- [x] Trim worlds, keeping your bases. [Docs](knowledge/world-trimming.md)
+- [x] [Trim worlds](knowledge/world-trimming.md), keeping your bases.
 - [x] Check any world loads cleanly.
-- [x] Move builds between worlds, and save them to share. [Docs](knowledge/structure-copying.md)
+- [x] [Move builds](knowledge/structure-copying.md) between worlds, and save them to share.
 - [x] Back up worlds you can trust.
-- [x] Find out what's wrong: holes in the ground, and items Java would delete. [Docs](knowledge/debugging-in-game.md)
+- [x] Find out what's wrong: [holes in the ground](knowledge/debugging-in-game.md), and items Java would delete.
 - [ ] Repair broken worlds.
 - [ ] Manage all your servers and modpacks in one place.
 
