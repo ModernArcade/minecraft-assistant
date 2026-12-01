@@ -27,7 +27,8 @@ The maintainer tests this tool on their own worlds and machines, so their detail
 - Public, general-purpose references any project might cite, such as clig.dev or the `LumaStack/luma-catalog-prototype` policies this project follows.
 - Generic use cases written as such: "a family server", "a household with several players".
 - Placeholders: `you` and `someone` for people; `family-survival` and `creative-build` for worlds and servers; `~/minecraft-worlds` for a worlds repository; `/Users/you` when an absolute path is unavoidable; `example.com` for hosts.
-- Aggregate results without their data: "converted a real Bedrock world: 1,842 entities before, 1,790 after" is fine. The world's name, location, and the entity list are not.
+- Test results that could be about any world: statistics, counts, and the test world's version. "Converted a real Bedrock 1.20 world: 1,842 entities before, 1,790 after" and "in one test world, about 80% of villagers kept their trades" are fine.
+- Not details specific to a maintainer's world, which could identify it or tell what it holds: mob names, its builds, where things are, or what a particular world contains ("one world has a sheep named Woolly in a pen by spawn"). The world's name, location, and entity list are never allowed.
 
 **When in doubt, ask the maintainer.** If you can't tell whether something describes the maintainer, ask before writing it anywhere.
 
