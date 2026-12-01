@@ -33,8 +33,12 @@ date, read what changed and tell the user how it affects these steps
   refuses; don't work around it.
 - **Every operation works on copies.** The CLI never writes to a source
   world. Don't suggest editing world files by hand.
-- **Don't accept the Minecraft EULA for the user.** `--accept-eula` is the
-  user's decision. Ask before adding it.
+- **Don't accept the Minecraft EULA for the user.** Servers need it
+  (https://aka.ms/MinecraftEULA). Ask once. When the user accepts, add
+  `minecraft_eula: accepted` to their settings file
+  ([install guide: Save your settings](../../docs/install.md#save-your-settings)),
+  so they aren't asked again. Use `--accept-eula` only when they'd rather
+  accept for a single run.
 
 ## Commands
 
@@ -44,11 +48,11 @@ date, read what changed and tell the user how it affects these steps
 | Archive it with checksums | `minecraft-assistant world snapshot <path> --output <dir>` |
 | Check an archive | `minecraft-assistant world verify <archive>` |
 | Working copy | `minecraft-assistant world copy <path> --output <dir>` |
-| Does it load? | `minecraft-assistant world test <path> --accept-eula` |
+| Does it load? | `minecraft-assistant world test <path>` |
 | Record it in the worlds repository | `minecraft-assistant world add <path> --id <id>` |
-| Bedrock → Java | `minecraft-assistant world convert <path> --output <dir> --minecraft <version> --snapshot-dir <dir> --accept-eula` |
+| Bedrock → Java | `minecraft-assistant world convert <path> --output <dir> --minecraft <version> --snapshot-dir <dir>` |
 | Items Java would delete | `minecraft-assistant world items check <path>` |
-| Replace the obvious ones, in a copy | `minecraft-assistant world items fix <path> --output <dir> --snapshot-dir <dir> --accept-eula` |
+| Replace the obvious ones, in a copy | `minecraft-assistant world items fix <path> --output <dir> --snapshot-dir <dir>` |
 | What's stored around a spot (holes, odd chunks) | `minecraft-assistant world chunks <path> --at <x> <z>` |
 | Which mobs survived a conversion | `minecraft-assistant world entities compare <source> <converted>` |
 

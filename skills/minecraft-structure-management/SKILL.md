@@ -22,8 +22,12 @@ its **Upstream** links for WorldEdit releases newer than its **Checked** date
   refuses modded worlds, because a server without those mods would delete
   their blocks. Don't suggest working around this.
 - **Stop any server running either world.**
-- **Don't accept the Minecraft EULA for the user.** It's their choice, made
-  with `--accept-eula` or in the settings file.
+- **Don't accept the Minecraft EULA for the user.** Servers need it
+  (https://aka.ms/MinecraftEULA). Ask once. When the user accepts, add
+  `minecraft_eula: accepted` to their settings file
+  ([install guide: Save your settings](../../docs/install.md#save-your-settings)),
+  so they aren't asked again. Use `--accept-eula` only when they'd rather
+  accept for a single run.
 - The workbench needs the user's Minecraft username, given with `--op` or as
   `minecraft_player` in the settings file, and a normal Java client at the
   same version as the world. Suggest the optional WorldEdit CUI client mod

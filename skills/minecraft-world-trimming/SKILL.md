@@ -23,8 +23,12 @@ and each command's `--help` before using a flag.
   no undo.
 - **Make sure a verified snapshot of the original exists** before anything is
   deleted.
-- **Don't accept the Minecraft EULA for the user.** The load test needs it,
-  through `--accept-eula` or the settings file.
+- **Don't accept the Minecraft EULA for the user.** Servers need it
+  (https://aka.ms/MinecraftEULA). Ask once. When the user accepts, add
+  `minecraft_eula: accepted` to their settings file
+  ([install guide: Save your settings](../../docs/install.md#save-your-settings)),
+  so they aren't asked again. Use `--accept-eula` only when they'd rather
+  accept for a single run.
 
 ## Decide what to keep
 
