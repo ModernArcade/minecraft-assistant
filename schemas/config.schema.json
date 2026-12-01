@@ -72,6 +72,19 @@
       "description": "Shared WorldEdit schematics; defaults to structures/ in the worlds repository",
       "title": "Schematics Dir"
     },
+    "scratch_dir": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Disposable work kept until you delete it; defaults to scratch/ in the tool's cache",
+      "title": "Scratch Dir"
+    },
     "storage": {
       "anyOf": [
         {

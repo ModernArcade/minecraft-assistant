@@ -556,13 +556,40 @@ tmp_dir: /Volumes/scratch             # flag --tmp-dir
 minecraft_eula: accepted              # instead of --accept-eula on every command
 minecraft_player: you                 # made operator on workbench servers; flag --op
 schematics_dir: ~/minecraft/schematics  # shared WorldEdit schematics; default structures/ in the worlds repository
+scratch_dir: ~/scratch/minecraft-assistant  # disposable work kept until you delete it; default scratch/ in the tool's cache
 
 trim:
   min_inhabited_minutes: 5            # keep chunks players spent at least this long near; 0 turns the rule off
   buffer_blocks: 32                   # buffer around protected areas that don't set their own
 ```
 
-Every setting is optional. Unknown settings are rejected, so a typo can't pass silently. Everything has a default except the storage root, which is needed only to record a world's location, and EULA acceptance, which only the user can give. 
+Every setting is optional. Unknown settings are rejected, so a typo can't pass silently. Everything has a default except the storage root, which is needed only to record a world's location, and EULA acceptance, which only the user can give.
+
+`tmp_dir` holds files a command deletes before it finishes. `scratch_dir` holds disposable work the user keeps until they delete it, such as test conversions, workbench copies made to try things out, and test schematics. It defaults to `scratch/` in the tool's cache (`$XDG_CACHE_HOME/minecraft-assistant`, or `MINECRAFT_ASSISTANT_CACHE`), and skills put such work there instead of asking where it goes.
+
+`minecraft-assistant config show` lists every setting the file accepts, resolved as commands resolve it (without flags, since it has none), and where each value comes from. The output was signed off by the owner (ADR-0016).
+
+```json
+// config show --json
+{
+  "file": "/Users/you/.config/minecraft-assistant/config.yaml",
+  "file_exists": true,
+  "settings": {
+    "worlds": { "value": "/Users/you/minecraft-worlds", "source": "environment" },
+    "storage": { "value": null, "source": "unset" },
+    "tmp_dir": { "value": null, "source": "default", "note": "the system's temporary folder" },
+    "scratch_dir": { "value": "/Users/you/scratch/minecraft-assistant", "source": "file" },
+    "trim.buffer_blocks": { "value": 32, "source": "default" }
+  }
+}
+```
+
+- `file`: the settings file in use; `file_exists` says whether it is there.
+- `settings`: every setting the file accepts, keyed by its name, with nested ones dotted.
+- `value`: the resolved value, paths expanded. `null` when unset, or when the default depends on where a command runs.
+- `source`: `environment`, `file`, `default`, or `unset`.
+- `note`: what the default is, when `value` is `null` but a default applies.
+
 ## Read and Write Behavior
 
 | Location | Normal Write Behavior |

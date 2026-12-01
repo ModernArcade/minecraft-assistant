@@ -23,6 +23,9 @@ and each command's `--help` before using a flag.
   no undo.
 - **Make sure a verified snapshot of the original exists** before anything is
   deleted.
+- **Put disposable work in the scratch folder:** test conversions,
+  workbench copies made to try something, test schematics. `minecraft-assistant
+  config show` gives it as `scratch_dir`. Don't ask where such work should go.
 - **Don't accept the Minecraft EULA for the user.** Servers need it
   (https://aka.ms/MinecraftEULA). Ask once. When the user accepts, add
   `minecraft_eula: accepted` to their settings file

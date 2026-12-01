@@ -36,9 +36,10 @@ worlds: ~/minecraft-worlds            # your worlds repository
 storage: ~/minecraft/worlds           # the folder holding your world files
 minecraft_player: YourMinecraftName   # made operator on workbench servers
 minecraft_eula: accepted              # you accept https://aka.ms/MinecraftEULA
+scratch_dir: ~/scratch/minecraft-assistant  # where test runs and other disposable work go
 ```
 
-Command-line flags always win over environment variables, which win over this file.
+Command-line flags always win over environment variables, which win over this file. See every setting, and where its value comes from, with `minecraft-assistant config show`.
 
 ## Add the skills to Claude Code
 

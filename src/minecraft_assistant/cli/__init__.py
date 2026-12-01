@@ -12,7 +12,7 @@ from importlib.metadata import version
 
 import click
 
-from minecraft_assistant.cli import world, worlds
+from minecraft_assistant.cli import config, world, worlds
 from minecraft_assistant.cli.base import HelpGroup
 from minecraft_assistant.cli.output import EXIT_CANNOT_RUN, EXIT_OK, Refusal, block
 
@@ -25,6 +25,7 @@ USAGE
 CORE COMMANDS
   world       Inspect Minecraft worlds without changing them
   worlds      Work with the worlds repository that holds your Minecraft content
+  config      Show your settings and where each one comes from
 
 FLAGS
   -h, --help  Show help for a command
@@ -50,6 +51,7 @@ def cli() -> None:
 
 cli.add_command(world.group)
 cli.add_command(worlds.group)
+cli.add_command(config.group)
 
 
 def run(argv: Sequence[str] | None = None) -> int:

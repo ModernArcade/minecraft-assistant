@@ -48,6 +48,9 @@ class Settings(BaseModel):
     schematics_dir: str | None = Field(
         default=None, description="Shared WorldEdit schematics; defaults to structures/ in the worlds repository"
     )
+    scratch_dir: str | None = Field(
+        default=None, description="Disposable work kept until you delete it; defaults to scratch/ in the tool's cache"
+    )
     trim: TrimSettings = Field(default_factory=TrimSettings)
 
     def path(self, value: str | None) -> Path | None:

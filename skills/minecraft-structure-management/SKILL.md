@@ -22,6 +22,9 @@ its **Upstream** links for WorldEdit releases newer than its **Checked** date
   refuses modded worlds, because a server without those mods would delete
   their blocks. Don't suggest working around this.
 - **Stop any server running either world.**
+- **Put disposable work in the scratch folder:** test conversions,
+  workbench copies made to try something, test schematics. `minecraft-assistant
+  config show` gives it as `scratch_dir`. Don't ask where such work should go.
 - **Don't accept the Minecraft EULA for the user.** Servers need it
   (https://aka.ms/MinecraftEULA). Ask once. When the user accepts, add
   `minecraft_eula: accepted` to their settings file

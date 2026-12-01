@@ -33,6 +33,9 @@ date, read what changed and tell the user how it affects these steps
   refuses; don't work around it.
 - **Every operation works on copies.** The CLI never writes to a source
   world. Don't suggest editing world files by hand.
+- **Put disposable work in the scratch folder:** test conversions,
+  workbench copies made to try something, test schematics. `minecraft-assistant
+  config show` gives it as `scratch_dir`. Don't ask where such work should go.
 - **Don't accept the Minecraft EULA for the user.** Servers need it
   (https://aka.ms/MinecraftEULA). Ask once. When the user accepts, add
   `minecraft_eula: accepted` to their settings file
@@ -54,6 +57,7 @@ date, read what changed and tell the user how it affects these steps
 | Items Java would delete | `minecraft-assistant world items check <path>` |
 | Replace the obvious ones, in a copy | `minecraft-assistant world items fix <path> --output <dir> --snapshot-dir <dir>` |
 | What's stored around a spot (holes, odd chunks) | `minecraft-assistant world chunks <path> --at <x> <z>` |
+| Settings, and where each comes from | `minecraft-assistant config show` |
 | Which mobs survived a conversion | `minecraft-assistant world entities compare <source> <converted>` |
 
 Add `--json` when you need to read results programmatically.
