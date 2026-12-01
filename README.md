@@ -1,5 +1,9 @@
 # Minecraft Assistant
 
+![Minecraft Assistant: AI help for managing your Minecraft worlds. Convert Bedrock worlds to Java, trim worlds, check any world loads cleanly, move builds between worlds, save builds to share, and back up worlds you can trust, with AI guiding you along the way.](assets/brand/minecraft-assistant-intro.png)
+
+*Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.*
+
 A knowledge base, management toolkit, and set of Agent Skills for managing Minecraft environments. It builds on established Minecraft tools such as packwiz, Prism Launcher, `itzg/minecraft-server`, Chunker, MCA Selector, and WorldEdit, and does not replace them.
 
 The assistant holds the intelligence and the tooling. Your own world records, structures, and settings live in a separate **worlds repository** that you own.
@@ -87,7 +91,9 @@ The skills follow the open [Agent Skills](https://agentskills.io) format, so oth
 
 ## License
 
-[MIT](LICENSE). External tools the assistant downloads and runs, such as Chunker, MCA Selector, WorldEdit and Minecraft itself, keep their own licenses.
+[MIT](LICENSE). External tools the assistant downloads and runs, such as Chunker, MCA Selector, WorldEdit and Minecraft itself, keep their own licenses. The logo and images in [assets/brand/](assets/brand/README.md) are not covered by the MIT license.
+
+Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft. Minecraft is a trademark of Mojang Synergies AB.
 
 ## Contributing
 
