@@ -193,6 +193,7 @@ The previous MVP plan ([ADR-0004](decisions/archived/ADR-0004-thin-mvp.md), supe
 - Drift detection against running servers.
 - Separate deployment releases from instances.
 - External pack directories, in addition to the single worlds repository.
+- Other people's worlds repositories, read-only: use a friend's structures or worlds, from a path or a git URL, while your own repository stays the primary and the only one written to. Needs a way to name what comes from where, like the pack-source prefixes, and a decision replacing [ADR-0002](decisions/ADR-0002-two-repositories.md), which allows one repository at a time.
 - Optional MCP interface.
 - Generated catalog index.
 - Evaluating `PACKWIZ_URL` as a replacement for the generated server mod list ([Open Decisions and Investigations](#open-decisions-and-investigations)).
