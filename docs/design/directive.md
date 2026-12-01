@@ -186,11 +186,11 @@ Do not implement functionality exclusively as natural-language instructions when
 
 Conversely, lean heavily on existing tools and documented procedures. When one adequately satisfies the requirement, use it.
 
-Building our own is a judgment call, not a prohibition. A small tool of our own is worth considering when:
+Building our own is a judgment call, not a prohibition. The cost to avoid is maintenance. A tool of our own is worth considering when:
 
-- the task is simple;
+- it stays small and focused, not a complex library of our own;
 - what it handles is stable and likely to stay that way;
-- it will need little maintenance or testing;
+- it will need little ongoing maintenance or manual testing. Automated tests are welcome; more is better;
 - the alternative is a bulky tool or dependency for a lightweight or basic job;
 - interfacing with the other tool could be expensive to maintain over time.
 
