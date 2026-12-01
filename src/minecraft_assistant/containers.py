@@ -70,8 +70,11 @@ LABEL = "minecraft-assistant"
 
 
 def mount_spec(mount: Mount) -> str:
-    spec = f"type=bind,source={mount.source.resolve()},target={mount.target}"
-    return spec + ",readonly" if mount.read_only else spec
+    """The --mount value. Docker reads it as one CSV row, so a field holding a comma or quote is quoted."""
+    fields = ["type=bind", f"source={mount.source.resolve()}", f"target={mount.target}"]
+    if mount.read_only:
+        fields.append("readonly")
+    return ",".join(f'"{f.replace(chr(34), chr(34) * 2)}"' if "," in f or '"' in f else f for f in fields)
 
 
 def server_args(

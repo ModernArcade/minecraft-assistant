@@ -59,3 +59,13 @@ def test_missing_docker_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_home_points_at_container_scratch_when_running_as_caller() -> None:
     args = run_args(IMAGE, [], [])
     assert "HOME=/tmp" in args
+
+
+def test_mount_paths_with_commas_or_quotes_are_quoted(tmp_path: Path) -> None:
+    """--mount is comma-separated, so a source holding a comma is quoted, as Docker's CSV parsing expects."""
+    awkward = tmp_path / 'family-survival, converted "copy"'
+    assert containers.mount_spec(containers.Mount(awkward, "/data/world", read_only=False)) == (
+        f'type=bind,"source={awkward.resolve()}",target=/data/world'.replace('"copy"', '""copy""')
+    )
+    plain = tmp_path / "family-java"
+    assert containers.mount_spec(containers.Mount(plain, "/in")) == f"type=bind,source={plain.resolve()},target=/in,readonly"
