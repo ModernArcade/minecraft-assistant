@@ -27,10 +27,6 @@ The assistant holds the intelligence and the tooling. Your own world records, st
 
 Install the command and the Claude Code skills by following [the install guide](docs/install.md). Then start Claude Code in your worlds repository and ask for what you want, such as "convert my old Bedrock world to Java" or "help me trim my survival world".
 
-## Coming next
-
-Repairing broken worlds, and managing all your servers and modpacks in one place. See the [roadmap](docs/roadmap.md).
-
 ## License
 
 [MIT](LICENSE). External tools the assistant downloads and runs, such as Chunker, MCA Selector, WorldEdit and Minecraft itself, keep their own licenses. The logo and images in [assets/brand/](assets/brand/README.md) are not covered by the MIT license.
