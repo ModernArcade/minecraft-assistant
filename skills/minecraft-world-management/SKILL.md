@@ -96,7 +96,8 @@ Add `--json` when you need to read results programmatically.
    the builds are right. Ask the user to visit the important builds they
    noted, and check chests and signs. Help them
    [open a copy in Prism Launcher](../../knowledge/prism-launcher.md) if
-   they don't have a way to play Java.
+   they don't have a way to play Java. If they report something wrong, follow
+   [debugging what someone sees in game](../../knowledge/debugging-in-game.md).
 
 ## After any operation
 
