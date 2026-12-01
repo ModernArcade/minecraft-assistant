@@ -12,7 +12,7 @@ Every job works on a copy of your world and ends with a check on a real Minecraf
 
 - [x] [Convert worlds](knowledge/world-conversion.md) from Bedrock to Java.
   - [x] See what won't survive, before you convert.
-  - [x] Holes and lost items caught and fixed.
+  - [x] Catch and fix holes and lost items.
 - [x] [Trim worlds](knowledge/world-trimming.md) - keeping your builds safe.
 - [x] Check any world loads cleanly.
 - [x] [Move builds](knowledge/structure-copying.md) between worlds, and save them to share.
