@@ -42,7 +42,7 @@ These decisions are recorded individually in [decisions/](../decisions/README.md
 - Keep both repositories independently maintainable and upgradeable.
 - Keep the assistant useful without a worlds repository.
 - Support one active worlds repository initially.
-- Use established Minecraft tools instead of recreating their functionality.
+- Lean heavily on established Minecraft tools instead of recreating their functionality. Small, stable pieces may be our own; see [Skills and Deterministic Tools](#skills-and-deterministic-tools).
 - Defer comprehensive structure and asset management until after the MVP.
 - Avoid unnecessary services, databases, frameworks, and abstraction layers.
 
@@ -184,7 +184,16 @@ Use deterministic tools for operations that require repeatable results, includin
 
 Do not implement functionality exclusively as natural-language instructions when correctness requires deterministic execution.
 
-Conversely, do not build custom software when an existing tool or a documented procedure adequately satisfies the requirement.
+Conversely, lean heavily on existing tools and documented procedures. When one adequately satisfies the requirement, use it.
+
+Building our own is a judgment call, not a prohibition. A small tool of our own is worth considering when:
+
+- the task is simple;
+- what it handles is stable and likely to stay that way;
+- it will need little maintenance or testing;
+- the alternative is a bulky tool or dependency for a lightweight or basic job.
+
+Weigh the code we would own against what the existing tool would cost: its size, setup, licence, and platform support. State which way the decision went and why. [ADR-0017](../decisions/ADR-0017-lean-on-tools-not-readers.md) applies this to Minecraft file formats.
 
 ## Content Ownership
 
