@@ -30,9 +30,10 @@ such as world files, is too large for the assistant's repository.
 We will:
 
 1. Remove `examples/` from the assistant.
-2. Create `ModernArcade/minecraft-worlds-starter` when its first real content
-   exists, not before. It is a worlds repository like any other, marked as a
-   GitHub template.
+2. Keep `ModernArcade/minecraft-worlds-starter` as a worlds repository like
+   any other, marked as a GitHub template. It was created on 2026-12-01 at
+   the owner's request as a placeholder: a valid, empty worlds repository
+   with a README saying what is planned.
 3. Add content as each kind becomes supported:
    - **packs:** packwiz modpacks, which hold only links to Modrinth, never
      mod files;
