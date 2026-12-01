@@ -17,7 +17,7 @@ Every job works on a copy of your world and ends with a check on a real Minecraf
 - [x] Check any world loads cleanly.
 - [x] [Move builds](knowledge/structure-copying.md) between worlds, and save them to share.
 - [x] Undo any change: your original is never touched.
-- [x] Find out [what's wrong](knowledge/debugging-in-game.md) with a world beforehand
+- [x] Find out [what's wrong](knowledge/debugging-in-game.md) with a world before anything is lost.
 
 ### On the horizon
 
