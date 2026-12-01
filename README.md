@@ -10,23 +10,18 @@ The assistant holds the intelligence and the tooling. Your own world records, st
 
 Every job works on a copy of your world and ends with a check on a real Minecraft server. Your agent guides you through each step, in plain language.
 
-- **Convert Bedrock worlds to Java**\
-  See what won't survive before you convert. Holes and lost items are caught and fixed.
-
-- **Trim worlds**\
-  Clear out junk and old terrain. Your bases stay protected.
-
-- **Check any world loads cleanly**\
-  On a real, throwaway Minecraft server.
-
-- **Move builds between worlds**\
-  And save them to share.
-
-- **Back up worlds you can trust**\
-  Every file is checksummed, so a backup can be verified any time.
-
-- **Find out what's wrong**\
-  Trace holes in the ground, and items Java would delete.
+**Convert Bedrock worlds to Java**\
+See what won't survive before you convert. Holes and lost items are caught and fixed.\
+**Trim worlds**\
+Clear out junk and old terrain. Your bases stay protected.\
+**Check any world loads cleanly**\
+On a real, throwaway Minecraft server.\
+**Move builds between worlds**\
+And save them to share.\
+**Back up worlds you can trust**\
+Every file is checksummed, so a backup can be verified any time.\
+**Find out what's wrong**\
+Trace holes in the ground, and items Java would delete.
 
 ## Get started
 
