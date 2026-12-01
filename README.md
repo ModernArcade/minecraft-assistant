@@ -21,6 +21,8 @@ Every job works on a copy of your world and ends with a check on a real Minecraf
 
 ### On the horizon
 
+- [ ] Find, setup, and maintain mods
+- [ ] Effortlessly distribute auto-updating modpacks for your worlds
 - [ ] [Repair broken worlds](docs/roadmap.md#knowledge-and-design-backlog).
 - [ ] [Manage all your servers](docs/roadmap.md#next-server-management) and modpacks in one place.
 
