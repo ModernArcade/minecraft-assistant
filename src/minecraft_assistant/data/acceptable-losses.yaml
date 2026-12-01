@@ -1,12 +1,10 @@
-# Entities a conversion may lose without anyone missing them. Named or tamed
-# entities are never acceptable losses, whatever their type. The format is
-# documented in the architecture (Entity comparison) and was signed off by
-# the owner (ADR-0016). Review it against each new Minecraft release: a world
-# newer than `checked` makes the comparison say the list may be out of date.
-checked:
-  date: 2026-12-01
-  java: "1.21.11"
-  bedrock: "1.26.30"
+# Entities a conversion may lose without anyone missing them: a short list of
+# common harmless losses, which may not be complete. A type that isn't here shows
+# as unexplained, so a missing entry never hides a loss. Add one when someone
+# notices a harmless type turning up as unexplained; there's no review
+# schedule. Named or tamed entities are never acceptable losses, whatever their
+# type. The format is documented in the architecture (Acceptable losses) and
+# was signed off by the owner (ADR-0016).
 entities:
   minecraft:arrow: projectile
   minecraft:spectral_arrow: projectile

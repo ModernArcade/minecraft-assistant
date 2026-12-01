@@ -2016,7 +2016,7 @@ def entities_group() -> None:
     pass
 
 
-def world_entities_or_refuse(path: Path) -> tuple[str, str | None, list[entities.Entity]]:
+def world_entities_or_refuse(path: Path) -> tuple[str, list[entities.Entity]]:
     try:
         edition = detect_edition(path.resolve())
     except NotAWorld as error:
@@ -2026,9 +2026,8 @@ def world_entities_or_refuse(path: Path) -> tuple[str, str | None, list[entities
             condition="A world folder contains level.dat, plus region/ for Java or db/ for Bedrock.",
             code=EXIT_CANNOT_RUN,
         ) from error
-    level = bedrock.read_level(path.resolve()) if edition == "bedrock" else java.read_level(path.resolve())
     try:
-        return edition, level.version, entities.read(path.resolve(), edition)
+        return edition, entities.read(path.resolve(), edition)
     except bedrock_db.UnreadableDatabase as error:
         raise Refusal("The world database can't be read", [f"{path}: {error}"], code=EXIT_CANNOT_RUN) from error
     except entities.CannotCompare as error:
@@ -2041,16 +2040,15 @@ def world_entities_or_refuse(path: Path) -> tuple[str, str | None, list[entities
 @json_option
 @click.pass_context
 def entities_compare_command(ctx: click.Context, source: Path, converted: Path, as_json: bool) -> None:
-    source_edition, source_version, before = world_entities_or_refuse(source)
-    edition, version, after = world_entities_or_refuse(converted)
+    _, before = world_entities_or_refuse(source)
+    edition, after = world_entities_or_refuse(converted)
     changes = entities.compare(before, after).to_json()
     lost = entities.lost_precious(changes)
-    note = entities.stale_note((source_edition, source_version), (edition, version))
     if as_json:
         emit_json(changes)
     else:
         heading = lost[0].upper() + lost[1:] if lost else "No named or tamed mobs were lost"
-        say(heading, entities.report(changes, edition, note=note))
+        say(heading, entities.report(changes, edition))
     if lost:
         ctx.exit(EXIT_FAILED)
 

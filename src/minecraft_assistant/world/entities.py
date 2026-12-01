@@ -8,9 +8,8 @@ then tamed ones, so a crowd can't take their place.
 
 Unnamed, untamed losses are acceptable when their id is in
 data/acceptable-losses.yaml: projectiles, effects and the like. That list is
-short and fails safe, since a type missing from it is reported as
-unexplained; it records the versions it was checked against, so a newer
-world says it may be out of date.
+short and may not be complete. It fails safe: a type missing from it is reported
+as unexplained, and it is added to when someone notices one that's harmless.
 
 For mobs that were kept, the comparison also checks that a leashed mob is
 still leashed: Java keeps the leash on the mob, so a lost leash knot is
@@ -37,7 +36,7 @@ from typing import Any
 from pynbt import TAG_Compound
 from ruamel.yaml import YAML
 
-from minecraft_assistant.world import bedrock, bedrock_db, java, loadtest
+from minecraft_assistant.world import bedrock, bedrock_db, java
 
 DISTANCE = 2.0
 RENAME_DISTANCE = 0.5  # converters keep a renamed entity where it was; a wider gap pairs neighbours
@@ -62,43 +61,15 @@ class Entity:
     uid: str | None = None  # Bedrock UniqueID or Java UUID, for following one entity across runs of the same world
 
 
-@dataclass(frozen=True)
-class AcceptableLosses:
-    date: str
-    java: str
-    bedrock: str
-    entities: dict[str, str]  # id: group
-
-
 @functools.cache
-def acceptable_losses() -> AcceptableLosses:
+def acceptable_losses() -> dict[str, str]:
+    """Entity id: group. Short, and may not be complete: a type missing from it shows as unexplained."""
     text = resources.files("minecraft_assistant").joinpath("data/acceptable-losses.yaml").read_text(encoding="utf-8")
-    data = YAML(typ="safe").load(text)
-    checked, listed = data["checked"], data["entities"]
+    listed = YAML(typ="safe").load(text)["entities"]
     unknown = set(listed.values()) - GROUPS
     if unknown:
         raise ValueError(f"acceptable-losses.yaml: unknown groups {sorted(unknown)}")
-    return AcceptableLosses(str(checked["date"]), str(checked["java"]), str(checked["bedrock"]), dict(listed))
-
-
-def stale_note(*worlds: tuple[str, str | None]) -> str | None:
-    """A note when a world, given as (edition, version), is newer than the list was checked against."""
-    listed = acceptable_losses()
-    newer = []
-    for edition, version in worlds:
-        checked = listed.bedrock if edition == "bedrock" else listed.java
-        try:
-            name = f"{'Bedrock' if edition == 'bedrock' else 'Java'} {version}"
-            if version and loadtest.parse_version(version) > loadtest.parse_version(checked) and name not in newer:
-                newer.append(name)
-        except loadtest.UnsupportedVersion:
-            continue
-    if not newer:
-        return None
-    return (
-        f"the list of acceptable losses was checked against Java {listed.java} and Bedrock {listed.bedrock}; "
-        f"{' and '.join(newer)} {'are' if len(newer) > 1 else 'is'} newer, so new projectile types may show as unexplained"
-    )
+    return dict(listed)
 
 
 @dataclass
@@ -255,7 +226,7 @@ def compare(
     rename_distance: float = RENAME_DISTANCE,
     acceptable: Mapping[str, str] | None = None,
 ) -> Changes:
-    acceptable = acceptable_losses().entities if acceptable is None else acceptable
+    acceptable = acceptable_losses() if acceptable is None else acceptable
     cells: dict[tuple[str, int, int], list[int]] = defaultdict(list)
     for m, entity in enumerate(output):
         if entity.position:
@@ -336,7 +307,7 @@ def lost_precious(changes: dict[str, Any]) -> str | None:
     return ", and ".join(sentences) or None
 
 
-def report(changes: dict[str, Any], output_edition: str = "java", limit: int = LIMIT, note: str | None = None) -> list[str]:
+def report(changes: dict[str, Any], output_edition: str = "java", limit: int = LIMIT) -> list[str]:
     """Report lines for a to_json() result: totals, what was kept, then what was lost and why."""
     lost_named, lost_tamed = changes["lost_named"], changes["lost_tamed"]
     unbuilt, acceptable, unexplained = changes["lost_unbuilt"], changes["lost_acceptable"], changes["lost_unexplained"]
@@ -371,8 +342,6 @@ def report(changes: dict[str, Any], output_edition: str = "java", limit: int = L
     if added:
         lines.append(f"  new in {'Bedrock' if output_edition == 'bedrock' else 'Java'}: {sum(added.values()):,}")
         lines.append("    " + _joined([f"{_short(k)}{_times(n)}" for k, n in added.items()], limit))
-    if note:
-        lines.append(f"  note: {note}")
     return lines
 
 

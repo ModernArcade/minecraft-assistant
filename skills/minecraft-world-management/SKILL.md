@@ -136,16 +136,10 @@ Add `--json` when you need to read results programmatically.
         ([je2be's results](../../knowledge/world-conversion.md#tested-results)).
      5. **Unnamed losses**, counted by type. Losses in chunks Bedrock hasn't
         built are harmless: those chunks generate fresh mobs. "Acceptable"
-        losses are types nobody misses, such as arrows in flight. Look into
-        the "unexplained" ones.
-     6. **A note that the list of acceptable losses is older than the world**
-        means new projectile types may show as unexplained. Check the
-        Minecraft changelog for new projectiles or effects among them, and
-        tell the user which are probably harmless. When working in this
-        project, update the list; otherwise suggest opening an issue.
+        losses are types nobody misses, such as arrows in flight; that list
+        may not be complete, so some harmless types show as "unexplained".
+        Look into those, and say which are harmless.
 
-     A converted world from elsewhere, such as je2be's, is compared with
-     `world entities compare <source> <converted>`.
    - **Before calling an unexplained loss a converter's bug, check whether
      the game would have removed it anyway:** a wandering trader's llamas,
      mobs the target Java version doesn't have, and anything else that

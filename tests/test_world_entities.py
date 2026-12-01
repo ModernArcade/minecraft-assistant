@@ -282,34 +282,11 @@ def test_named_or_tamed_entities_are_never_acceptable_losses() -> None:
 
 def test_the_acceptable_loss_list_is_well_formed() -> None:
     listed = entities.acceptable_losses()
-    assert set(listed.entities.values()) <= entities.GROUPS
-    assert all(identifier.startswith("minecraft:") for identifier in listed.entities)
-    assert "minecraft:item" not in listed.entities, "dropped items can be someone's death drops"
-    assert "minecraft:thrown_trident" not in listed.entities, "a trident in the ground can be a player's"
-    assert {"minecraft:xp_orb", "minecraft:experience_orb"} <= listed.entities.keys(), "both editions' names"
-    assert (listed.date, listed.java, listed.bedrock) == ("2026-12-01", "1.21.11", "1.26.30")
-
-
-def test_a_newer_world_says_the_list_may_be_out_of_date() -> None:
-    assert entities.stale_note(("bedrock", "1.26.30"), ("java", "1.21.1")) is None
-    assert entities.stale_note(("bedrock", None), ("java", "26.1-pre-1")) is None
-    assert entities.stale_note(("bedrock", "1.26.40"), ("java", "1.21.11")) == (
-        "the list of acceptable losses was checked against Java 1.21.11 and Bedrock 1.26.30; "
-        "Bedrock 1.26.40 is newer, so new projectile types may show as unexplained"
-    )
-    assert entities.stale_note(("bedrock", "1.26.40"), ("java", "26.1")).endswith(  # type: ignore[union-attr]
-        "Bedrock 1.26.40 and Java 26.1 are newer, so new projectile types may show as unexplained"
-    )
-
-
-def test_cli_notes_a_world_newer_than_the_list(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
-    world = make_java_world(tmp_path / "j", version="26.1", data_version=4500)
-    code, _, err = invoke(capsys, "world", "entities", "compare", str(world), str(world))
-    assert code == EXIT_OK
-    assert err.splitlines()[-1] == (
-        "    note: the list of acceptable losses was checked against Java 1.21.11 and Bedrock 1.26.30; "
-        "Java 26.1 is newer, so new projectile types may show as unexplained"
-    )
+    assert set(listed.values()) <= entities.GROUPS
+    assert all(identifier.startswith("minecraft:") for identifier in listed)
+    assert "minecraft:item" not in listed, "dropped items can be someone's death drops"
+    assert "minecraft:thrown_trident" not in listed, "a trident in the ground can be a player's"
+    assert {"minecraft:xp_orb", "minecraft:experience_orb"} <= listed.keys(), "both editions' names"
 
 
 def test_leashed_mobs_must_keep_their_leash() -> None:

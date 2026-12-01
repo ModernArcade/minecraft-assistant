@@ -206,15 +206,6 @@ def test_lost_named_and_tamed_mobs_are_a_warning(fake_jar: Path, tmp_path: Path)
     assert record.result == "passed"
 
 
-def test_a_source_newer_than_the_acceptable_loss_list_is_noted(fake_jar: Path, tmp_path: Path) -> None:
-    bedrock = make_bedrock_world(tmp_path / "storage" / "b", version=(1, 26, 40, 1, 0))
-    snap = snapshot.create(bedrock, tmp_path / "snaps").archive
-    record = run_convert(bedrock, snap, tmp_path / "out", FakeChunker())
-    assert {"level": "warning", "source": "minecraft-assistant", "check": "converted",
-            "text": "The list of acceptable losses was checked against Java 1.21.11 and Bedrock 1.26.30; "
-                    "Bedrock 1.26.40 is newer, so new projectile types may show as unexplained"} in record.messages
-
-
 def test_unreadable_source_database_skips_the_comparison(fake_jar: Path, bedrock: Path, tmp_path: Path) -> None:
     (bedrock / "db" / "CURRENT").unlink()
     snap = snapshot.create(bedrock, tmp_path / "snaps2").archive
@@ -542,5 +533,5 @@ def test_live_bedrock_to_java(capsys: pytest.CaptureFixture[str], tmp_path: Path
     assert code == EXIT_OK, (err, payload)
     assert loadtest.same_version(payload["output"]["version"], "26.3")
     assert payload["messages"] == [], "same-era conversion must not warn"
-    assert [c["result"] for c in payload["checks"]] == ["passed"] * 4
+    assert [(c["id"], c["result"]) for c in payload["checks"]] == [(check_id, "passed") for check_id, _ in convert.CHECKS]
     assert snapshot.fingerprint_folder(world) == before

@@ -1200,10 +1200,6 @@ The terminal report lists named mobs, then tamed ones, up to 10 each, with posit
 `src/minecraft_assistant/data/acceptable-losses.yaml` lists entity types a conversion can lose without anyone missing them: projectiles and fireballs in flight, short-lived effects, leash knots (Java keeps the leash on the mob), and experience orbs. Named or tamed entities are never acceptable losses, whatever their type. Dropped items and thrown tridents are left off on purpose: they can be a player's.
 
 ```yaml
-checked:
-  date: 2026-12-01
-  java: "1.21.11"
-  bedrock: "1.26.30"
 entities:
   minecraft:arrow: projectile
   minecraft:xp_orb: tiny value          # Bedrock name
@@ -1211,11 +1207,9 @@ entities:
   minecraft:leash_knot: stored on the mob
 ```
 
-- `checked.java` and `checked.bedrock`: the newest versions whose entity types were reviewed. When either world compared is newer, the comparison adds a note that new projectile types may show as unexplained: a line in the `world entities compare` report, and a warning on `world convert`.
-- `checked.date`: when that review was done.
 - `entities`: each id, under its Bedrock or Java name, and its group: `projectile`, `fireball`, `effect`, `stored on the mob`, or `tiny value`. The group is for reviewers; the report doesn't show it.
 
-This is a short list of Minecraft ids, kept under the directive's soft rule rather than ADR-0017's default: it changes about once a year, and an out-of-date list fails safe, since a new type is reported as unexplained.
+The list is short and may not be complete. That's safe: a type missing from it shows as unexplained, so it never hides a loss. It is added to when someone notices a harmless type turning up as unexplained, with no review schedule and no warning about its age. It is a short list of Minecraft ids kept under the directive's soft rule rather than ADR-0017's default, because it needs no regular upkeep.
 
 ### World simulation
 

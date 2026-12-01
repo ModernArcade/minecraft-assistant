@@ -92,7 +92,7 @@ Pinned tools and images (Chunker, MCA Selector, `itzg/minecraft-server`, the
 Java runtime) are bumped deliberately, each in its own change, only after
 the live tests pass on the new version.
 
-When a new Minecraft release adds entity types, review
-`src/minecraft_assistant/data/acceptable-losses.yaml`: add any new
-projectile or short-lived effect, under both editions' names, and update its
-`checked` versions and date ([architecture: Acceptable losses](design/system-architecture.md#acceptable-losses)).
+`src/minecraft_assistant/data/acceptable-losses.yaml` has no review schedule
+and may not be complete. When a harmless entity type keeps turning up as
+unexplained, add it, under both editions' names
+([architecture: Acceptable losses](design/system-architecture.md#acceptable-losses)).
