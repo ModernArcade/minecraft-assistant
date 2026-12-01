@@ -8,7 +8,7 @@ The assistant holds the intelligence and the tooling. Your own world records, st
 
 ## What you can do
 
-Every job works on a copy of your world and ends with a check on a real Minecraft server. Claude guides you through each step, in plain language.
+Every job works on a copy of your world and ends with a check on a real Minecraft server. Your agent guides you through each step, in plain language.
 
 - **Convert Bedrock worlds to Java**\
   See what won't survive before you convert. Holes and lost items are caught and fixed.
@@ -30,7 +30,7 @@ Every job works on a copy of your world and ends with a check on a real Minecraf
 
 ## Get started
 
-Install the command and the Claude Code skills by following [the install guide](docs/install.md). Then start Claude Code in your worlds repository and ask for what you want, such as "convert my old Bedrock world to Java" or "help me trim my survival world".
+Install the command and the agent skills by following [the install guide](docs/install.md). Then start your agent in your worlds repository and ask for what you want, such as "convert my old Bedrock world to Java" or "help me trim my survival world".
 
 ## License
 
