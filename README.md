@@ -8,40 +8,25 @@ The assistant holds the intelligence and the tooling. Your own world records, st
 
 ## What you can do
 
+Every job works on a copy of your world and ends with a check on a real Minecraft server. Claude guides you through each step, in plain language.
+
 - **Convert Bedrock worlds to Java**\
-  Before converting, you see what won't survive, such as villagers and pets, with real counts from your world. Afterwards, the holes and unknown items converters leave behind are found and fixed.
+  See what won't survive before you convert. Holes and lost items are caught and fixed.
 
 - **Trim worlds**\
-  Clear out junk and old terrain so it regenerates fresh, and save disk space, while your bases stay protected.
+  Clear out junk and old terrain. Your bases stay protected.
 
 - **Check any world loads cleanly**\
   On a real, throwaway Minecraft server.
 
 - **Move builds between worlds**\
-  And save them as schematics to share.
+  And save them to share.
 
 - **Back up worlds you can trust**\
-  Every file is checksummed, and any backup can be verified later.
+  Every file is checksummed, so a backup can be verified any time.
 
 - **Find out what's wrong**\
-  See what's stored around a hole in the ground, or which items Java will delete and where they are.
-
-## Why use it
-
-- **Your worlds are never at risk**\
-  Every operation works on a verified copy, and anything that changes a world starts with a backup. The original is only ever read.
-
-- **Proof, not hope**\
-  Each job ends by opening the result on a real Minecraft server and reporting what passed, and plainly what wasn't tested.
-
-- **Expert help built in**\
-  Ask Claude in plain language, and it walks you through each job, including the parts you do in game. No file formats or server commands to learn.
-
-- **It catches what other tools miss**\
-  Conversions are checked for holes to the void, items Java would delete, and lost mobs, so nothing disappears silently.
-
-- **Open, and yours**\
-  Free and open source, built on tools the Minecraft community already trusts. Your world records live in your own repository.
+  Trace holes in the ground, and items Java would delete.
 
 ## Get started
 
