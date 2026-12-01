@@ -31,10 +31,28 @@ its **Upstream** links for WorldEdit releases newer than its **Checked** date
   ([install guide: Save your settings](../../docs/install.md#save-your-settings)),
   so they aren't asked again. Use `--accept-eula` only when they'd rather
   accept for a single run.
-- The workbench needs the user's Minecraft username, given with `--op` or as
-  `minecraft_player` in the settings file, and a normal Java client at the
-  same version as the world. Suggest the optional WorldEdit CUI client mod
-  (Fabric). It outlines the selection in game, which makes checking it easy.
+- **Find the user's Minecraft username.** The workbench makes that player
+  operator. Follow these steps in order:
+  1. If `minecraft-assistant config show` lists `minecraft_player`, use it.
+  2. Otherwise look for it in the game's logs: the line
+     `Setting user: <name>` in `logs/latest.log` of each Prism instance, or
+     of the official launcher's game folder
+     ([where they are](../../knowledge/debugging-in-game.md#where-the-screenshots-and-logs-are)).
+     Read only that line, with a search such as
+     `grep -h "Setting user:" <folder>/logs/latest.log`, never the
+     launcher's account files, which hold sign-in tokens.
+  3. **Ask the user to confirm it**: "Your Minecraft username looks like
+     <name>. Is that right?" If several names turn up, list them and ask
+     which. If none does, ask for it.
+  4. Once confirmed, offer to save it as `minecraft_player` in their settings
+     file ([install guide: Save your settings](../../docs/install.md#save-your-settings)),
+     so it isn't asked again. Otherwise pass it with `--op`.
+
+  The username is the user's own information: use it in the session only,
+  never write it anywhere else.
+- The workbench needs a normal Java client at the same version as the world.
+  Suggest the optional WorldEdit CUI client mod (Fabric). It outlines the
+  selection in game, which makes checking it easy.
 
 ## Copying a building
 
