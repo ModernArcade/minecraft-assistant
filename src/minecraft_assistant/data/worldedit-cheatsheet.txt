@@ -8,6 +8,7 @@ WorldEdit, in short (type these in chat):
                        this is where every paste lands, so stand on the ground beside the build
   //schem save <name>  save it to the shared schematics folder
   //schem load <name>  load one, then //paste -a to paste it without its air
+  //rotate 90          turn it clockwise around where you stand, before pasting (180, 270, -90)
   //undo               undo the last change
 Pasted a block off? minecraft-assistant structure anchor moves the paste spot to a corner.
 Optional: the WorldEdit CUI client mod draws your selection in game.
