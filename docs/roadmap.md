@@ -183,6 +183,7 @@ The previous MVP plan ([ADR-0004](decisions/archived/ADR-0004-thin-mvp.md), supe
 
 ### Later extensions
 
+- A ready-to-play Prism instance for each workbench session: a zip Prism imports, with the world's Minecraft version, WorldEdit CUI, and the workbench's address set to join on launch, so joining is import, then Play. See [Prism Launcher](../knowledge/prism-launcher.md).
 - Workbench for modded worlds: the world's own loader and mods plus WorldEdit, using the server definitions and mod lists from S1 and S2.
 - Resetting `WasModded` (and the server brands) in a world copy, after a workbench or on request. The design is undecided: part of the workbench, or its own command.
 - Trim rules based on blocks: player-made blocks, and marker blocks such as lodestone. Revisit once MCA Selector reads Minecraft 26.x chunks' block lists ([trial](evals/mca-selector.md#hands-on-trial)), and only with a self-check that the block filter works for the world.
