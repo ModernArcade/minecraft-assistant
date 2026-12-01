@@ -90,17 +90,17 @@ ANCHOR_HELP = """
 Write a copy that pastes from a corner of the build, where you stand
 
 USAGE
-  minecraft-assistant structure anchor <schematic> --output <dir> --corner <corner> --ground <layers>
+  minecraft-assistant structure anchor <schematic> --output <dir> --ground <layers> [flags]
 
 FLAGS
   --output <dir>      Write the copy into this folder, under the same file name
-  --corner <corner>   north-west, north-east, south-west, or south-east
+  --corner <corner>   north-east (default), north-west, south-west, or south-east
   --ground <layers>   How many layers at the bottom are ground, or 0
   --json              Print the result as JSON
   -h, --help          Show help for this command
 
 EXAMPLES
-  $ minecraft-assistant structure anchor ~/minecraft-worlds/structures/gazebo.schem --output ~/anchored --corner north-west --ground 1
+  $ minecraft-assistant structure anchor ~/minecraft-worlds/structures/gazebo.schem --output ~/anchored --ground 1
   $ minecraft-assistant structure anchor ~/minecraft-worlds/structures/statue.schem --output ~/anchored --corner south-east --ground 0 --json
 
 NOTES
@@ -121,7 +121,7 @@ EXIT CODES
 @group.command("anchor", help_page=ANCHOR_HELP)
 @click.argument("schematic", metavar="<schematic>", type=click.Path(path_type=Path))
 @click.option("--output", "output", required=True, metavar="<dir>", type=click.Path(path_type=Path))
-@click.option("--corner", required=True, type=click.Choice(structures.CORNERS), metavar="<corner>")
+@click.option("--corner", default="north-east", type=click.Choice(structures.CORNERS), metavar="<corner>")
 @click.option("--ground", "ground", required=True, type=click.IntRange(min=0), metavar="<layers>")
 @json_option
 def anchor_command(schematic: Path, output: Path, corner: str, ground: int, as_json: bool) -> None:

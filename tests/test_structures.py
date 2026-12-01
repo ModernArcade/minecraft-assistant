@@ -200,3 +200,9 @@ def test_cli_anchor_report_and_warning(capsys: pytest.CaptureFixture[str], tmp_p
     )
     code, _, err = invoke(capsys, "structure", "anchor", str(source), "--output", str(tmp_path / "a"), "--corner", "north-west", "--ground", "1")
     assert (code, err.splitlines()[0]) == (EXIT_CANNOT_RUN, "The anchored copy already exists")
+
+
+def test_cli_anchor_defaults_to_the_north_east_corner(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    source = sized(tmp_path / "statue.schem", [GROUND, STATUE], width=3, length=2, offset=[1, -2, 3])
+    code, out, err = invoke(capsys, "structure", "anchor", str(source), "--output", str(tmp_path / "a"), "--ground", "1", "--json")
+    assert (code, json.loads(out)["corner"], json.loads(out)["offset"]["after"]) == (EXIT_OK, "north-east", [-2, -1, 0])

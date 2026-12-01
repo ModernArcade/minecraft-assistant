@@ -109,11 +109,11 @@ its **Upstream** links for WorldEdit releases newer than its **Checked** date
   repository by default), so they can be pasted again later.
 - **Offer to anchor a saved structure at a corner**, so it pastes where the
   user expects. Ask two things: which corner they'd like to stand on
-  (north-west, north-east, south-west, or south-east; F3 shows which way they
-  face), and whether the build includes ground under it, and how many
+  (north-east unless they'd rather north-west, south-west, or south-east; F3
+  shows which way they face), and whether the build includes ground under it, and how many
   layers. `structure anchor` reports how full the bottom layer is: a full one
   is usually ground, so ask about it, and if it warns, take that up with the
-  user. Then `minecraft-assistant structure anchor <schematic> --output <folder> --corner <corner> --ground <layers>`.
+  user. Then `minecraft-assistant structure anchor <schematic> --output <folder> --ground <layers>`, adding `--corner <corner>` for any corner but north-east.
   With ground, they stand on the corner's ground block to paste, using plain
   `//paste` so the build's ground replaces theirs; without, they stand at the
   corner.
