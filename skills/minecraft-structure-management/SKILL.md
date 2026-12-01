@@ -54,6 +54,12 @@ its **Upstream** links for WorldEdit releases newer than its **Checked** date
   Suggest the optional WorldEdit CUI client mod (Fabric). It outlines the
   selection in game, which makes checking it easy.
 
+- **Always give in-game commands ready to copy and paste**: in a code block,
+  one command per line, with the real names and numbers filled in
+  (`//schem load gazebo-azalea`, not `//schem load <name>`), and a line
+  before it saying where to stand. Players type these into chat, so a typo
+  costs a retry.
+
 ## Copying a building
 
 1. **Source world:**
