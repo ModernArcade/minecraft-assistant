@@ -69,9 +69,9 @@ def test_invalid_markers_are_reported(
     assert any(problem in line for line in result.problems), result.problems
 
 
-def test_the_readme_marker_is_valid(tmp_path: Path) -> None:
-    readme = (Path(__file__).resolve().parents[1] / "README.md").read_text()
-    match = re.search(r'echo "(.+)" > minecraft-worlds\.yaml', readme)
-    assert match, "the README should show how to create the marker"
+def test_the_install_guide_marker_is_valid(tmp_path: Path) -> None:
+    guide = (Path(__file__).resolve().parents[1] / "docs" / "install.md").read_text()
+    match = re.search(r'echo "(.+)" > minecraft-worlds\.yaml', guide)
+    assert match, "the install guide should show how to create the marker"
     (tmp_path / "minecraft-worlds.yaml").write_text(match.group(1) + "\n")
     assert worlds.check(tmp_path).valid

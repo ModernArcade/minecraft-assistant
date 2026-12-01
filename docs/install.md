@@ -1,0 +1,80 @@
+# Installing Minecraft Assistant
+
+## What you need
+
+- [uv](https://docs.astral.sh/uv/getting-started/installation/), to install the command.
+- [Docker](https://docs.docker.com/get-docker/), running. Load tests, conversion, trimming, and the workbench run Minecraft servers and tools in containers.
+- [Claude Code](https://code.claude.com/), to use the skills. Optional: the command works on its own.
+- Minecraft Java Edition, to join the structure-copying workbench.
+
+## Install the command
+
+```bash
+uv tool install git+https://github.com/ModernArcade/minecraft-assistant
+minecraft-assistant --help
+```
+
+Upgrade later with `uv tool upgrade minecraft-assistant`.
+
+## Create your worlds repository
+
+Your worlds repository holds your world records, protected areas, and saved structures. It's any folder containing a `minecraft-worlds.yaml` marker file. Keeping it in git is recommended. You can also start from the [starter worlds repository](https://github.com/ModernArcade/minecraft-worlds-starter) with **Use this template**.
+
+```bash
+mkdir ~/minecraft-worlds && cd ~/minecraft-worlds
+echo "schema_version: 1" > minecraft-worlds.yaml
+git init
+minecraft-assistant worlds check --worlds ~/minecraft-worlds
+```
+
+## Save your settings
+
+Create `~/.config/minecraft-assistant/config.yaml` so you don't have to repeat flags. Every setting is optional:
+
+```yaml
+worlds: ~/minecraft-worlds            # your worlds repository
+storage: ~/minecraft/worlds           # the folder holding your world files
+minecraft_player: YourMinecraftName   # made operator on workbench servers
+minecraft_eula: accepted              # you accept https://aka.ms/MinecraftEULA
+```
+
+Command-line flags always win over environment variables, which win over this file.
+
+## Add the skills to Claude Code
+
+Choose where the skills should be available.
+
+**Everywhere** you use Claude Code:
+
+```bash
+claude plugin install minecraft-assistant --marketplace ModernArcade/minecraft-assistant
+```
+
+**Only in one folder**, such as your worlds repository, so the skills appear only when you work there. Run these inside that folder:
+
+```bash
+cd ~/minecraft-worlds
+claude plugin marketplace add ModernArcade/minecraft-assistant --scope project
+claude plugin install minecraft-assistant@minecraft-assistant --scope project
+```
+
+`--scope project` records the plugin in the folder's `.claude/settings.json`, so anyone who clones your worlds repository is offered it too. Use `--scope local` instead to keep it out of git, just for you. Either way, Claude Code keeps its downloaded copy of plugins in its own folder under your home directory. The scope only controls where the skills are active.
+
+Then start Claude Code in your worlds repository and ask for what you want, such as "convert my old Bedrock world to Java" or "help me trim my survival world". Update with `claude plugin update minecraft-assistant`.
+
+The skills follow the open [Agent Skills](https://agentskills.io) format, so other agents may be able to use the folders in [skills/](../skills/) directly. Only Claude Code has been tested.
+
+## Commands
+
+Every operation works on copies; your worlds are only ever read. Run any command with `--help` for its flags and examples.
+
+| You want to | Command |
+|---|---|
+| See what's in a world | `minecraft-assistant world inspect <path>` |
+| Back a world up, with checksums | `minecraft-assistant world snapshot <path> --output <dir>` |
+| Check a world still loads | `minecraft-assistant world test <path>` |
+| Convert a Bedrock world to Java | `minecraft-assistant world convert <path> --output <dir> --minecraft <version> --snapshot-dir <dir>` |
+| Find items Java would delete, and fix them | `minecraft-assistant world items check <path>` |
+| Trim a Java world | `minecraft-assistant world trim plan <path> --output <dir>` |
+| Copy a building between Java worlds | `minecraft-assistant world workbench start <path> --output <dir>` |
+| See what's stored around a spot, to explain holes | `minecraft-assistant world chunks <path> --at <x> <z>` |

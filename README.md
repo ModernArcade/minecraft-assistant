@@ -2,91 +2,34 @@
 
 ![Minecraft Assistant: AI help for managing your Minecraft worlds. Convert Bedrock worlds to Java, trim worlds, check any world loads cleanly, move builds between worlds, save builds to share, and back up worlds you can trust, with AI guiding you along the way.](assets/brand/minecraft-assistant-intro.png)
 
-A knowledge base, management toolkit, and set of agent skills for managing Minecraft environments. It builds on established Minecraft tools such as packwiz, Prism Launcher, `itzg/minecraft-server`, Chunker, MCA Selector, and WorldEdit, and does not replace them.
+A management toolkit, knowledge base, and set of agent skills for managing Minecraft environments. It builds on established Minecraft tools such as packwiz, Prism Launcher, `itzg/minecraft-server`, Chunker, MCA Selector, and WorldEdit.
 
 The assistant holds the intelligence and the tooling. Your own world records, structures, and settings live in a separate **[worlds repository](https://github.com/ModernArcade/minecraft-worlds-starter)** that you own.
 
-## What it does today
+## What you can do
 
-Every operation works on copies; your worlds are only ever read.
+- **Convert Bedrock worlds to Java.** Before converting, you see what won't survive, such as villagers and pets, with real counts from your world. Afterwards, the holes and unknown items converters leave behind are found and fixed.
+- **Trim worlds.** Clear out junk and old terrain so it regenerates fresh, and save disk space, while your bases stay protected.
+- **Check any world loads cleanly**, on a real, throwaway Minecraft server.
+- **Move builds between worlds**, and save them as schematics to share.
+- **Back up worlds you can trust.** Every file is checksummed, and any backup can be verified later.
+- **Find out what's wrong.** See what's stored around a hole in the ground, or which items Java will delete and where they are.
 
-| You want to | Command |
-|---|---|
-| See what's in a world | `minecraft-assistant world inspect <path>` |
-| Back a world up, with checksums | `minecraft-assistant world snapshot <path> --output <dir>` |
-| Check a world still loads | `minecraft-assistant world test <path>` |
-| Convert a Bedrock world to Java | `minecraft-assistant world convert <path> --output <dir> --minecraft <version> --snapshot-dir <dir>` |
-| Find items Java would delete, and fix them | `minecraft-assistant world items check <path>` |
-| Trim a Java world | `minecraft-assistant world trim plan <path> --output <dir>` |
-| Copy a building between Java worlds | `minecraft-assistant world workbench start <path> --output <dir>` |
+## Why use it
 
-The Claude Code skills guide you through each of these, including the parts you do in game.
+- **Your worlds are never at risk.** Every operation works on a verified copy, and anything that changes a world starts with a backup. The original is only ever read.
+- **Proof, not hope.** Each job ends by opening the result on a real Minecraft server and reporting what passed, and plainly what wasn't tested.
+- **Expert help built in.** Ask Claude in plain language, and it walks you through each job, including the parts you do in game. No file formats or server commands to learn.
+- **It catches what other tools miss.** Conversions are checked for holes to the void, items Java would delete, and lost mobs, so nothing disappears silently.
+- **Open, and yours.** Free and open source, built on tools the Minecraft community already trusts. Your world records live in your own repository.
 
-## Install
+## Get started
 
-### What you need
+Install the command and the Claude Code skills by following [the install guide](docs/install.md). Then start Claude Code in your worlds repository and ask for what you want, such as "convert my old Bedrock world to Java" or "help me trim my survival world".
 
-- [uv](https://docs.astral.sh/uv/getting-started/installation/), to install the command.
-- [Docker](https://docs.docker.com/get-docker/), running. Load tests, conversion, trimming, and the workbench run Minecraft servers and tools in containers.
-- [Claude Code](https://code.claude.com/), to use the skills. Optional: the command works on its own.
-- Minecraft Java Edition, to join the structure-copying workbench.
+## Coming next
 
-### Install the command
-
-```bash
-uv tool install git+https://github.com/ModernArcade/minecraft-assistant
-minecraft-assistant --help
-```
-
-Upgrade later with `uv tool upgrade minecraft-assistant`.
-
-### Create your worlds repository
-
-Your worlds repository holds your world records, protected areas, and saved structures. It's any folder containing a `minecraft-worlds.yaml` marker file. Keeping it in git is recommended.
-
-```bash
-mkdir ~/minecraft-worlds && cd ~/minecraft-worlds
-echo "schema_version: 1" > minecraft-worlds.yaml
-git init
-minecraft-assistant worlds check --worlds ~/minecraft-worlds
-```
-
-### Save your settings
-
-Create `~/.config/minecraft-assistant/config.yaml` so you don't have to repeat flags. Every setting is optional:
-
-```yaml
-worlds: ~/minecraft-worlds            # your worlds repository
-storage: ~/minecraft/worlds           # the folder holding your world files
-minecraft_player: YourMinecraftName   # made operator on workbench servers
-minecraft_eula: accepted              # you accept https://aka.ms/MinecraftEULA
-```
-
-Command-line flags always win over environment variables, which win over this file.
-
-### Add the skills to Claude Code
-
-Choose where the skills should be available.
-
-**Everywhere** you use Claude Code:
-
-```bash
-claude plugin install minecraft-assistant --marketplace ModernArcade/minecraft-assistant
-```
-
-**Only in one folder**, such as your worlds repository, so the skills appear only when you work there. Run these inside that folder:
-
-```bash
-cd ~/minecraft-worlds
-claude plugin marketplace add ModernArcade/minecraft-assistant --scope project
-claude plugin install minecraft-assistant@minecraft-assistant --scope project
-```
-
-`--scope project` records the plugin in the folder's `.claude/settings.json`, so anyone who clones your worlds repository is offered it too. Use `--scope local` instead to keep it out of git, just for you. Either way, Claude Code keeps its downloaded copy of plugins in its own folder under your home directory. The scope only controls where the skills are active.
-
-Then start Claude Code in your worlds repository and ask for what you want, such as "convert my old Bedrock world to Java" or "help me trim my survival world". Update with `claude plugin update minecraft-assistant`.
-
-The skills follow the open [Agent Skills](https://agentskills.io) format, so other agents may be able to use the folders in `skills/` directly. Only Claude Code has been tested.
+Repairing broken worlds, and managing all your servers and modpacks in one place. See the [roadmap](docs/roadmap.md).
 
 ## License
 
@@ -102,6 +45,7 @@ Maintainers and contributors: see [docs/development.md](docs/development.md).
 
 | Where | What |
 |---|---|
+| [docs/install.md](docs/install.md) | Installing the command and the skills, and the commands at a glance |
 | [docs/roadmap.md](docs/roadmap.md) | What is being built, in what order, and when it counts as done |
 | [docs/decisions/](docs/decisions/README.md) | One record per decision |
 | [docs/design/](docs/design/system-architecture.md) | The architecture and component designs, kept current with the implementation |
