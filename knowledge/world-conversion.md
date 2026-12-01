@@ -51,6 +51,19 @@ chunks with no sections; listing the Bedrock records for the same positions
 showed records with no blocks and no `Version`; and the same positions were
 absent from je2be's output.
 
+## Fewer End chunks after converting is normal
+
+Bedrock builds End chunks that are pure void, and it doesn't store sections
+that are only air, so those chunks have a `Version` record and no block data
+at all. Chunker leaves them out. Java generates the same void there from the
+seed, so nothing is lost. In a 1.19-era test world, the converted End had
+about 20% fewer chunks than Bedrock's count. Every missing chunk had no
+blocks, and the only entities listed in them were arrows and dragon
+fireballs. When the End's chunk count drops after a conversion,
+`world chunks` on the Bedrock world at a missing position shows whether the
+chunk held anything: void chunks list only `Version`, `FinalizedState` and
+`Checksums` records.
+
 ## Problems both converters share
 
 **Torch items stored as `wall_torch`.** Older Bedrock worlds (seen in 1.19
