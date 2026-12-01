@@ -2,7 +2,7 @@
 type: decision
 title: Shared example content lives in a starter worlds repository, minecraft-worlds-starter
 decided: 2026-12-01
-stage: draft
+stage: provisional
 reopen_trigger: the starter needs code of its own beyond validation, or its content outgrows one repository
 ---
 

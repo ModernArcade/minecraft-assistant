@@ -47,7 +47,7 @@ number it was decided under.
 | [ADR-0018 Settings come from flags, then environment, then the settings file, then defaults](ADR-0018-settings-precedence.md) | provisional |
 | [ADR-0019 Knowledge pages are dated and name their upstream sources; skills check upstream for newer changes](ADR-0019-dated-knowledge.md) | provisional |
 | [ADR-0020 Read Bedrock world databases with a small read-only reader of our own](ADR-0020-bedrock-database-reader.md) | provisional |
-| [ADR-0021 Shared example content lives in a starter worlds repository, minecraft-worlds-starter](ADR-0021-starter-worlds-repository.md) | draft |
+| [ADR-0021 Shared example content lives in a starter worlds repository, minecraft-worlds-starter](ADR-0021-starter-worlds-repository.md) | provisional |
 
 ## Archived
 

@@ -35,7 +35,7 @@ The system should be useful to both human administrators and AI agents.
 
 The assistant must distinguish between generally reusable functionality and information belonging to individual users, families, communities, and infrastructure environments.
 
-The assistant should contain portable capabilities, general knowledge, and curated recommendations. Reusable example content lives in a starter worlds repository ([ADR-0021](../decisions/ADR-0021-starter-worlds-repository.md), draft).
+The assistant should contain portable capabilities, general knowledge, and curated recommendations. Reusable example content lives in a starter worlds repository ([ADR-0021](../decisions/ADR-0021-starter-worlds-repository.md)).
 
 Personal configurations, deployment instances, world inventories, operational records, and persistent Minecraft assets should be independently maintainable.
 
@@ -793,7 +793,7 @@ It must not silently become a universal recommendation.
 
 Managed modpacks may reside in:
 
-- The starter worlds repository for reusable examples ([ADR-0021](../decisions/ADR-0021-starter-worlds-repository.md), draft).
+- The starter worlds repository for reusable examples ([ADR-0021](../decisions/ADR-0021-starter-worlds-repository.md)).
 - The worlds repository for a user's own modpacks.
 
 Use packwiz as the preferred authoritative format.

@@ -504,7 +504,7 @@ Mod management follows the two-repository model ([ADR-0002](../decisions/ADR-000
 | Generated JSON Schema for catalog records | `minecraft-assistant`, under `schemas/` |
 | General findings and evaluations of mods and modpacks | `minecraft-assistant`, under `knowledge/` |
 | Mod-management Agent Skills | `minecraft-assistant`, under `skills/` |
-| Reusable example packwiz modpacks | The starter worlds repository, a worlds repository people start from ([ADR-0021](../decisions/ADR-0021-starter-worlds-repository.md), draft) |
+| Reusable example packwiz modpacks | The starter worlds repository, a worlds repository people start from ([ADR-0021](../decisions/ADR-0021-starter-worlds-repository.md)) |
 | A user's packwiz modpacks | Worlds repository, one pack per server (`servers/<id>/pack/`) |
 | Server-side mod configuration | Worlds repository (`servers/<id>/config/`) |
 | Personal catalog additions, personal recommendations, personal collections, and private compatibility findings | Worlds repository ([architecture: Shared and Personal Catalogs](system-architecture.md#shared-and-personal-catalogs)) |

@@ -23,7 +23,7 @@ The maintainer tests this tool on their own worlds and machines, so their detail
 - **Secrets** of any kind.
 
 **What's allowed:**
-- The project's own public identities: the `ModernArcade/minecraft-assistant` repository.
+- The project's own public identities: the `ModernArcade/minecraft-assistant` and `ModernArcade/minecraft-worlds-starter` repositories.
 - Public, general-purpose references any project might cite, such as clig.dev or the `LumaStack/luma-catalog-prototype` policies this project follows.
 - Generic use cases written as such: "a family server", "a household with several players".
 - Placeholders: `you` and `someone` for people; `family-survival` and `creative-build` for worlds and servers; `~/minecraft-worlds` for a worlds repository; `/Users/you` when an absolute path is unavoidable; `example.com` for hosts.
