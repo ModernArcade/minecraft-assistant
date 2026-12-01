@@ -106,4 +106,48 @@ def test_values_holding_several_compounds_are_all_decoded(tmp_path: Path) -> Non
     value = nbt_bytes({"id": TAG_String("Chest"), "x": TAG_Int(1)}, little_endian=True) + nbt_bytes(
         {"id": TAG_String("MobSpawner")}, little_endian=True
     )
-    assert [tag["id"].value for tag in bedrock_db.read_nbt(value)] == ["Chest", "MobSpawner"]
+    assert bedrock_db.read_nbt(value) == [{"id": "Chest", "x": 1}, {"id": "MobSpawner"}]
+
+
+def named(tag: int, name: str, payload: bytes) -> bytes:
+    raw = name.encode()
+    return bytes([tag]) + struct.pack("<H", len(raw)) + raw + payload
+
+
+def string(text: bytes) -> bytes:
+    return struct.pack("<H", len(text)) + text
+
+
+def test_every_nbt_type_and_bedrock_strings_decode() -> None:
+    # Bedrock strings are plain UTF-8 and can hold NUL, which Java NBT libraries reject.
+    body = b"".join(
+        [
+            named(1, "b", struct.pack("<b", -1)),
+            named(2, "s", struct.pack("<h", 300)),
+            named(3, "i", struct.pack("<i", -70000)),
+            named(4, "l", struct.pack("<q", 2**40)),
+            named(5, "f", struct.pack("<f", 0.5)),
+            named(6, "d", struct.pack("<d", 0.25)),
+            named(7, "ba", struct.pack("<i", 2) + b"\x01\xff"),
+            named(8, "name", string("Bob\x00the ✨ golem".encode())),
+            named(9, "list", bytes([8]) + struct.pack("<i", 2) + string(b"a") + string(b"b")),
+            named(9, "empty", bytes([0]) + struct.pack("<i", 0)),
+            named(10, "inner", named(3, "x", struct.pack("<i", 7)) + b"\x00"),
+            named(11, "ia", struct.pack("<i", 2) + struct.pack("<2i", 1, -1)),
+            named(12, "la", struct.pack("<i", 1) + struct.pack("<q", -5)),
+        ]
+    )
+    value = named(10, "", body + b"\x00")
+    assert bedrock_db.read_nbt(value) == [
+        {
+            "b": -1, "s": 300, "i": -70000, "l": 2**40, "f": 0.5, "d": 0.25, "ba": [1, -1],
+            "name": "Bob\x00the ✨ golem", "list": ["a", "b"], "empty": [], "inner": {"x": 7},
+            "ia": [1, -1], "la": [-5],
+        }
+    ]
+
+
+def test_a_cut_short_nbt_value_is_refused() -> None:
+    value = named(10, "", named(8, "id", string(b"Chest")) + b"\x00")
+    with pytest.raises(UnreadableDatabase, match="NBT value is cut short"):
+        bedrock_db.read_nbt(value[:-4])

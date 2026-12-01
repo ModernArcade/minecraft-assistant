@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import stat
+import struct
 from pathlib import Path
 
 import pytest
@@ -87,7 +88,64 @@ def test_bedrock_world_metadata(tmp_path: Path) -> None:
     assert (report.edition, report.name, report.version) == ("bedrock", "Bedrock World", "1.21.50")
     assert report.last_played == "2026-11-30T00:53:20Z"
     assert report.dimensions == []
-    assert any("Bedrock" in item for item in report.not_counted)
+    assert report.not_counted == []
+
+
+def bedrock_key(x: int, z: int, record_type: int, dimension: int = 0) -> bytes:
+    return struct.pack("<ii", x, z) + (struct.pack("<i", dimension) if dimension else b"") + bytes([record_type])
+
+
+def actor(identifier: str) -> bytes:
+    return nbt_bytes({"identifier": TAG_String(identifier)}, little_endian=True)
+
+
+def bedrock_with_entities(root: Path) -> Path:
+    uid = [struct.pack("<q", n) for n in range(4)]
+    records = [
+        (bedrock_key(0, 0, 0x2C), 1, b"\x28"),
+        (bedrock_key(1, 0, 0x2C), 2, b"\x28"),
+        (b"digp" + struct.pack("<ii", 0, 0), 3, uid[0] + uid[1]),
+        (b"actorprefix" + uid[0], 4, actor("minecraft:villager_v2")),
+        (b"actorprefix" + uid[1], 5, actor("minecraft:cow")),
+        (b"actorprefix" + uid[2], 6, actor("minecraft:iron_golem")),  # no chunk lists it
+        (bedrock_key(2, 0, 0x31), 7, b""),  # a record for a chunk that was never built
+        (bedrock_key(0, 0, 0x76, dimension=1), 8, b"\x07"),
+        (bedrock_key(0, 0, 0x32, dimension=1), 9, actor("minecraft:zombie_pigman") * 2),
+        (b"~local_player", 10, nbt_bytes({"identifier": TAG_String("minecraft:player")}, little_endian=True)),
+    ]
+    return make_bedrock_world(root, tables=[records])
+
+
+def test_bedrock_chunks_and_listed_entities_are_counted(tmp_path: Path) -> None:
+    report = inspect(bedrock_with_entities(tmp_path / "b"))
+    assert [(d.name, d.region_files, d.chunks, d.entities) for d in report.dimensions] == [
+        ("minecraft:overworld", None, 2, {"minecraft:villager_v2": 1, "minecraft:cow": 1}),
+        ("minecraft:the_nether", None, 1, {"minecraft:zombie_pigman": 2}),
+    ]
+    assert report.not_counted == ["1 entity record no chunk lists; Bedrock never loads them"]
+
+
+def test_cli_inspect_shows_bedrock_counts(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    world = bedrock_with_entities(tmp_path / "b")
+    assert run(["world", "inspect", str(world)]) == EXIT_OK
+    out = capsys.readouterr().out.splitlines()
+    assert "  minecraft:overworld          -          2          2" in out
+    assert out[-2:] == ["Not counted:", "  1 entity record no chunk lists; Bedrock never loads them"]
+    assert run(["world", "inspect", str(world), "--json"]) == EXIT_OK
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["dimensions"][1] == {
+        "name": "minecraft:the_nether", "region_files": None, "chunks": 1,
+        "entities": {"minecraft:zombie_pigman": 2}, "unreadable_chunks": 0,
+    }
+    assert payload["entity_totals"] == {"minecraft:zombie_pigman": 2, "minecraft:cow": 1, "minecraft:villager_v2": 1}
+
+
+def test_unreadable_bedrock_database_is_reported(tmp_path: Path) -> None:
+    world = make_bedrock_world(tmp_path / "b")
+    (world / "db" / "CURRENT").unlink()
+    report = inspect(world)
+    assert report.dimensions == []
+    assert report.not_counted == ["chunks and entities: the world database could not be read (no CURRENT file)"]
 
 
 @pytest.mark.parametrize("kind", ["missing", "file", "no-level"])

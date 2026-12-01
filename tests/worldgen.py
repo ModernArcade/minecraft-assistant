@@ -103,10 +103,16 @@ def make_java_world(
     return root
 
 
-def make_bedrock_world(root: Path, *, name: str = "Bedrock World", version: Sequence[int] = (1, 21, 50, 7, 0)) -> Path:
+def make_bedrock_world(
+    root: Path,
+    *,
+    name: str = "Bedrock World",
+    version: Sequence[int] = (1, 21, 50, 7, 0),
+    tables: Sequence[Sequence["Record"]] = (),
+    log: Sequence[Sequence["Record"]] = (),
+) -> Path:
     root.mkdir(parents=True, exist_ok=True)
-    (root / "db").mkdir()
-    (root / "db" / "CURRENT").write_text("MANIFEST-000001\n")
+    write_leveldb(root / "db", tables=tables, log=log)
     payload = nbt_bytes(
         {
             "LevelName": TAG_String(name),
@@ -217,3 +223,17 @@ def write_leveldb(
     if old_log:
         write_log(db / "000004.log", [write_batch(batch) for batch in old_log])
     return db
+
+
+def bedrock_chunk_with_entities(ids: Sequence[str], x: int = 0, z: int = 0) -> list[Record]:
+    """Records for one built Overworld chunk whose entities are listed in its digp record."""
+    uids = [struct.pack("<q", 1000 + n) for n in range(len(ids))]
+    records: list[Record] = [
+        (struct.pack("<ii", x, z) + b"\x2c", 1, b"\x28"),
+        (b"digp" + struct.pack("<ii", x, z), 2, b"".join(uids)),
+    ]
+    records += [
+        (b"actorprefix" + uid, 3 + n, nbt_bytes({"identifier": TAG_String(identifier)}, little_endian=True))
+        for n, (uid, identifier) in enumerate(zip(uids, ids, strict=True))
+    ]
+    return records

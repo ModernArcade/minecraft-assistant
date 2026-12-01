@@ -30,7 +30,7 @@ def block(
     A remedy is either a lead-in ending in a colon with the commands indented
     beneath it, or a sentence stating the condition that must change.
     """
-    lines = [heading, *(f"  {detail}" for detail in details)]
+    lines = [heading, *(f"  {detail}" if detail else "" for detail in details)]
     if lead_in:
         lines.append(f"{lead_in}:")
         lines += [f"  {command}" for command in commands]

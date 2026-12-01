@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
-from minecraft_assistant.world import bedrock, java
+from minecraft_assistant.world import bedrock, bedrock_db, java
 
 Edition = Literal["java", "bedrock"]
 
@@ -26,7 +26,7 @@ class NotAWorld(Exception):
 @dataclass
 class DimensionReport:
     name: str
-    region_files: int
+    region_files: int | None  # None for Bedrock, which has no region files
     chunks: int
     entities: dict[str, int] | None
     unreadable_chunks: int = 0
@@ -75,7 +75,7 @@ def inspect(path: Path, *, play_time: bool = False) -> WorldReport:
     modified = last_modified(path)
     if edition == "bedrock":
         level = bedrock.read_level(path)
-        return WorldReport(
+        report = WorldReport(
             path=path,
             edition=edition,
             name=level.name,
@@ -84,8 +84,9 @@ def inspect(path: Path, *, play_time: bool = False) -> WorldReport:
             size_bytes=size,
             last_played=utc(level.last_played_s),
             last_modified=modified,
-            not_counted=["chunks and entities: Bedrock world databases are not read yet"],
         )
+        add_bedrock_counts(report, path)
+        return report
     java_level = java.read_level(path)
     report = WorldReport(
         path=path,
@@ -124,6 +125,25 @@ def inspect(path: Path, *, play_time: bool = False) -> WorldReport:
             "(LZ4 or external chunk files)"
         )
     return report
+
+
+def add_bedrock_counts(report: WorldReport, path: Path) -> None:
+    try:
+        counts = bedrock.count(path)
+    except bedrock_db.UnreadableDatabase as error:
+        report.not_counted.append(f"chunks and entities: the world database could not be read ({error})")
+        return
+    for number, name in bedrock_db.DIMENSIONS.items():
+        entities = counts.entities.get(number, Counter())
+        if counts.chunks[number] or entities:
+            report.dimensions.append(
+                DimensionReport(name=name, region_files=None, chunks=counts.chunks[number], entities=dict(entities))
+            )
+    if counts.unlisted_entities:
+        report.not_counted.append(
+            f"{counts.unlisted_entities:,} entity record{'' if counts.unlisted_entities == 1 else 's'} "
+            "no chunk lists; Bedrock never loads them"
+        )
 
 
 def folder_size(path: Path) -> int:

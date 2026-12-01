@@ -10,6 +10,7 @@ in the architecture and was signed off by the owner (ADR-0016).
 from __future__ import annotations
 
 import shutil
+from collections import Counter
 import subprocess
 import tempfile
 from collections.abc import Callable
@@ -18,7 +19,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from minecraft_assistant import containers, tools
-from minecraft_assistant.world import java, loadtest, snapshot
+from minecraft_assistant.world import bedrock, bedrock_db, java, loadtest, snapshot
 from minecraft_assistant.world.evidence import Record
 from minecraft_assistant.world.inspection import NotAWorld, WorldReport, inspect
 
@@ -111,6 +112,40 @@ def source_fields(report: WorldReport, content_sha256: str) -> dict[str, Any]:
     return fields
 
 
+def count_source_entities(working_copy: Path, record: ConversionRecord) -> None:
+    """Count the source's entities before Chunker opens the copy, which it may write to."""
+    try:
+        counts = bedrock.count(working_copy)
+    except bedrock_db.UnreadableDatabase as error:
+        record.message("warning", "minecraft-assistant", f"source entities not counted: {error}", check="converted")
+        return
+    totals: Counter[str] = Counter()
+    for by_id in counts.entities.values():
+        totals.update(by_id)
+    record.source["entities"] = dict(sorted(totals.items(), key=lambda item: (-item[1], item[0])))
+
+
+def entity_changes(source: dict[str, int], output: dict[str, int], limit: int = 10) -> list[str]:
+    """Report lines: total before and after, then the biggest changes by type."""
+    before, after = sum(source.values()), sum(output.values())
+    difference = after - before
+    trend = f"{-difference:,} fewer" if difference < 0 else f"{difference:,} more" if difference else "no change"
+    lines = [f"Entities: {before:,} → {after:,} ({trend})"]
+    changed = [
+        (name, source.get(name, 0), output.get(name, 0))
+        for name in source.keys() | output.keys()
+        if source.get(name, 0) != output.get(name, 0)
+    ]
+    changed.sort(key=lambda item: (-abs(item[2] - item[1]), item[0]))
+    if changed:
+        width = max(len(name) for name, _, _ in changed[:limit])
+        numbers = max(len(f"{b:,}") for _, b, _ in changed[:limit])
+        lines += [f"  {name.ljust(width)}  {b:>{numbers},} → {a:,}" for name, b, a in changed[:limit]]
+    if len(changed) > limit:
+        lines.append(f"  … {len(changed) - limit} more types, see --json")
+    return lines
+
+
 def empty_chunks_detail(removed: dict[str, int]) -> str:
     total = sum(removed.values())
     if not total:
@@ -186,6 +221,7 @@ def convert(
     try:
         working_copy = work / "source"
         snapshot.copy(source, working_copy)
+        count_source_entities(working_copy, record)
         done = runner(chunker_args(working_copy, output, jar, fmt))
     finally:
         shutil.rmtree(work, ignore_errors=True)

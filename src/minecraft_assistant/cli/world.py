@@ -83,8 +83,8 @@ EXAMPLES
 NOTES
   Inspection only reads the world; it is safe on a copy or an offline world.
   Read a running server's world only from a copy: files change while it runs.
-  Bedrock worlds report edition, version, and size; chunks and entities are
-  not counted yet.
+  Bedrock worlds count the chunks Bedrock has built and the entities it loads.
+  Entity records no chunk lists are reported, not counted.
 
 EXIT CODES
   0 inspected   1 world could not be read   2 could not run
@@ -535,7 +535,8 @@ def render(report: WorldReport) -> str:
         lines += ["", header + (f"  {'played in':>9}" if played else "")]
         for d in report.dimensions:
             entities = "—" if d.entities is None else f"{sum(d.entities.values()):,}"
-            row = f"  {d.name.ljust(width)}  {d.region_files:>8,}  {d.chunks:>9,}  {entities:>9}"
+            regions = "-" if d.region_files is None else f"{d.region_files:,}"
+            row = f"  {d.name.ljust(width)}  {regions:>8}  {d.chunks:>9,}  {entities:>9}"
             if played:
                 row += f"  {d.inhabited_chunks or 0:>9,}"
             lines.append(row)
@@ -1084,7 +1085,10 @@ def convert_command(
             else "Conversion failed"
         )
         width = max(len(c.name) for c in record.checks)
-        lines = [
+        lines = []
+        if "entities" in record.source and "entities" in record.output:
+            lines += [*convert.entity_changes(record.source["entities"], record.output["entities"]), ""]
+        lines += [
             f"{MARKS[c.result]} {c.name.ljust(width)}  {c.detail or ''}".rstrip()
             for c in record.checks
         ]

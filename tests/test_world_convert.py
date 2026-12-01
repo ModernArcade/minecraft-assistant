@@ -10,7 +10,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from worldgen import make_bedrock_world, make_java_world
+from worldgen import bedrock_chunk_with_entities, make_bedrock_world, make_java_world
 
 from minecraft_assistant import containers, tools
 from minecraft_assistant.cli import run as cli
@@ -89,7 +89,9 @@ def test_conversion_passes_and_fills_the_signed_off_record(fake_jar: Path, bedro
     payload = record.to_json()
     assert payload["result"] == "passed"
     assert list(payload) == ["format", "kind", "assistant_version", "result", "source", "output", "tool", "checks", "messages"]
-    assert list(payload["source"]) == ["edition", "version", "last_played", "last_modified", "content_sha256", "snapshot_sha256"]
+    assert list(payload["source"]) == [
+        "edition", "version", "last_played", "last_modified", "content_sha256", "snapshot_sha256", "entities"
+    ]
     assert list(payload["output"]) == ["edition", "version", "data_version", "content_sha256", "entities"]
     assert payload["output"]["entities"] == {"minecraft:item_frame": 1}
     assert payload["tool"]["output_format"] == "JAVA_1_21_1"
@@ -137,6 +139,43 @@ def test_unsupported_version_is_explained(fake_jar: Path, bedrock: Path, snap: P
 def test_wrong_output_version_fails_inspection(fake_jar: Path, bedrock: Path, snap: Path, tmp_path: Path) -> None:
     record = run_convert(bedrock, snap, tmp_path / "out", FakeChunker(version="1.20.1"))
     assert record.check("output-inspected").detail == "output is Java 1.20.1, not 1.21.1"
+
+
+def test_source_entities_are_counted_before_chunker_runs(fake_jar: Path, tmp_path: Path) -> None:
+    ids = ["minecraft:villager_v2", "minecraft:villager_v2", "minecraft:cow"]
+    bedrock = make_bedrock_world(tmp_path / "storage" / "b", tables=[bedrock_chunk_with_entities(ids)])
+    snap = snapshot.create(bedrock, tmp_path / "snaps").archive
+    record = run_convert(bedrock, snap, tmp_path / "out", FakeChunker())
+    assert record.source["entities"] == {"minecraft:villager_v2": 2, "minecraft:cow": 1}
+    assert record.output["entities"] == {"minecraft:item_frame": 1}
+
+
+def test_unreadable_source_database_is_a_warning(fake_jar: Path, bedrock: Path, tmp_path: Path) -> None:
+    (bedrock / "db" / "CURRENT").unlink()
+    snap = snapshot.create(bedrock, tmp_path / "snaps2").archive
+    record = run_convert(bedrock, snap, tmp_path / "out", FakeChunker())
+    assert "entities" not in record.source
+    assert {"level": "warning", "source": "minecraft-assistant", "check": "converted",
+            "text": "source entities not counted: no CURRENT file"} in record.messages
+    assert record.result == "passed"
+
+
+def test_entity_changes_show_the_biggest_changes_first() -> None:
+    source = {"minecraft:villager_v2": 216, "minecraft:cow": 40, "minecraft:painting": 23}
+    output = {"minecraft:item_frame": 224, "minecraft:painting": 23}
+    assert convert.entity_changes(source, output) == [
+        "Entities: 279 → 247 (32 fewer)",
+        "  minecraft:item_frame     0 → 224",
+        "  minecraft:villager_v2  216 → 0",
+        "  minecraft:cow           40 → 0",
+    ]
+    many = {f"minecraft:mob_{n:02}": n + 1 for n in range(12)}
+    lines = convert.entity_changes(many, {})
+    assert lines[0] == "Entities: 78 → 0 (78 fewer)"
+    assert lines[1] == "  minecraft:mob_11  12 → 0"
+    assert lines[-1] == "  … 2 more types, see --json"
+    assert len(lines) == 12
+    assert convert.entity_changes({"a": 1}, {"a": 1}) == ["Entities: 1 → 1 (no change)"]
 
 
 def chunk_counts(world: Path) -> dict[str, int]:
@@ -277,6 +316,30 @@ def test_cli_records_the_output_world_with_its_parent(
     written = records.load(records.record_path(repo, "family-java"))
     assert (written.parent, written.location, written.edition) == ("family-bedrock", "family-java", "java")
     assert "Chunker does not convert mobs" in err
+
+
+def test_cli_prints_entity_changes_before_the_checks(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, fake_jar: Path, tmp_path: Path
+) -> None:
+    bedrock = make_bedrock_world(tmp_path / "b", tables=[bedrock_chunk_with_entities(["minecraft:cow"] * 3)])
+    monkeypatch.setattr("minecraft_assistant.cli.world.require_docker", lambda: None)
+    real_convert = convert.convert
+    monkeypatch.setattr(
+        convert, "convert", lambda *a, **k: real_convert(*a, **{**k, "runner": FakeChunker(), "load_test": passing_load_test})
+    )
+    code, _, err = invoke(
+        capsys, "world", "convert", str(bedrock), "--output", str(tmp_path / "out"), "--minecraft", "1.21.1",
+        "--accept-eula", "--snapshot-dir", str(tmp_path / "snaps"),
+    )
+    assert code == EXIT_OK, err
+    lines = err.splitlines()
+    start = lines.index("  Entities: 3 → 1 (2 fewer)")
+    assert lines[start + 1 : start + 5] == [
+        "    minecraft:cow         3 → 0",
+        "    minecraft:item_frame  0 → 1",
+        "",
+        "  [x] source snapshot verified  " + lines[start + 4].split("verified  ")[1],
+    ]
 
 
 def test_cli_does_not_record_a_failed_conversion(

@@ -60,8 +60,10 @@ Add `--json` when you need to read results programmatically.
    - structure data: villages and strongholds.
 
    Only item frames and paintings survive. Block contents survive: chests and
-   their items, signs, banners. Bedrock mob counts can't be read yet, so ask
-   the user which mobs matter to them.
+   their items, signs, banners. `world inspect` counts the world's mobs by
+   type: show the user the ones that matter, such as villagers and pets, and
+   ask which they care about. `world convert` prints the same counts before
+   and after, so the loss is visible.
 3. **If mobs matter,** offer to convert with Chunker, then rebuild the
    important mobs by hand. Mention je2be only when the world is from
    Bedrock 1.21 or earlier and Java 1.21.10 or newer is acceptable, and

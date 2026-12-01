@@ -1054,6 +1054,13 @@ The time rule is refused, with a message, for a world that has no time data.
 }
 ```
 
+### Bedrock counts
+
+`world inspect` on a Bedrock world reads its database ([ADR-0020](../decisions/ADR-0020-bedrock-database-reader.md)) and fills the same `dimensions` and `entity_totals` as for Java. `region_files` is `null`, because Bedrock has none.
+
+- **Chunks** are chunks Bedrock has built: those with a `Version` (or `LegacyVersion`) record. Records for chunks it hasn't built yet aren't counted.
+- **Entities** are the ones Bedrock loads: those a chunk's `digp` record lists, plus entities stored inside chunks by worlds from before 1.18.30. Entity records no chunk lists are left over and never loaded; their number goes in `not_counted`. Players are not counted.
+
 ### Play time in inspection
 
 `world inspect --play-time` reads every chunk, so it is opt-in. It adds the number of chunks with any recorded play time to each dimension: a `played in` column, and `"inhabited_chunks"` in `--json`.
@@ -1147,7 +1154,7 @@ A conversion record is evidence about one conversion. `world convert` makes a ve
 }
 ```
 
-- `source.entities` and `output.entities` count entities by type. Each is present only when counting is possible. Bedrock sources aren't counted yet, so `source.entities` is absent for them; the database reader that would count them exists ([ADR-0020](../decisions/ADR-0020-bedrock-database-reader.md)), the counting does not. When both are present, the difference is what the conversion dropped. It is printed, not stored.
+- `source.entities` and `output.entities` count entities by type. Each is present only when counting is possible. A Bedrock source is counted on the working copy before Chunker opens it, as in [Bedrock counts](#bedrock-counts); if its database can't be read, `source.entities` is absent and a warning says why. Ids are compared exactly, without mapping Bedrock names to Java ones (`minecraft:villager_v2` stays as it is). When both are present, the report prints the total before and after and the 10 types that changed most; the full difference is what the two fields show, and is not stored separately.
 - Chunker's known losses (mobs, structure data) are printed before converting. They aren't stored in each record.
 - `snapshot_sha256` is the archive checksum of the verified snapshot to restore from.
 - Timestamps are UTC, in ISO 8601, to the second.

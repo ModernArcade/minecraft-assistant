@@ -42,8 +42,10 @@ We will write a read-only Bedrock database reader in Python, limited to:
    key.
 2. **Record keys:** chunk position, dimension and record type, so a tool can
    list which records a chunk has.
-3. **Little-endian NBT values:** decoded with pynbt, already a dependency,
-   for records stored as NBT, such as block entities and entities.
+3. **Little-endian NBT values:** decoded into plain Python values, for
+   records stored as NBT, such as block entities and entities. Bedrock's NBT
+   strings are plain UTF-8 and may hold NUL, which Java NBT libraries such
+   as pynbt reject, so the reader has its own small decoder.
 
 It will not interpret sub-chunk block storage, block states, items or
 biomes; those stay with established tools. It opens files for reading only.
@@ -59,9 +61,9 @@ comparing a source world with its conversion, and test fixtures.
 - **Stable:** the LevelDB file format has been unchanged for about a decade.
   Mojang's additions are compression types. The chunk key layout changed
   once, in 1.18.30.
-- **Small and focused:** under 300 lines, mostly the storage format; NBT
-  decoding is pynbt's. A reader of this kind was written and used to confirm
-  the empty-chunk cause.
+- **Small and focused:** under 400 lines: the storage format and an NBT
+  decoder, a format unchanged for over a decade. A reader of this kind was
+  written and used to confirm the empty-chunk cause.
 - **Low maintenance:** what changes every release (block and item formats) is
   outside its scope. Automated tests cover it; no manual testing is needed.
 - **The alternatives cost more to keep:** a non-open-source licence, or a

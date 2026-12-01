@@ -9,8 +9,10 @@ hides the key. Files are only ever opened for reading.
 Chunk record keys are the chunk's x and z (little-endian int32), the
 dimension for anything but the Overworld, a record type byte, and a
 sub-chunk index for block storage. Values are returned as stored; NBT
-values can be decoded with read_nbt. Block storage, block states, items and
-biomes are not interpreted: those change with Minecraft releases.
+values can be decoded with read_nbt, into plain Python values. Bedrock's NBT
+strings are UTF-8 and may hold any character, including NUL, so a Java NBT
+library can't decode them. Block storage, block states, items and biomes are
+not interpreted: those change with Minecraft releases.
 
 Block checksums are not verified, and a torn record at the end of a log is
 ignored, as LevelDB itself does.
@@ -18,14 +20,12 @@ ignored, as LevelDB itself does.
 
 from __future__ import annotations
 
-import io
 import struct
 import zlib
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
-
-from pynbt import NBTFile
+from typing import Any
 
 TABLE_MAGIC = 0xDB4775248B80FB57
 FOOTER_SIZE = 48
@@ -131,22 +131,78 @@ def chunk_key(key: bytes) -> ChunkKey | None:
     return ChunkKey(x, z, dimension, record_type)
 
 
-def read_nbt(value: bytes) -> list[NBTFile]:
-    """Decode a value holding one or more little-endian NBT compounds in a row."""
-    stream = io.BytesIO(value)
+def read_nbt(value: bytes) -> list[dict[str, Any]]:
+    """Decode a value holding one or more little-endian NBT compounds in a row.
+
+    Compounds become dicts, lists become lists, numbers become int or float,
+    and strings become str. Byte, int and long arrays become lists of int.
+    """
     found = []
-    while stream.tell() < len(value):
-        found.append(NBTFile(stream, little_endian=True))
+    i = 0
+    try:
+        while i < len(value):
+            tag = value[i]
+            name_length = struct.unpack_from("<H", value, i + 1)[0]
+            i += 3 + name_length
+            if tag != NBT_COMPOUND:
+                raise UnreadableDatabase(f"NBT value starts with tag {tag}, not a compound")
+            compound, i = _nbt_payload(value, i, NBT_COMPOUND)
+            found.append(compound)
+    except (struct.error, IndexError) as error:
+        raise UnreadableDatabase(f"NBT value is cut short: {error}") from error
     return found
+
+
+NBT_END, NBT_BYTE, NBT_SHORT, NBT_INT, NBT_LONG, NBT_FLOAT, NBT_DOUBLE = 0, 1, 2, 3, 4, 5, 6
+NBT_BYTE_ARRAY, NBT_STRING, NBT_LIST, NBT_COMPOUND, NBT_INT_ARRAY, NBT_LONG_ARRAY = 7, 8, 9, 10, 11, 12
+_NBT_NUMBERS = {NBT_BYTE: "<b", NBT_SHORT: "<h", NBT_INT: "<i", NBT_LONG: "<q", NBT_FLOAT: "<f", NBT_DOUBLE: "<d"}
+_NBT_ARRAYS = {NBT_BYTE_ARRAY: "b", NBT_INT_ARRAY: "i", NBT_LONG_ARRAY: "q"}
+
+
+def _nbt_payload(data: bytes, i: int, tag: int) -> tuple[Any, int]:
+    if tag in _NBT_NUMBERS:
+        fmt = _NBT_NUMBERS[tag]
+        return struct.unpack_from(fmt, data, i)[0], i + struct.calcsize(fmt)
+    if tag == NBT_STRING:
+        length = struct.unpack_from("<H", data, i)[0]
+        end = i + 2 + length
+        if end > len(data):
+            raise IndexError("string runs past the end")
+        return data[i + 2 : end].decode("utf-8", errors="replace"), end
+    if tag in _NBT_ARRAYS:
+        count = struct.unpack_from("<i", data, i)[0]
+        fmt = f"<{count}{_NBT_ARRAYS[tag]}"
+        return list(struct.unpack_from(fmt, data, i + 4)), i + 4 + struct.calcsize(fmt)
+    if tag == NBT_LIST:
+        item_tag = data[i]
+        count = struct.unpack_from("<i", data, i + 1)[0]
+        i += 5
+        items = []
+        for _ in range(max(count, 0)):
+            item, i = _nbt_payload(data, i, item_tag)
+            items.append(item)
+        return items, i
+    if tag == NBT_COMPOUND:
+        compound: dict[str, Any] = {}
+        while True:
+            child = data[i]
+            if child == NBT_END:
+                return compound, i + 1
+            name_length = struct.unpack_from("<H", data, i + 1)[0]
+            name = data[i + 3 : i + 3 + name_length].decode("utf-8", errors="replace")
+            compound[name], i = _nbt_payload(data, i + 3 + name_length, child)
+    raise UnreadableDatabase(f"unknown NBT tag {tag}")
 
 
 def _read_manifest(db: Path) -> tuple[set[int], int]:
     try:
         name = (db / "CURRENT").read_text().strip()
     except OSError as error:
-        raise UnreadableDatabase(f"no CURRENT file: {error}") from error
+        raise UnreadableDatabase("no CURRENT file") from error
     live: set[int] = set()
     log_number = 0
+    if not (db / name).is_file():
+        raise UnreadableDatabase(f"CURRENT names {name}, which is missing")
     for record in _log_records(db / name):
         i = 0
         while i < len(record):
