@@ -8,11 +8,8 @@ WorldEdit doesn't move things between worlds directly. It goes through a
 
 ## How WorldEdit copies
 
-- **Selecting:** `//wand` gives a wooden axe. Left-click a block to set
-  pos1 and right-click to set pos2. `//hpos1` and `//hpos2` use the block
-  you're looking at; `//pos1` and `//pos2` use the block you stand on.
-  `//expand vert` extends the selection to the world's full height. The
-  optional client mod WorldEdit CUI outlines the selection in game.
+- **Selecting:** mark two opposite corners of a box around the build. See
+  [Selecting a build](#selecting-a-build) for the ways to do it.
 - `//copy` copies the selected area
   to your clipboard on that server: blocks with their orientation, chest
   contents, sign text and banner patterns. `//copy -e` also copies entities
@@ -27,6 +24,31 @@ WorldEdit doesn't move things between worlds directly. It goes through a
   - `//paste -e` includes entities.
 - `//rotate 90` and `//flip` change orientation before pasting. `//undo`
   reverses the last change.
+
+## Selecting a build
+
+A selection is a box defined by two opposite corners, **pos1** and **pos2**.
+Every method sets those two corners; they differ in how you point at them.
+
+| Method | How | Best for | Watch out |
+|---|---|---|---|
+| **The wand** | `//wand` gives a wooden axe. Left-click a block for pos1, right-click a block for pos2 | Most builds. You touch the exact corner blocks | You must reach both corners. Clicking breaks nothing while holding the wand |
+| **Looking at a block** | `//hpos1`, then `//hpos2`, while looking at each corner block | Tall or wide builds, and corners that are hard to reach | Easy to hit the wrong block at long range. Check the size afterwards |
+| **Where you stand** | Stand on a corner block, then `//pos1`; move, then `//pos2` | Flying around a build in creative | Selects the block at your feet, so climb or fly to each corner |
+| **Typed coordinates** | `//pos1 120,60,-340` and `//pos2 160,95,-300`, with x,y,z from F3 | Exact boxes, or corners you've written down | Coordinates are easy to mistype. Check the size afterwards |
+
+Adjusting a selection, whichever method you used:
+
+- `//size` shows the selection's size and number of blocks: a quick check
+  before copying.
+- `//expand vert` stretches the box from the bottom of the world to the top,
+  when you're unsure how deep foundations or basements go. `//expand 5 up`,
+  `//expand 3 north` and similar grow one side; `//contract` shrinks one.
+- `//shift 2 east` moves the whole box without changing its size.
+
+**Seeing the selection:** the optional client mod **WorldEdit CUI** (for
+Fabric) outlines the box in game. It's installed on your own client only.
+Without it, chat reports the size after each corner is set.
 
 Moving between worlds depends on where they are:
 

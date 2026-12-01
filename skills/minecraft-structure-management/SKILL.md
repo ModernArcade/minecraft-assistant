@@ -37,12 +37,17 @@ its **Upstream** links for WorldEdit releases newer than its **Checked** date
 2. Guide them in game:
    - stand at a spot that will be easy to match in the destination, such as
      the front door, because pastes are placed relative to where they stand;
-   - `//wand` for a wooden axe, then **left-click** one corner block (pos1)
-     and **right-click** the opposite corner block (pos2), covering the build
-     from its lowest to its highest block. `//hpos1` and `//hpos2` select the
-     block being looked at, for far corners. `//expand vert` covers the full
-     height when unsure about foundations. Chat reports the selection size
-     after each click;
+   - **Explain the ways to select the build, then ask which one they want
+     to use.** The methods are in
+     [Selecting a build](../../knowledge/structure-copying.md#selecting-a-build):
+     the wand (touch each corner), looking at a block (`//hpos1` and
+     `//hpos2`), where they stand (`//pos1` and `//pos2`), and typed
+     coordinates. Give each method's strength in one line, recommend the wand
+     unless the build is huge or the corners are hard to reach, and wait for
+     their choice. Then guide them through that method only.
+   - Whatever the method, the box must cover the build from its lowest to its
+     highest block. Suggest `//expand vert` if they're unsure about
+     foundations, and `//size` to check before copying;
    - `//copy`, or `//copy -e` to include armor stands, item frames and
      villagers;
    - `//schem save <name>`.
