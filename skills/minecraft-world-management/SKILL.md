@@ -62,10 +62,11 @@ Add `--json` when you need to read results programmatically.
    Only item frames and paintings survive. Block contents survive: chests and
    their items, signs, banners. Bedrock mob counts can't be read yet, so ask
    the user which mobs matter to them.
-3. **If mobs matter,** offer two options:
-   - convert with Chunker, then rebuild the important mobs by hand;
-   - convert by hand with je2be instead. See
-     [manual conversion](../../knowledge/world-conversion.md).
+3. **If mobs matter,** offer to convert with Chunker, then rebuild the
+   important mobs by hand. Mention je2be only when the world is from
+   Bedrock 1.21 or earlier and Java 1.21.10 or newer is acceptable, and
+   follow [converting by hand with je2be](../../knowledge/world-conversion.md#converting-by-hand-with-je2be-when-mobs-matter),
+   including its checks.
 4. **Prepare.**
    - Stop the Bedrock server.
    - Have players move inventory and ender-chest items into ordinary chests.
@@ -85,7 +86,12 @@ Add `--json` when you need to read results programmatically.
    made first. Use `--id` to record the result, linked to its source, when
    the source is recorded.
 7. **Read the result.** All four checks must pass. A failed check means the
-   world must not be used; show the user the messages.
+   world must not be used; show the user the messages. One known exception:
+   if the only error is `Tried to load invalid item: ... minecraft:wall_torch`,
+   the source world holds torch items under a block name, and Java drops
+   those stacks. Explain that
+   [torch loss](../../knowledge/world-conversion.md#problems-both-converters-share)
+   and let the user decide.
 8. **Review in game.** A load test proves the world opens; it doesn't prove
    the builds are right. Ask the user to visit the important builds they
    noted, and check chests and signs.
