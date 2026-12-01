@@ -94,7 +94,9 @@ Add `--json` when you need to read results programmatically.
    and let the user decide.
 8. **Review in game.** A load test proves the world opens; it doesn't prove
    the builds are right. Ask the user to visit the important builds they
-   noted, and check chests and signs.
+   noted, and check chests and signs. Help them
+   [open a copy in Prism Launcher](../../knowledge/prism-launcher.md) if
+   they don't have a way to play Java.
 
 ## After any operation
 

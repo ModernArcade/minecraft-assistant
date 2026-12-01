@@ -101,4 +101,4 @@ Maintainers and contributors: see [docs/development.md](docs/development.md).
 | [docs/decisions/](docs/decisions/README.md) | One record per decision |
 | [docs/design/](docs/design/system-architecture.md) | The architecture and component designs, kept current with the implementation |
 | [docs/evals/](docs/evals/) | Dated evaluations of external tools |
-| [knowledge/](knowledge/) | How things work: versions, conversion, trimming, structure copying |
+| [knowledge/](knowledge/) | How things work: versions, conversion, trimming, structure copying, testing worlds in Prism Launcher |
