@@ -81,6 +81,10 @@ The planned layout and stack are in [architecture: Implementation Structure](doc
 - Project-specific CLI choices are listed under [CLI conventions](docs/design/system-architecture.md#cli-conventions) and recorded as decisions.
 - Skills call only implemented commands. Never document or invoke a planned command as if it exists.
 
+## Development setup
+
+Setup, testing, skill development, and releasing are in [docs/development.md](docs/development.md). Skills live in `skills/` and are linked from `.claude/skills/`; add the link when adding a skill.
+
 ## Testing
 
 - Run the tests: `uv run pytest`

@@ -108,3 +108,24 @@ def test_knowledge_pages_are_dated_and_sourced(page: Path) -> None:
     assert lines[0].startswith("# ")
     assert re.match(r"\*\*Checked:\*\* \d{4}-\d\d-\d\d, against .+", lines[2]), "line 3 must be the Checked date"
     assert lines[3].startswith("**Upstream:** [") and "](http" in lines[3], "line 4 must link upstream"
+
+
+def test_every_skill_is_linked_for_claude_code() -> None:
+    skills = sorted(p.name for p in (ROOT / "skills").iterdir() if (p / "SKILL.md").is_file())
+    links = ROOT / ".claude" / "skills"
+    for name in skills:
+        link = links / name
+        assert link.is_symlink(), f"missing link .claude/skills/{name}"
+        assert link.readlink() == Path("../../skills") / name, f"{link} must be a relative link"
+    assert sorted(p.name for p in links.iterdir()) == skills
+
+
+def test_plugin_version_matches_package_version() -> None:
+    import json
+    import tomllib
+
+    plugin = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())
+    package = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
+    assert plugin["version"] == package
+    marketplace = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text())
+    assert [p["name"] for p in marketplace["plugins"]] == [plugin["name"]]

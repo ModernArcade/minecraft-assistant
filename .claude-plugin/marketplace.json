@@ -1,0 +1,14 @@
+{
+  "name": "minecraft-assistant",
+  "description": "The minecraft-assistant plugin: skills for managing Minecraft worlds safely.",
+  "owner": {
+    "name": "minecraft-assistant maintainers"
+  },
+  "plugins": [
+    {
+      "name": "minecraft-assistant",
+      "source": "./",
+      "description": "Skills for managing Minecraft worlds with the minecraft-assistant CLI."
+    }
+  ]
+}
