@@ -87,16 +87,16 @@ Add `--json` when you need to read results programmatically.
 6. **Convert** with `--snapshot-dir`, so a verified archive of the original is
    made first. Use `--id` to record the result, linked to its source, when
    the source is recorded.
-7. **Read the result.** All five checks must pass. A failed check means the
-   world must not be used; show the user the messages. `empty chunks
-   removed` counts the holes Chunker left, which were removed so Minecraft
-   generates them
-   ([empty chunks](../../knowledge/world-conversion.md#chunker-leaves-empty-chunks)). One known exception:
-   if the only error is `Tried to load invalid item: ... minecraft:wall_torch`,
-   the source world holds torch items under a block name, and Java drops
-   those stacks. Explain that
-   [torch loss](../../knowledge/world-conversion.md#problems-both-converters-share)
-   and let the user decide.
+7. **Read the result.** All six checks must pass. A failed check means the
+   world must not be used; show the user the messages.
+   - `empty chunks removed` counts the holes Chunker left, which were removed
+     so Minecraft generates them
+     ([empty chunks](../../knowledge/world-conversion.md#chunker-leaves-empty-chunks)).
+   - `every item is known to Java` passes with warnings when the world holds
+     items Java would delete, listing where they are
+     ([torch loss](../../knowledge/world-conversion.md#problems-both-converters-share)).
+     When they are fixable, offer `world items fix` on the converted world.
+     Strongly recommend the snapshot it requires, and let the user decide.
 8. **Review in game.** A load test proves the world opens; it doesn't prove
    the builds are right. Ask the user to visit the important builds they
    noted, and check chests and signs. Help them

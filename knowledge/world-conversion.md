@@ -57,9 +57,14 @@ absent from je2be's output.
 and 1.20 worlds, not in a 1.26 world) can hold torch items under the block
 name `wall_torch`. Both Chunker and je2be copy the name across. Java has no
 such item, so it deletes the stack when the chunk or player loads, logging
-`Tried to load invalid item: ... minecraft:wall_torch`. The load test only
-catches this near spawn; elsewhere the stacks vanish silently. The loss is
-small, but tell the person to expect it.
+`Tried to load invalid item: ... minecraft:wall_torch`. A load test only
+sees the area around spawn, so elsewhere the stacks would vanish silently.
+`world convert` now scans every item in the converted world against the
+target version's item list and warns about each unknown item and where it
+is (the `items-known` check). `world items fix` replaces `wall_torch` with
+`torch` (and the soul and redstone versions likewise) in a copy, after a
+snapshot. A world converted before these checks existed may hold the same
+items; run `world items check` on any Java world to look.
 
 **Spawn height.** Bedrock stores "no fixed spawn height" as 32767. je2be
 copies that value; Chunker writes -1. Check where players spawn on first

@@ -5,6 +5,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import os
+import shlex
 from pathlib import Path
 from typing import Any
 
@@ -31,7 +32,7 @@ from minecraft_assistant.containers import (
     require_docker,
 )
 from minecraft_assistant import containers, modrinth, tools
-from minecraft_assistant.world import content, convert, loadtest, records, selection, snapshot, trim, workbench
+from minecraft_assistant.world import content, convert, items, loadtest, records, selection, snapshot, trim, workbench
 from minecraft_assistant.world.inspection import NotAWorld, WorldReport, inspect
 
 GROUP_HELP = """
@@ -51,6 +52,7 @@ COMMANDS
   protect     Mark an area of a recorded world to keep when trimming
   trim        Plan and apply trims that delete unwanted chunks from a copy
   workbench   Open a world copy on a disposable WorldEdit server to copy structures
+  items       Find items a Java world holds that its version doesn't know, and fix them
 
 FLAGS
   -h, --help  Show help for a command
@@ -1093,6 +1095,11 @@ def convert_command(
             for c in record.checks
         ]
         lines += [f"    {m['level']}: {m['text']}" for m in record.messages[:10]]
+        if record.fixable_items:
+            lines.append(
+                f"fix items with: minecraft-assistant world items fix {shlex.quote(str(target))} --output <dir> --snapshot-dir <dir>"
+                " (take a snapshot first; the command requires one)"
+            )
         lines.append(f"output    {target}")
         lines.append(f"snapshot  {snapshot_archive.resolve()}")
         if written and repo:
@@ -1618,3 +1625,252 @@ def workbench_status_command() -> None:
     width = max(len(s["session"]) for s in sessions)
     for s in sessions:
         click.echo(f"{s['session'].ljust(width)}  {s['address']:<16}  {s['world']}")
+
+
+ITEMS_HELP = """
+Find items a Java world holds that its version doesn't know, and fix them
+
+USAGE
+  minecraft-assistant world items <command> [flags]
+
+COMMANDS
+  check       List items the world's Minecraft version doesn't know, and where they are
+  fix         Replace the obvious ones in a verified copy of the world
+
+FLAGS
+  -h, --help  Show help for a command
+
+EXAMPLES
+  $ minecraft-assistant world items check ~/worlds/family-java
+  $ minecraft-assistant world items fix ~/worlds/family-java --output ~/worlds/family-java-fixed --snapshot-dir ~/snapshots
+"""
+
+ITEMS_CHECK_HELP = """
+List items the world's Minecraft version doesn't know, and where they are
+
+USAGE
+  minecraft-assistant world items check <path> [flags]
+
+FLAGS
+  --minecraft <version>  Check against this Minecraft version instead of the world's own
+  --json                 Print the result as JSON
+  -h, --help             Show help for this command
+
+EXAMPLES
+  $ minecraft-assistant world items check ~/worlds/family-java
+  $ minecraft-assistant world items check ~/worlds/family-java --minecraft 1.21.4 --json
+
+NOTES
+  Every item stack is checked: containers, items inside shulker boxes and
+  bundles, mobs, item frames, and players. Minecraft deletes an item it doesn't
+  know when it loads it, so these items will be lost when the world is played.
+  The list of known items comes from the official server for that version: it
+  is downloaded once from Mojang, its data report is run in a container, and
+  the result is cached. The world is only read.
+
+EXIT CODES
+  0 every item is known   1 unknown items found   2 could not run
+"""
+
+ITEMS_FIX_HELP = """
+Replace the obvious ones in a verified copy of the world
+
+USAGE
+  minecraft-assistant world items fix <path> --output <dir> --snapshot-dir <dir> [flags]
+
+FLAGS
+  --output <dir>         Write the fixed world into this new or empty folder
+  --snapshot-dir <dir>   Snapshot the world into this folder first (required)
+  --id <id>              Record the fixed world under this id, linked to its source
+  --name <name>          Give the recorded world a display name
+  --accept-eula          Accept the Minecraft EULA for the load test's disposable server
+                         (or set minecraft_eula: accepted in the settings file)
+  --report <file>        Also write the fix record to this new file
+  --worlds <path>        Use this worlds repository instead of searching for one
+  --storage <path>       Use this storage root instead of MINECRAFT_STORAGE or the settings file
+  --tmp-dir <path>       Put temporary files here
+  --json                 Print the fix record as JSON
+  -h, --help             Show help for this command
+
+EXAMPLES
+  $ minecraft-assistant world items fix ~/worlds/family-java --output ~/worlds/family-java-fixed --snapshot-dir ~/snapshots
+  $ minecraft-assistant world items fix ~/worlds/family-java --output ~/worlds/family-java-fixed --snapshot-dir ~/snapshots --id family-java-fixed
+
+NOTES
+  Fixed: items Bedrock stores under their block's name (wall_torch becomes
+  torch, soul_wall_torch soul_torch, redstone_wall_torch redstone_torch).
+  Other unknown items are listed and left alone. The world itself is never
+  changed: a verified snapshot is taken, then a copy is fixed, checked again,
+  and load-tested. Stop the server first.
+
+EXIT CODES
+  0 fixed and loads, or nothing to fix   1 a check failed   2 could not run
+"""
+
+
+def registry_or_refuse(version: str) -> items.Registry:
+    try:
+        return items.registry(version)
+    except items.RegistryUnavailable as error:
+        raise Refusal("Can't get the list of known items", [str(error)], code=EXIT_CANNOT_RUN) from error
+
+
+@group.group("items", cls=HelpGroup, help_page=ITEMS_HELP)
+def items_group() -> None:
+    pass
+
+
+@items_group.command("check", help_page=ITEMS_CHECK_HELP)
+@click.argument("path", metavar="<path>", type=click.Path(path_type=Path))
+@click.option("--minecraft", "minecraft_version", metavar="<version>")
+@json_option
+@click.pass_context
+def items_check_command(ctx: click.Context, path: Path, minecraft_version: str | None, as_json: bool) -> None:
+    report = java_world_or_refuse(path)
+    version = minecraft_version or report.version
+    if not version:
+        raise Refusal("The world's Minecraft version is unknown", [str(report.path)], condition="Name one with --minecraft.", code=EXIT_CANNOT_RUN)
+    known = registry_or_refuse(version)
+    found = items.scan(report.path, known.ids)
+    if as_json:
+        emit_json(items.check_report(report.path, version, known, found))
+    elif found.unknown:
+        commands = [f"minecraft-assistant world items fix {shlex.quote(str(path))} --output <dir> --snapshot-dir <dir>"] if found.fixable else []
+        click.echo(
+            block(
+                f"Unknown items in {report.name or report.path.name}",
+                [f"{found.summary()}, checked against Minecraft {version}", *(items.describe(u) for u in found.unknown.values())],
+                lead_in="Fix them in a copy, after a snapshot, with" if commands else None,
+                commands=commands,
+                condition=None if commands else "None of them has an obvious replacement; they will be lost when the world is played.",
+            ),
+            err=True,
+        )
+    else:
+        say(f"Every item is known to Minecraft {version}", [f"{len(known.ids):,} items in the item registry"])
+    if found.unknown:
+        ctx.exit(EXIT_FAILED)
+
+
+@items_group.command("fix", help_page=ITEMS_FIX_HELP)
+@click.argument("path", metavar="<path>", type=click.Path(path_type=Path))
+@click.option("--output", "output", required=True, metavar="<dir>", type=click.Path(path_type=Path))
+@click.option("--snapshot-dir", "snapshot_dir", metavar="<dir>", type=click.Path(path_type=Path))
+@click.option("--id", "world_id", metavar="<id>")
+@click.option("--name", metavar="<name>")
+@click.option("--accept-eula", is_flag=True)
+@click.option("--report", "report_file", metavar="<file>", type=click.Path(path_type=Path))
+@worlds_option
+@click.option("--storage", metavar="<path>")
+@click.option("--tmp-dir", "tmp_dir", metavar="<path>", type=click.Path(path_type=Path))
+@json_option
+@click.pass_context
+def items_fix_command(
+    ctx: click.Context,
+    path: Path,
+    output: Path,
+    snapshot_dir: Path | None,
+    world_id: str | None,
+    name: str | None,
+    accept_eula: bool,
+    report_file: Path | None,
+    worlds_path: str | None,
+    storage: str | None,
+    tmp_dir: Path | None,
+    as_json: bool,
+) -> None:
+    report = java_world_or_refuse(path)
+    config = current_settings()
+    if not (accept_eula or config.minecraft_eula == "accepted"):
+        raise eula_refusal([f"{ctx.command_path} {path} --output {output} --snapshot-dir <dir> --accept-eula"])
+    if snapshot_dir is None:
+        raise Refusal(
+            "A verified snapshot of the world is required",
+            ["a fix only starts once the world as it is now is safely archived"],
+            lead_in="Snapshot it first with",
+            commands=[f"{ctx.command_path} {path} --output {output} --snapshot-dir <dir>"],
+            code=EXIT_CANNOT_RUN,
+        )
+    if report_file and report_file.exists():
+        raise Refusal("Report file already exists", [str(report_file.resolve())], condition="Records are never overwritten. Choose a new file name.", code=EXIT_CANNOT_RUN)
+    version = report.version or ""
+    known = registry_or_refuse(version)
+    before = items.scan(report.path, known.ids)
+    if not before.fixable:
+        say("Nothing to fix", [before.summary() + "; none has an obvious replacement" if before.unknown else f"every item is known to Minecraft {version}"])
+        return
+    try:
+        snapshot.check_separate(path, output)
+        target = prepare_output_dir(output)
+    except snapshot.OverlappingPaths as error:
+        raise overlap_refusal(error) from error
+    except OutputNotEmpty as error:
+        raise Refusal("Output folder is not empty", [str(error.path)], condition="Fix into a new or empty folder.", code=EXIT_CANNOT_RUN) from error
+    record, _ = find_record(path, worlds_path, storage)
+    planned = None
+    repo = None
+    if world_id:
+        repo = locate_or_refuse(ctx, worlds_path).path
+        root = records.storage_root(storage, os.environ, config.storage)
+        if root is None:
+            raise Refusal("No storage root", [f"{records.STORAGE_ENV_VAR} is not set and --storage was not given"], condition="Supply the folder that holds your worlds, or leave out --id.", code=EXIT_CANNOT_RUN)
+        try:
+            planned = records.WorldRecord(
+                id=world_id,
+                name=name or report.name,
+                edition="java",
+                location=records.relative_location(target, root),
+                parent=record.id if record else None,
+            )
+        except records.OutsideStorageRoot as error:
+            raise Refusal("Output is outside the storage root", [f"output        {error.path}", f"storage root  {error.root}"], code=EXIT_CANNOT_RUN) from error
+        except ValidationError as error:
+            raise Refusal("Invalid world record", [f"{'.'.join(map(str, i['loc']))}: {i['msg']}" for i in error.errors()], code=EXIT_CANNOT_RUN) from error
+        if records.record_path(repo, world_id).exists():
+            raise Refusal(f"World {world_id} is already recorded", [str(records.record_path(repo, world_id))], condition="Records are never overwritten. Choose another --id.", code=EXIT_CANNOT_RUN)
+    try:
+        require_docker()
+    except DockerUnavailable as error:
+        raise Refusal("Docker is not available", [str(error)], condition="Install Docker from https://docs.docker.com/get-docker/ and start it, then run this again.", code=EXIT_CANNOT_RUN) from error
+    try:
+        made = snapshot.create(
+            path, snapshot_dir, version=report.version, data_version=report.data_version,
+            last_played=report.last_played, last_modified=report.last_modified,
+        )
+    except snapshot.OverlappingPaths as error:
+        raise overlap_refusal(error) from error
+    tmp_root = tmp_dir or config.path(config.tmp_dir)
+
+    def load_test(world: Path, world_report: WorldReport) -> loadtest.Evidence:
+        return loadtest.run(world, world_report, world_report.version or "", work_root=tmp_root.resolve() if tmp_root else None)
+
+    result = items.fix_world(
+        report.path, report, made.archive, target, known,
+        source_record=record.id if record else None,
+        output_record=world_id if planned else None,
+        load_test=load_test,
+    )
+    written = None
+    if planned and repo and result.result == "passed":
+        written = records.write_new(repo, planned)
+    payload = result.to_json()
+    if report_file:
+        report_file.parent.mkdir(parents=True, exist_ok=True)
+        with open(report_file, "x", encoding="utf-8") as handle:
+            json.dump(payload, handle, indent=2)
+            handle.write("\n")
+    if as_json:
+        emit_json(payload)
+    else:
+        width = max(len(c.name) for c in result.checks)
+        lines = [f"{MARKS[c.result]} {c.name.ljust(width)}  {c.detail or ''}".rstrip() for c in result.checks]
+        lines += [f"    {m['level']}: {m['text']}" for m in result.messages[:10]]
+        lines += [f"replaced  {f['from']} → {f['to']}  ×{f['stacks']:,}" for f in result.fixed_items]
+        lines += [f"left      {u['id']}  ×{u['stacks']:,}, no obvious replacement" for u in result.unfixed_items]
+        lines.append(f"output    {target}")
+        lines.append(f"snapshot  {made.archive.resolve()}")
+        if written and repo:
+            lines.append(f"recorded  {written.relative_to(repo)}")
+        say("Fixed copy written; the world loads" if result.result == "passed" else "Fix failed", lines)
+    if result.result != "passed":
+        ctx.exit(EXIT_FAILED)

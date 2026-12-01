@@ -16,6 +16,7 @@ Every operation works on copies; your worlds are only ever read.
 | Back a world up, with checksums | `minecraft-assistant world snapshot <path> --output <dir>` |
 | Check a world still loads | `minecraft-assistant world test <path>` |
 | Convert a Bedrock world to Java | `minecraft-assistant world convert <path> --output <dir> --minecraft <version> --snapshot-dir <dir>` |
+| Find items Java would delete, and fix them | `minecraft-assistant world items check <path>` |
 | Trim a Java world | `minecraft-assistant world trim plan <path> --output <dir>` |
 | Copy a building between Java worlds | `minecraft-assistant world workbench start <path> --output <dir>` |
 

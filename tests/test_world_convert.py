@@ -10,12 +10,13 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from worldgen import bedrock_chunk_with_entities, make_bedrock_world, make_java_world
+from pynbt import TAG_Compound, TAG_Int, TAG_List, TAG_String
+from worldgen import bedrock_chunk_with_entities, make_bedrock_world, make_java_world, nbt_bytes, write_region
 
 from minecraft_assistant import containers, tools
 from minecraft_assistant.cli import run as cli
 from minecraft_assistant.cli.output import EXIT_CANNOT_RUN, EXIT_FAILED, EXIT_OK
-from minecraft_assistant.world import convert, java, loadtest, records, snapshot
+from minecraft_assistant.world import convert, items, java, loadtest, records, snapshot
 from minecraft_assistant.world.inspection import WorldReport, inspect
 
 LIVE = os.environ.get("MINECRAFT_ASSISTANT_LIVE_TESTS") == "1"
@@ -34,9 +35,16 @@ class FakeChunker:
     """Writes a Java world to the output mount, like Chunker would."""
 
     def __init__(
-        self, *, returncode: int = 0, stderr: str = "", version: str = "1.21.1", empty_chunks: dict[str, int] | None = None
+        self,
+        *,
+        returncode: int = 0,
+        stderr: str = "",
+        version: str = "1.21.1",
+        empty_chunks: dict[str, int] | None = None,
+        chest: list[str] | None = None,
     ) -> None:
         self.empty_chunks = empty_chunks
+        self.chest = chest
         self.returncode = returncode
         self.stderr = stderr
         self.version = version
@@ -56,7 +64,23 @@ class FakeChunker:
                 entities={"": ["minecraft:item_frame"]},
                 empty_chunks=self.empty_chunks,
             )
+            if self.chest:
+                stacks = [TAG_Compound({"id": TAG_String(i), "count": TAG_Int(1)}) for i in self.chest]
+                chest = TAG_Compound({"id": TAG_String("minecraft:chest"), "x": TAG_Int(40), "y": TAG_Int(70), "z": TAG_Int(2),
+                                      "Items": TAG_List(TAG_Compound, stacks)})
+                chunk = {"sections": TAG_List(TAG_Compound, [TAG_Compound({"Y": TAG_Int(4)})]),
+                         "block_entities": TAG_List(TAG_Compound, [chest])}
+                write_region(output / "region" / "r.1.0.mca", {(0, 0): nbt_bytes(chunk)})
         return subprocess.CompletedProcess(args, self.returncode, "", self.stderr)
+
+
+KNOWN_ITEMS = items.Registry(frozenset({"minecraft:torch", "minecraft:stone"}), "a" * 40)
+
+
+@pytest.fixture(autouse=True)
+def fake_item_registry(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Conversion tests never run the real server's data report."""
+    monkeypatch.setattr(items, "registry", lambda version, **kwargs: KNOWN_ITEMS)
 
 
 def passing_load_test(world: Path, report: WorldReport) -> loadtest.Evidence:
@@ -176,6 +200,80 @@ def test_entity_changes_show_the_biggest_changes_first() -> None:
     assert lines[-1] == "  … 2 more types, see --json"
     assert len(lines) == 12
     assert convert.entity_changes({"a": 1}, {"a": 1}) == ["Entities: 1 → 1 (no change)"]
+
+
+def test_unknown_items_are_a_warning(fake_jar: Path, bedrock: Path, snap: Path, tmp_path: Path) -> None:
+    record = run_convert(bedrock, snap, tmp_path / "out", FakeChunker(chest=["minecraft:wall_torch", "minecraft:wall_torch", "minecraft:stone"]))
+    check = record.check("items-known")
+    assert (check.name, check.result, check.detail) == (
+        "every item is known to Java 1.21.1", "passed", "2 stacks of 1 unknown item: minecraft:wall_torch (fixable)"
+    )
+    assert {"level": "warning", "source": "minecraft-assistant", "check": "items-known",
+            "text": "minecraft:wall_torch ×2 stacks: chest at overworld 40 70 2"} in record.messages
+    assert record.fixable_items and record.result == "passed"
+    assert "fixable_items" not in record.to_json()
+
+
+def test_every_item_known_has_no_detail(fake_jar: Path, bedrock: Path, snap: Path, tmp_path: Path) -> None:
+    record = run_convert(bedrock, snap, tmp_path / "out", FakeChunker(chest=["minecraft:stone"]))
+    assert (record.check("items-known").result, record.check("items-known").detail) == ("passed", None)
+    assert not record.fixable_items
+
+
+def load_test_logging(*lines: str) -> Callable[[Path, WorldReport], loadtest.Evidence]:
+    def run(world: Path, report: WorldReport) -> loadtest.Evidence:
+        evidence = passing_load_test(world, report)
+        for line in lines:
+            evidence.message("error", "minecraft-server", line, check="no-load-errors")
+        evidence.check("no-load-errors").record("failed", f"{len(lines)} error lines in the server log")
+        return evidence
+
+    return run
+
+
+INVALID_TORCH = ("[02:08:00] [Server thread/ERROR]: Tried to load invalid item: "
+                 "'Unknown registry key in ResourceKey[minecraft:root / minecraft:item]: minecraft:wall_torch'")
+
+
+def test_load_errors_about_reported_items_are_warnings(fake_jar: Path, bedrock: Path, snap: Path, tmp_path: Path) -> None:
+    record = convert.convert(
+        bedrock, inspect(bedrock), snap, tmp_path / "out", "1.21.1",
+        runner=FakeChunker(chest=["minecraft:wall_torch"]), load_test=load_test_logging(INVALID_TORCH),
+    )
+    check = record.check("output-loads")
+    assert (check.result, check.detail) == (
+        "passed", "3 of 4 load checks passed on Minecraft 1.21.1; the errors are the unknown items reported above"
+    )
+    assert {"level": "warning", "source": "minecraft-server", "check": "output-loads", "text": INVALID_TORCH} in record.messages
+    assert record.result == "passed"
+
+
+def test_other_load_errors_still_fail(fake_jar: Path, bedrock: Path, snap: Path, tmp_path: Path) -> None:
+    other = "[02:08:01] [Server thread/ERROR]: Couldn't load chunk [3, 4]"
+    record = convert.convert(
+        bedrock, inspect(bedrock), snap, tmp_path / "out", "1.21.1",
+        runner=FakeChunker(chest=["minecraft:wall_torch"]), load_test=load_test_logging(INVALID_TORCH, other),
+    )
+    assert record.check("output-loads").result == "failed"
+    assert {"level": "error", "source": "minecraft-server", "check": "output-loads", "text": other} in record.messages
+
+
+def test_unknown_item_errors_fail_when_the_check_did_not_report_them(fake_jar: Path, bedrock: Path, snap: Path, tmp_path: Path) -> None:
+    record = convert.convert(
+        bedrock, inspect(bedrock), snap, tmp_path / "out", "1.21.1",
+        runner=FakeChunker(), load_test=load_test_logging(INVALID_TORCH),
+    )
+    assert record.check("output-loads").result == "failed"
+
+
+def test_no_item_list_fails_the_check(fake_jar: Path, bedrock: Path, snap: Path, tmp_path: Path) -> None:
+    def unavailable(version: str) -> items.Registry:
+        raise items.RegistryUnavailable("Docker is needed")
+
+    record = run_convert(bedrock, snap, tmp_path / "out", FakeChunker(), item_registry=unavailable)
+    check = record.check("items-known")
+    assert (check.result, check.detail) == ("failed", "the item list could not be made: Docker is needed")
+    assert record.check("output-loads").result == "skipped"
 
 
 def chunk_counts(world: Path) -> dict[str, int]:

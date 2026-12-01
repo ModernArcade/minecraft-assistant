@@ -45,6 +45,7 @@ def run_args(
     *,
     workdir: str | None = None,
     network: bool = False,
+    entrypoint: str | None = None,
 ) -> list[str]:
     """Build the ``docker run`` argument list for a one-off tool invocation."""
     check_pinned(image)
@@ -60,6 +61,8 @@ def run_args(
         args += ["--mount", mount_spec(mount)]
     if workdir:
         args += ["--workdir", workdir]
+    if entrypoint:
+        args += ["--entrypoint", entrypoint]
     return [*args, image, *command]
 
 

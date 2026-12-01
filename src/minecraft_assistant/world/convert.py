@@ -9,6 +9,7 @@ in the architecture and was signed off by the owner (ADR-0016).
 
 from __future__ import annotations
 
+import re
 import shutil
 from collections import Counter
 import subprocess
@@ -19,7 +20,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from minecraft_assistant import containers, tools
-from minecraft_assistant.world import bedrock, bedrock_db, java, loadtest, snapshot
+from minecraft_assistant.world import bedrock, bedrock_db, items, java, loadtest, snapshot
 from minecraft_assistant.world.evidence import Record
 from minecraft_assistant.world.inspection import NotAWorld, WorldReport, inspect
 
@@ -28,8 +29,13 @@ CHECKS = [
     ("converted", "Chunker finished"),
     ("output-inspected", "output is a Java world"),
     ("empty-chunks-removed", "empty chunks removed"),
+    ("items-known", "every item is known to Java"),
     ("output-loads", "converted world loads"),
 ]
+
+# A load error about an item the items-known check already reported is that
+# same problem, so it is a warning, not a failed load (the item check warns).
+INVALID_ITEM = re.compile(r"Tried to load invalid item: .*: (\S+?)'?$")
 
 # Chunker writes Bedrock chunk records that hold no terrain as finished, empty
 # Java chunks, which show as holes to the void. Empty End chunks are real void.
@@ -57,6 +63,7 @@ class ConversionRecord(Record):
     source: dict[str, Any] = field(default_factory=dict)
     output: dict[str, Any] = field(default_factory=dict)
     tool: dict[str, Any] = field(default_factory=dict)
+    fixable_items: bool = False  # reported, not stored: `world items fix` can replace some
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -179,6 +186,7 @@ def convert(
     runner: Runner = run_process,
     load_test: Callable[[Path, WorldReport], loadtest.Evidence] | None = None,
     work_root: Path | None = None,
+    item_registry: Callable[[str], items.Registry] | None = None,
 ) -> ConversionRecord:
     fmt = output_format(minecraft_version)
     jar = tools.ensure(tools.CHUNKER)
@@ -279,16 +287,39 @@ def convert(
         record.output["content_sha256"] = snapshot.fingerprint_folder(output)
     record.check("empty-chunks-removed").record("passed", empty_chunks_detail(removed))
 
+    check = record.check("items-known")
+    check.name = f"every item is known to Java {minecraft_version}"
+    try:
+        registry = (item_registry or items.registry)(minecraft_version)
+    except items.RegistryUnavailable as error:
+        check.record("failed", f"the item list could not be made: {error}")
+        return record
+    found = items.scan(output, registry.ids)
+    record.fixable_items = bool(found.fixable)
+    for unknown in found.unknown.values():
+        record.message("warning", "minecraft-assistant", items.describe(unknown), check="items-known")
+    check.record("passed", found.summary() if found.unknown else None)
+
     if load_test is None:
         def load_test(path: Path, report: WorldReport) -> loadtest.Evidence:
             return loadtest.run(path, report, minecraft_version)
 
     evidence = load_test(output, output_report)
     passed = sum(1 for c in evidence.checks if c.result == "passed")
-    for entry in evidence.messages:
-        record.message(entry["level"], entry["source"], entry["text"], check="output-loads")  # type: ignore[arg-type]
-    record.check("output-loads").record(
-        "passed" if evidence.result == "passed" else "failed",
-        f"{passed} of {len(evidence.checks)} load checks passed on Minecraft {minecraft_version}",
+    explained = [
+        entry for entry in evidence.messages
+        if entry["level"] == "error" and (match := INVALID_ITEM.search(entry["text"])) and match.group(1) in found.unknown
+    ]
+    only_unknown_items = (
+        evidence.result != "passed"
+        and all(c.result == "passed" or c.id == "no-load-errors" for c in evidence.checks)
+        and len(explained) == len(evidence.errors)
     )
+    for entry in evidence.messages:
+        level = "warning" if entry in explained else entry["level"]
+        record.message(level, entry["source"], entry["text"], check="output-loads")  # type: ignore[arg-type]
+    detail = f"{passed} of {len(evidence.checks)} load checks passed on Minecraft {minecraft_version}"
+    if only_unknown_items:
+        detail += "; the errors are the unknown items reported above"
+    record.check("output-loads").record("passed" if evidence.result == "passed" or only_unknown_items else "failed", detail)
     return record

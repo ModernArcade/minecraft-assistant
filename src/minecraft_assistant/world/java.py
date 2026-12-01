@@ -12,7 +12,7 @@ import io
 import struct
 import zlib
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -144,6 +144,36 @@ def _iter_indexed_chunks(region: Path) -> Iterator[tuple[int, NBTFile | None]]:
             yield index, NBTFile(io.BytesIO(_decompress(compression, payload)))
         except Exception:
             yield index, None
+
+
+def rewrite_chunks(region: Path, edit: Callable[[NBTFile], bool]) -> int:
+    """Call ``edit`` on every readable chunk and save the chunks it changed; return how many.
+
+    ``edit`` returns True when it changed the chunk. A changed chunk is written
+    zlib-compressed into its old sectors when it fits, otherwise at the end of
+    the file, and its location is updated. Its timestamp is kept.
+    """
+    changed = [(index, chunk) for index, chunk in _iter_indexed_chunks(region) if chunk is not None and edit(chunk)]
+    if not changed:
+        return 0
+    with region.open("r+b") as handle:
+        for index, chunk in changed:
+            buffer = io.BytesIO()
+            chunk.save(buffer)
+            payload = zlib.compress(buffer.getvalue())
+            blob = struct.pack(">IB", len(payload) + 1, COMPRESSION_ZLIB) + payload
+            blob += b"\0" * (-len(blob) % SECTOR)
+            sectors = len(blob) // SECTOR
+            handle.seek(index * 4)
+            location = struct.unpack(">I", handle.read(4))[0]
+            offset = location >> 8
+            if sectors > (location & 0xFF):
+                offset = (handle.seek(0, io.SEEK_END) + SECTOR - 1) // SECTOR
+            handle.seek(offset * SECTOR)
+            handle.write(blob)
+            handle.seek(index * 4)
+            handle.write(struct.pack(">I", offset << 8 | sectors))
+    return len(changed)
 
 
 def remove_empty_chunks(dimension: Dimension) -> int:

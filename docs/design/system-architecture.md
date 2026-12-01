@@ -1054,6 +1054,53 @@ The time rule is refused, with a message, for a world that has no time data.
 }
 ```
 
+### Item checks
+
+Minecraft deletes an item it doesn't know when it loads the chunk or player holding it. `world items check` finds such items anywhere in a Java world; `world convert` runs the same scan as its `items-known` check, which warns but never fails, since the world itself works.
+
+- **Known items** are the item registry of the official server for the version, read from the server jar's data report ([ADR-0017](../decisions/ADR-0017-lean-on-tools-not-readers.md): nothing about items is maintained here). The jar is downloaded from Mojang's version manifest, checked against Mojang's SHA-1, and the report runs in the pinned server image. The result is cached per version.
+- **An item stack** is any compound with a string `id` and a `count` (or `Count`): in block entities, entities, the host player in `level.dat`, `playerdata/`, and nested containers. Only the id is read.
+- **In a conversion**, a load-test error `Tried to load invalid item: …` about an item the check reported is the same problem, so it becomes a warning. Any other load error still fails.
+
+```json
+// world items check --json
+{
+  "world": "/Users/you/worlds/family-java",
+  "minecraft_version": "1.21.1",
+  "item_registry": { "count": 1333, "server_sha1": "59353fb4…" },
+  "unknown_items": [
+    { "id": "minecraft:wall_torch", "stacks": 15, "count": 212, "fix": "minecraft:torch",
+      "locations": [
+        { "dimension": "minecraft:overworld", "x": 120, "y": 64, "z": -88, "holder": "minecraft:chest" },
+        { "player": "level.dat" }
+      ] }
+  ]
+}
+```
+
+- `item_registry`: how many items the version knows, and the SHA-1 of the server jar the list came from.
+- `unknown_items[]`: one entry per unknown id, with how many stacks and items, the replacement `fix` (or `null`), and every place it was found.
+
+`world items fix` replaces only items Bedrock stores under their block's name: `wall_torch`, `soul_wall_torch` and `redstone_wall_torch` become the matching torch, when the version knows it. It requires a verified snapshot, fixes a copy, scans the copy again, and load-tests it. Its record follows the trim record:
+
+```json
+{
+  "format": 1, "kind": "world-items-fix", "assistant_version": "0.1.0", "result": "passed",
+  "source": { "edition": "java", "version": "1.21.1", "data_version": 3955, "last_played": "…",
+              "last_modified": "…", "content_sha256": "…", "snapshot_sha256": "…" },
+  "output": { "edition": "java", "version": "1.21.1", "data_version": 3955, "content_sha256": "…" },
+  "fixed": [ { "from": "minecraft:wall_torch", "to": "minecraft:torch", "stacks": 15 } ],
+  "unfixed": [],
+  "checks": [
+    { "id": "source-snapshot", "name": "source snapshot verified" },
+    { "id": "items-fixed", "name": "fixable items replaced", "detail": "15 stacks" },
+    { "id": "output-items-known", "name": "no fixable unknown items remain" },
+    { "id": "output-loads", "name": "fixed world loads" }
+  ],
+  "messages": []
+}
+```
+
 ### Bedrock counts
 
 `world inspect` on a Bedrock world reads its database ([ADR-0020](../decisions/ADR-0020-bedrock-database-reader.md)) and fills the same `dimensions` and `entity_totals` as for Java. `region_files` is `null`, because Bedrock has none.
@@ -1145,6 +1192,8 @@ A conversion record is evidence about one conversion. `world convert` makes a ve
     { "id": "output-inspected", "name": "output is a Java 1.21.1 world", "result": "passed", "checked_at": "…" },
     { "id": "empty-chunks-removed", "name": "empty chunks removed", "result": "passed", "checked_at": "…",
       "detail": "removed 12 empty chunks (Overworld 12, Nether 0)" },
+    { "id": "items-known", "name": "every item is known to Java 1.21.1", "result": "passed", "checked_at": "…",
+      "detail": "15 stacks of 1 unknown item: minecraft:wall_torch (fixable)" },
     { "id": "output-loads", "name": "converted world loads", "result": "passed", "checked_at": "…",
       "detail": "4 of 4 load checks passed on Minecraft 1.21.1" }
   ],
