@@ -10,7 +10,7 @@ The assistant holds the intelligence and the tooling. Your own world records, st
 
 Every job works on a copy of your world and ends with a check on a real Minecraft server. Your agent guides you through each step, in plain language.
 
-- [x] [Convert Bedrock worlds](knowledge/world-conversion.md) to Java.
+- [x] [Convert worlds](knowledge/world-conversion.md) from Bedrock to Java.
   - [x] See what won't survive, before you convert.
   - [x] Holes and lost items caught and fixed.
 - [x] [Trim worlds](knowledge/world-trimming.md) - keeping your builds safe.
