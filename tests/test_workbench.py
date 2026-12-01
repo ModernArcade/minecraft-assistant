@@ -118,6 +118,7 @@ def simulated(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
     monkeypatch.setattr(workbench, "free_port", lambda: 25571)
     monkeypatch.setattr(loadtest, "DockerCLI", FakeDocker)
     monkeypatch.setattr(containers, "image_digest", lambda image: "sha256:" + "d" * 64)
+    monkeypatch.setattr(workbench, "run", lambda args: started.append(args) or subprocess.CompletedProcess(args, 0, "", ""))
     return started
 
 
@@ -136,6 +137,19 @@ def test_start_copies_the_world_and_reports_the_session(
     assert payload["mods"][1] == {"project": "worldedit", "version": "7.3.8", "version_id": "WTAFvuRx"}
     assert snapshot.fingerprint_folder(tmp_path / "work") == snapshot.fingerprint_folder(world)
     assert (repo / "structures").is_dir()
+
+
+def test_start_fixes_worldedit_permissions_and_prints_the_cheatsheet(
+    capsys: pytest.CaptureFixture[str], simulated: list[list[str]], tmp_path: Path
+) -> None:
+    world = make_java_world(tmp_path / "old-world")
+    code, out, err = invoke(capsys, "world", "workbench", "start", str(world), "--output", str(tmp_path / "work"),
+                            "--accept-eula", "--op", "you", "--schematics", str(tmp_path / "schematics"))
+    assert (code, out) == (EXIT_OK, ""), err
+    container = simulated[0][simulated[0].index("--name") + 1]
+    assert simulated[1] == ["docker", "exec", "--user", "root", container, "chown", "--reference=/data", "/data/config", "/data/config/worldedit"]
+    assert err.endswith("\n" + workbench.cheatsheet())
+    assert "//trim" in err and "WorldEdit CUI" in err
 
 
 def test_stop_without_a_session_is_refused(capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -162,6 +176,9 @@ def test_live_workbench(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> N
         container = f"minecraft-assistant-workbench-{session['session']}"
         log = subprocess.run(["docker", "logs", container], capture_output=True, text=True)
         assert "WorldEdit" in log.stdout + log.stderr, "WorldEdit must be loaded"
+        subprocess.run(["docker", "exec", container, "rcon-cli", "worldedit version"], check=True, capture_output=True)
+        log = subprocess.run(["docker", "logs", container], capture_output=True, text=True)
+        assert "AccessDeniedException" not in log.stdout + log.stderr, "WorldEdit must be able to write its config folder"
         subprocess.run(["docker", "exec", container, "sh", "-c", f"echo probe > {workbench.WORLDEDIT_SCHEMATICS}/probe.txt"], check=True)
         assert (schematics / "probe.txt").read_text().strip() == "probe", "schematics folder must be shared"
         status = subprocess.run(["uv", "run", "minecraft-assistant", "world", "workbench", "status"], capture_output=True, text=True)
@@ -169,7 +186,8 @@ def test_live_workbench(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> N
     finally:
         assert invoke(capsys, "world", "workbench", "stop", str(tmp_path / "work"))[0] == EXIT_OK
     assert snapshot.fingerprint_folder(world) == before, "the original must not change"
-    leftover = subprocess.run(["docker", "ps", "-a", "--filter", "label=minecraft-assistant=workbench", "-q"], capture_output=True, text=True)
-    assert leftover.stdout.strip() == ""
+    leftover = subprocess.run(["docker", "ps", "-a", "--filter", f"label=minecraft-assistant.session={session['session']}", "-q"],
+                              capture_output=True, text=True)
+    assert leftover.stdout.strip() == "", "this session's container must be gone; other sessions may be running"
     code, _, err = invoke(capsys, "world", "test", str(tmp_path / "work"), "--accept-eula")
     assert code == EXIT_OK, err

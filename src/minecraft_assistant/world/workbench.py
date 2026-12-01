@@ -22,6 +22,7 @@ import subprocess
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from importlib import resources
 from pathlib import Path
 from typing import Any
 
@@ -160,6 +161,21 @@ def start_payload(session: Session, minecraft_version: str, player: str, schemat
         "server": {"image": image, "image_digest": digest},
         "mods": [{"project": m.project, "version": m.version, "version_id": m.version_id} for m in mods],
     }
+
+
+def fix_permissions(container: str, runner: Callable[[list[str]], subprocess.CompletedProcess[str]] | None = None) -> None:
+    """Give the server's user WorldEdit's config folder.
+
+    Docker creates the folders above the schematics mount as root, and the
+    server doesn't run as root, so WorldEdit couldn't write there and every
+    command failed while printing its reply.
+    """
+    (runner or run)(["docker", "exec", "--user", "root", container, "chown", "--reference=/data", "/data/config", "/data/config/worldedit"])
+
+
+def cheatsheet() -> str:
+    """The WorldEdit commands printed when a workbench starts; edit data/worldedit-cheatsheet.txt."""
+    return resources.files("minecraft_assistant").joinpath("data/worldedit-cheatsheet.txt").read_text(encoding="utf-8")
 
 
 def stop(container: str, runner: Callable[[list[str]], subprocess.CompletedProcess[str]] = run) -> None:

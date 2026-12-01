@@ -59,7 +59,9 @@ its **Upstream** links for WorldEdit releases newer than its **Checked** date
 1. **Source world:**
    `minecraft-assistant world workbench start <source> --output <work-folder-a>`.
    The user joins the printed address (Multiplayer → Direct Connection).
-2. Guide them in game:
+2. `workbench start` prints a short WorldEdit cheatsheet. Show it to the
+   user before they start, and keep to its commands where you can. Then
+   guide them in game:
    - stand at a spot that will be easy to match in the destination, such as
      the front door, because pastes are placed relative to where they stand;
    - **Explain the ways to select the build, then ask which one they want

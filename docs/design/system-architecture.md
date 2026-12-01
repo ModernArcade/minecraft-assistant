@@ -1268,7 +1268,12 @@ Modrinth for exactly the world's own version. The server listens on localhost
 only, and the player is made operator. Every session shares one schematics
 folder, which is how structures move between worlds. Sessions are tracked
 only through container labels; the server's own files live in a Docker volume
-removed at stop.
+removed at stop. Docker creates the folders above the schematics mount as
+root, so as soon as the container starts, before Minecraft boots, the
+server's user is given WorldEdit's config folder;
+without that, every WorldEdit command fails. Once ready, `start` prints a short
+WorldEdit cheatsheet from `src/minecraft_assistant/data/worldedit-cheatsheet.txt`,
+which is plain text and meant to be edited.
 
 Worlds with content from mods are refused. The check reads the enabled data
 packs in `level.dat`, where content mods register themselves (`biomesoplenty`,

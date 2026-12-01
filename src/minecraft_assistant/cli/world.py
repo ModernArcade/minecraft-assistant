@@ -1564,6 +1564,7 @@ def workbench_start_command(
     container = f"minecraft-assistant-workbench-{name}"
     docker = loadtest.DockerCLI()
     docker.start(args)
+    workbench.fix_permissions(container)  # before Minecraft boots: WorldEdit writes there at startup
     try:
         workbench.wait_until_ready(container, docker, timeout=300)
     except workbench.WorkbenchFailed as error:
@@ -1591,6 +1592,7 @@ def workbench_start_command(
         ),
         err=True,
     )
+    click.echo("\n" + workbench.cheatsheet().rstrip("\n"), err=True)
 
 
 @workbench_group.command("stop", help_page=WORKBENCH_STOP_HELP)

@@ -1,0 +1,11 @@
+WorldEdit, in short (type these in chat):
+  //wand               get the axe: left-click one corner, right-click the opposite one
+  //pos1, //pos2       set a corner where you stand, for corners up in the air
+  //expand 8 up        grow the selection: up, down, or vert for the full height
+  //trim               shrink it to the blocks inside
+  //size               check how big it is
+  //copy -e            copy it, with item frames and armor stands; stand where you'll paste from
+  //schem save <name>  save it to the shared schematics folder
+  //schem load <name>  load one, then //paste -a to paste it without its air
+  //undo               undo the last change
+Optional: the WorldEdit CUI client mod draws your selection in game.
