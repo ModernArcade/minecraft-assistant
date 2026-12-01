@@ -32,15 +32,15 @@ Every job works on a copy of your world and ends with a check on a real Minecraf
 
 Install the command and the agent skills by following [the install guide](docs/install.md). Then start your agent in your worlds repository and ask for what you want, such as "convert my old Bedrock world to Java" or "help me trim my survival world".
 
+## Contributing
+
+Maintainers and contributors: see [docs/development.md](docs/development.md).
+
 ## License
 
 [MIT](LICENSE). External tools the assistant downloads and runs, such as Chunker, MCA Selector, WorldEdit and Minecraft itself, keep their own licenses. The logo and images in [assets/brand/](assets/brand/README.md) are not covered by the MIT license.
 
 Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft. Minecraft is a trademark of Mojang Synergies AB.
-
-## Contributing
-
-Maintainers and contributors: see [docs/development.md](docs/development.md).
 
 ## Documentation
 
