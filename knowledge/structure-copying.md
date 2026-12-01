@@ -78,6 +78,19 @@ By default it's `structures/` in the worlds repository, so schematics are
 kept and versioned. A copy from world A to world B is two workbench sessions,
 one on each world. The original worlds are never opened.
 
+## Sharing a structure
+
+A schematic saved with `//schem save` holds more than the build: WorldEdit
+records the coordinates it was copied from and the date, and the format can
+also hold an author and a name. In your own worlds repository that's useful:
+`//paste -o` pastes a build back at exactly its original spot. Shared, it
+tells others where the build is in your world.
+
+Keep originals as saved, and share a scrubbed copy:
+`minecraft-assistant structure scrub <schematic> --output <folder>` writes
+one with those fields removed and the blocks untouched. Mark the file you
+share, not the one you keep: every save starts out unscrubbed.
+
 ## Limits
 
 - **Mods:** a world or schematic containing blocks from mods needs those mods

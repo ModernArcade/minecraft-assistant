@@ -1300,6 +1300,24 @@ server, including the workbench, sets it.
 { "session": "old-world-3f2a", "world": "/Users/you/work/old-world", "content_sha256": "…" }
 ```
 
+### Structure scrubbing
+
+`structure scrub <schematic> --output <dir>` writes a copy for sharing under the same file name, never overwriting, and only reads the original. It removes where the build was copied from (Sponge v3 `Metadata.WorldEdit.Origin`; in v1 and v2 the absolute `Offset`, which becomes zero while the paste handle in `WEOffsetX/Y/Z` is kept), and the `Date`, `Author` and `Name` metadata. The old MCEdit `.schematic` format is refused. The report names what was removed and never prints the values. The output was signed off by the owner (ADR-0016).
+
+```json
+// structure scrub --json
+{
+  "source": "/Users/you/minecraft-worlds/structures/gazebo-azalea.schem",
+  "output": "/Users/you/minecraft-worlds-starter/structures/gazebo-azalea.schem",
+  "format": "sponge-3",
+  "removed": ["origin", "date"]
+}
+```
+
+- `source`, `output`: the original and the scrubbed copy.
+- `format`: `sponge-1`, `sponge-2`, or `sponge-3`.
+- `removed`: which of `origin`, `date`, `author`, and `name` were present and removed; empty when the file was already scrubbed.
+
 A structure copy has no record of its own. The edit is made by hand in game,
 and `world test` and `world add --parent` cover checking and recording the
 result.

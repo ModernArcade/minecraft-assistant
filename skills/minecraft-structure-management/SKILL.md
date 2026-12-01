@@ -107,6 +107,11 @@ its **Upstream** links for WorldEdit releases newer than its **Checked** date
 
 - Schematics stay in the shared folder (`structures/` in the worlds
   repository by default), so they can be pasted again later.
+- **To share a structure, always scrub it first; never share an original.**
+  `minecraft-assistant structure scrub <schematic> --output <folder>` writes
+  a copy without where and when it was saved, into the folder it's going to.
+  Keep the original: it can be pasted back at its exact spot. A scrubbed
+  copy can't, so don't scrub the only copy.
 - Tell the user what was and wasn't checked. A passed load test means the
   world opens. Looking at the build in game is how they know the paste is
   right.
