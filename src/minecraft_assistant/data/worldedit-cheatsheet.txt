@@ -4,7 +4,8 @@ WorldEdit, in short (type these in chat):
   //expand 8 up        grow the selection: up, down, or vert for the full height
   //trim               shrink it to the blocks inside
   //size               check how big it is
-  //copy -e            copy it, with item frames and armor stands; stand where you'll paste from
+  //copy -e            copy it, with item frames and armor stands; where you stand as you type
+                       this is where every paste lands, so stand on the ground beside the build
   //schem save <name>  save it to the shared schematics folder
   //schem load <name>  load one, then //paste -a to paste it without its air
   //undo               undo the last change
