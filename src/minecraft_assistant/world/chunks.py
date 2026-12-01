@@ -94,7 +94,7 @@ def _java_area(world: Path, name: str, center: tuple[int, int], radius: int) -> 
     for region in java.region_files(folder / "entities"):
         for (x, z), chunk in _region_chunks(region, center, radius):
             if chunk is not None:
-                entities[(x, z)] = _ids(_list(chunk, "Entities"))
+                entities[(x, z)] = _riders_too(_list(chunk, "Entities"))
     for region in java.region_files(folder / "region"):
         for (x, z), chunk in _region_chunks(region, center, radius):
             if chunk is None:
@@ -106,7 +106,7 @@ def _java_area(world: Path, name: str, center: tuple[int, int], radius: int) -> 
             with_blocks = sum(1 for section in sections if _has_blocks(section))
             full = status.removeprefix("minecraft:") in ("full", "postprocessed")
             state: State = "generating" if not full else "built" if with_blocks else "empty"
-            held = entities.get((x, z), Counter()) + _ids(_list(root, "Entities"))
+            held = entities.get((x, z), Counter()) + _riders_too(_list(root, "Entities"))
             found[(x, z)] = Chunk(
                 x, z, state,
                 {
@@ -145,6 +145,14 @@ def _list(tag: Any, key: str) -> list[Any]:
 
 def _ids(tags: list[Any]) -> Counter[str]:
     return Counter(str(tag["id"].value) for tag in tags if "id" in tag)
+
+
+def _riders_too(tags: list[Any]) -> Counter[str]:
+    """Count entities by id, including riders, which Java stores inside their vehicle."""
+    counts = _ids(tags)
+    for tag in tags:
+        counts += _riders_too(_list(tag, "Passengers"))
+    return counts
 
 
 def _bedrock_area(world: Path, dimension: int, center: tuple[int, int], radius: int) -> dict[tuple[int, int], Chunk]:

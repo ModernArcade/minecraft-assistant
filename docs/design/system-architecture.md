@@ -1126,7 +1126,7 @@ Minecraft deletes an item it doesn't know when it loads the chunk or player hold
 - `chunks[]`: every stored chunk in the square of `radius` chunks around the center. Chunks not stored are left out.
 - `state`: `built`; `empty`, stored but with no blocks (for Bedrock, no `Version` record, so Bedrock hasn't built it); `generating`, a Java chunk whose status isn't yet full; or `unreadable`.
 - Bedrock chunks have `records` (record types and how many) and `finalized`. Java chunks have `status` and `sections_with_blocks` instead, counting sections whose palette holds anything but air.
-- `block_entities` and `entities`: counts by id. For Bedrock, entities are the ones the chunk lists.
+- `block_entities` and `entities`: counts by id. For Java, entities include riders, which Java stores inside their vehicle. For Bedrock, entities are the ones the chunk lists.
 
 ### Bedrock counts
 

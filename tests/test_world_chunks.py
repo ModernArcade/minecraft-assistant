@@ -32,8 +32,8 @@ def java_chunk(status: str, sections: list[TAG_Compound], block_entities: Sequen
 
 
 def java_world(root: Path) -> Path:
-    """Around chunk (1, 1): a built chunk with a chest and a cow, a hole,
-    a chunk still generating, an unreadable chunk, and one far away."""
+    """Around chunk (1, 1): a built chunk with two chests, a cow, and a cow in
+    a boat; a hole, a chunk still generating, an unreadable chunk, and one far away."""
     world = make_java_world(root, chunks={"": 0})
     region = {
         (1, 1): java_chunk("minecraft:full", [section("minecraft:stone", "minecraft:air"), section("minecraft:air")], ["minecraft:chest"] * 2),
@@ -46,7 +46,8 @@ def java_world(root: Path) -> Path:
         handle.seek((0 + 1 * 32) * 4)
         handle.write(struct.pack(">I", (900 << 8) | 1))
     cow = TAG_Compound({"id": TAG_String("minecraft:cow")})
-    write_region(world / "entities" / "r.0.0.mca", {(1, 1): nbt_bytes({"Entities": TAG_List(TAG_Compound, [cow, cow])})})
+    boat = TAG_Compound({"id": TAG_String("minecraft:oak_boat"), "Passengers": TAG_List(TAG_Compound, [cow])})
+    write_region(world / "entities" / "r.0.0.mca", {(1, 1): nbt_bytes({"Entities": TAG_List(TAG_Compound, [cow, boat])})})
     return world
 
 
@@ -55,7 +56,7 @@ def test_java_area(tmp_path: Path) -> None:
     assert area.to_json()["chunks"] == [
         {"x": 0, "z": 1, "state": "unreadable"},
         {"x": 1, "z": 1, "state": "built", "status": "minecraft:full", "sections_with_blocks": 1,
-         "block_entities": {"minecraft:chest": 2}, "entities": {"minecraft:cow": 2}},
+         "block_entities": {"minecraft:chest": 2}, "entities": {"minecraft:cow": 2, "minecraft:oak_boat": 1}},
         {"x": 2, "z": 1, "state": "empty", "status": "minecraft:full", "sections_with_blocks": 0,
          "block_entities": {}, "entities": {}},
         {"x": 1, "z": 2, "state": "generating", "status": "minecraft:structure_starts", "sections_with_blocks": 0,
@@ -138,7 +139,7 @@ def test_cli_report(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
         "  Chunk 1, 1 (blocks 16..31, 16..31), Overworld: built",
         "    status: minecraft:full, 1 sections with blocks",
         "    block entities: minecraft:chest ×2",
-        "    entities: minecraft:cow ×2",
+        "    entities: minecraft:cow ×2, minecraft:oak_boat",
         "",
         "  Chunk 0, 1 (blocks 0..15, 16..31), Overworld: unreadable",
         "",
