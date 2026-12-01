@@ -47,6 +47,9 @@ date, read what changed and tell the user how it affects these steps
 | Does it load? | `minecraft-assistant world test <path> --accept-eula` |
 | Record it in the worlds repository | `minecraft-assistant world add <path> --id <id>` |
 | Bedrock → Java | `minecraft-assistant world convert <path> --output <dir> --minecraft <version> --snapshot-dir <dir> --accept-eula` |
+| Items Java would delete | `minecraft-assistant world items check <path>` |
+| Replace the obvious ones, in a copy | `minecraft-assistant world items fix <path> --output <dir> --snapshot-dir <dir> --accept-eula` |
+| What's stored around a spot (holes, odd chunks) | `minecraft-assistant world chunks <path> --at <x> <z>` |
 
 Add `--json` when you need to read results programmatically.
 

@@ -32,8 +32,8 @@ from minecraft_assistant.containers import (
     require_docker,
 )
 from minecraft_assistant import containers, modrinth, tools
-from minecraft_assistant.world import content, convert, items, loadtest, records, selection, snapshot, trim, workbench
-from minecraft_assistant.world.inspection import NotAWorld, WorldReport, inspect
+from minecraft_assistant.world import bedrock_db, chunks, content, convert, items, loadtest, records, selection, snapshot, trim, workbench
+from minecraft_assistant.world.inspection import NotAWorld, WorldReport, detect_edition, inspect
 
 GROUP_HELP = """
 Inspect, record, and safely copy Minecraft worlds
@@ -53,6 +53,7 @@ COMMANDS
   trim        Plan and apply trims that delete unwanted chunks from a copy
   workbench   Open a world copy on a disposable WorldEdit server to copy structures
   items       Find items a Java world holds that its version doesn't know, and fix them
+  chunks      Show what is stored in each chunk around a spot, with a map
 
 FLAGS
   -h, --help  Show help for a command
@@ -1874,3 +1875,83 @@ def items_fix_command(
         say("Fixed copy written; the world loads" if result.result == "passed" else "Fix failed", lines)
     if result.result != "passed":
         ctx.exit(EXIT_FAILED)
+
+
+CHUNKS_HELP = """
+Show what is stored in each chunk around a spot, with a map
+
+USAGE
+  minecraft-assistant world chunks <path> --at <x> <z> [flags]
+  minecraft-assistant world chunks <path> --chunk <x> <z> [flags]
+
+FLAGS
+  --at <x> <z>          Look around these block coordinates (the XYZ line on the F3 screen, without Y)
+  --chunk <x> <z>       Look around this chunk (the Chunk line on the F3 screen)
+  --dimension <name>    overworld, nether, or end (default overworld)
+  --radius <chunks>     How far around to look, 0 to 32 (default 8)
+  --json                Print every stored chunk in the area as JSON
+  -h, --help            Show help for this command
+
+EXAMPLES
+  $ minecraft-assistant world chunks ~/worlds/family-java --at 450 1582
+  $ minecraft-assistant world chunks ~/worlds/family-bedrock --chunk 28 98 --dimension nether --radius 2 --json
+
+NOTES
+  Works on Java and Bedrock worlds, and only reads them. The map has north at
+  the top. Details are shown for the chunk asked about, and for up to 10
+  chunks that are stored with no blocks or can't be read: the usual causes of
+  holes. Read a copy of a world a game or server has open.
+
+EXIT CODES
+  0 shown   2 could not run
+"""
+
+
+@group.command("chunks", help_page=CHUNKS_HELP)
+@click.argument("path", metavar="<path>", type=click.Path(path_type=Path))
+@click.option("--at", "at", nargs=2, type=int, metavar="<x> <z>")
+@click.option("--chunk", "chunk", nargs=2, type=int, metavar="<x> <z>")
+@click.option("--dimension", type=click.Choice(sorted(chunks.DIMENSIONS)), default="overworld", metavar="<name>")
+@click.option("--radius", type=click.IntRange(0, 32), default=8, metavar="<chunks>")
+@json_option
+def chunks_command(
+    path: Path,
+    at: tuple[int, int] | None,
+    chunk: tuple[int, int] | None,
+    dimension: str,
+    radius: int,
+    as_json: bool,
+) -> None:
+    if (at is None) == (chunk is None):
+        raise Refusal(
+            "Say where to look",
+            ["give block coordinates with --at <x> <z>, or a chunk with --chunk <x> <z>"],
+            code=EXIT_CANNOT_RUN,
+        )
+    try:
+        edition = detect_edition(path.resolve())
+    except NotAWorld as error:
+        raise Refusal(
+            "Not a Minecraft world",
+            [f"{error.path} {error.reason}"],
+            condition="A world folder contains level.dat, plus region/ for Java or db/ for Bedrock.",
+            code=EXIT_CANNOT_RUN,
+        ) from error
+    center = (at[0] // 16, at[1] // 16) if at else chunk
+    assert center is not None
+    try:
+        area = chunks.read_area(path.resolve(), edition, dimension, center, radius)
+    except bedrock_db.UnreadableDatabase as error:
+        raise Refusal("The world database can't be read", [str(error)], code=EXIT_CANNOT_RUN) from error
+    if as_json:
+        emit_json(area.to_json())
+        return
+    odd = [c for c in area.chunks.values() if c.state in ("empty", "unreadable") and (c.x, c.z) != center]
+    odd.sort(key=lambda c: (abs(c.x - center[0]) + abs(c.z - center[1]), c.z, c.x))
+    lines = [*area.map(), "", chunks.LEGEND, "", *chunks.describe(area, area.chunks.get(center), center)]
+    for found in odd[:10]:
+        lines += ["", *chunks.describe(area, found, (found.x, found.z))]
+    if len(odd) > 10:
+        lines += ["", f"… {len(odd) - 10} more stored with no blocks or unreadable, see --json"]
+    label = area.dimension.removeprefix("minecraft:").replace("the_", "").capitalize()
+    say(f"Chunks within {radius} of chunk {center[0]}, {center[1]} in the {label}", lines)

@@ -83,12 +83,18 @@ A screenshot shows the symptom; the world files show the cause.
    both directly.
 2. **Read a copy of the world**, never the copy the game is running. The game
    rewrites chunks while the world is open, and closing it saves them again.
-3. **Look at the chunk and its neighbours**: whether it exists, its status,
-   and whether its sections hold any blocks. Comparing a small map of the
-   area against the screenshot shows quickly whether the files explain what
-   the person sees.
-4. **Compare with another source when there is one**: the original world, an
-   earlier snapshot, or the same world converted by a different tool.
+3. **Look at the chunk and its neighbours** with
+   `minecraft-assistant world chunks <copy> --at <x> <z>`, using the X and Z
+   from the debug screen. It draws a map of the area and says, for each
+   chunk, whether it is stored, built, still generating, or stored with no
+   blocks, and what it holds. Comparing the map with the screenshot shows
+   quickly whether the files explain what the person sees. A chunk "stored,
+   no blocks" in the Overworld or Nether is a hole to the void.
+4. **Compare with another source when there is one**: run the same command
+   on the original world (it reads Bedrock worlds too), an earlier snapshot,
+   or the same world converted by a different tool.
+5. **Look for items Java would delete** with `world items check <copy>`
+   when the problem is missing items rather than missing land.
 
 ## Screenshots and logs are private
 

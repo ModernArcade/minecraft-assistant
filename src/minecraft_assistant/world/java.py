@@ -118,11 +118,11 @@ def count_chunks(region: Path) -> int:
 
 def iter_chunk_nbt(region: Path) -> Iterator[NBTFile | None]:
     """Yield each stored chunk's NBT, or None for a chunk that can't be decoded."""
-    for _, chunk in _iter_indexed_chunks(region):
+    for _, chunk in indexed_chunks(region):
         yield chunk
 
 
-def _iter_indexed_chunks(region: Path) -> Iterator[tuple[int, NBTFile | None]]:
+def indexed_chunks(region: Path) -> Iterator[tuple[int, NBTFile | None]]:
     """Yield (index in the region's location table, NBT or None) for each stored chunk."""
     with region.open("rb") as handle:
         data = handle.read()
@@ -153,7 +153,7 @@ def rewrite_chunks(region: Path, edit: Callable[[NBTFile], bool]) -> int:
     zlib-compressed into its old sectors when it fits, otherwise at the end of
     the file, and its location is updated. Its timestamp is kept.
     """
-    changed = [(index, chunk) for index, chunk in _iter_indexed_chunks(region) if chunk is not None and edit(chunk)]
+    changed = [(index, chunk) for index, chunk in indexed_chunks(region) if chunk is not None and edit(chunk)]
     if not changed:
         return 0
     with region.open("r+b") as handle:
@@ -188,7 +188,7 @@ def remove_empty_chunks(dimension: Dimension) -> int:
     """
     removed = 0
     for region in region_files(dimension.path / "region"):
-        empty = [index for index, chunk in _iter_indexed_chunks(region) if chunk is not None and _is_empty(chunk)]
+        empty = [index for index, chunk in indexed_chunks(region) if chunk is not None and _is_empty(chunk)]
         if not empty:
             continue
         for folder in ("region", "entities", "poi"):

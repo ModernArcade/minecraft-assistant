@@ -1101,6 +1101,33 @@ Minecraft deletes an item it doesn't know when it loads the chunk or player hold
 }
 ```
 
+### Chunk listing
+
+`world chunks` shows what is stored in each chunk around a spot, for Java and Bedrock worlds, to explain holes and other oddities. It only reads. The terminal shows a map (north at the top) and details for the chunk asked about and up to 10 chunks stored with no blocks or unreadable.
+
+```json
+// world chunks --json
+{
+  "world": "/Users/you/worlds/family-bedrock",
+  "edition": "bedrock",
+  "dimension": "minecraft:overworld",
+  "center": { "chunk_x": 28, "chunk_z": 98 },
+  "radius": 8,
+  "chunks": [
+    { "x": 28, "z": 98, "state": "built",
+      "records": { "Version": 1, "FinalizedState": 1, "SubChunkPrefix": 24, "BlockEntity": 1 },
+      "finalized": "done",
+      "block_entities": { "Chest": 2, "Sign": 1 },
+      "entities": { "minecraft:cow": 2 } }
+  ]
+}
+```
+
+- `chunks[]`: every stored chunk in the square of `radius` chunks around the center. Chunks not stored are left out.
+- `state`: `built`; `empty`, stored but with no blocks (for Bedrock, no `Version` record, so Bedrock hasn't built it); `generating`, a Java chunk whose status isn't yet full; or `unreadable`.
+- Bedrock chunks have `records` (record types and how many) and `finalized`. Java chunks have `status` and `sections_with_blocks` instead, counting sections whose palette holds anything but air.
+- `block_entities` and `entities`: counts by id. For Bedrock, entities are the ones the chunk lists.
+
 ### Bedrock counts
 
 `world inspect` on a Bedrock world reads its database ([ADR-0020](../decisions/ADR-0020-bedrock-database-reader.md)) and fills the same `dimensions` and `entity_totals` as for Java. `region_files` is `null`, because Bedrock has none.
