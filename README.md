@@ -16,7 +16,7 @@ Every job works on a copy of your world and ends with a check on a real Minecraf
 - [x] [Trim worlds](knowledge/world-trimming.md) - keeping your builds safe.
 - [x] Check any world loads cleanly.
 - [x] [Move builds](knowledge/structure-copying.md) between worlds, and save them to share.
-- [x] Back up worlds you can trust.
+- [x] Backups you can trust.
 - [x] Find out [what's wrong](knowledge/debugging-in-game.md) with a world beforehand
 
 ### On the horizon
