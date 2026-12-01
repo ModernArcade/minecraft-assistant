@@ -1,6 +1,6 @@
 # Converting Bedrock worlds to Java
 
-**Checked:** 2026-11-30, against Chunker 1.21.0 and je2be-core commit `8dfc4de` (2025-11-19)
+**Checked:** 2026-12-01, against Chunker 1.21.0 and je2be-core commit `8dfc4de` (2025-11-19)
 **Upstream:** [Chunker releases](https://github.com/HiveGamesOSS/Chunker/releases) · [je2be-core](https://github.com/kbinani/je2be-core)
 
 `minecraft-assistant world convert` uses Chunker
@@ -16,6 +16,40 @@ comparison is in
 | Chests and their contents, signs, banners, other block entities | Armor stands, minecarts, boats, items lying on the ground |
 | Item frames and paintings | Structure data (villages, strongholds) |
 | Maps, the host player's inventory | |
+
+## Chunker leaves empty chunks
+
+**What players see:** scattered 16×16 holes straight down to the void, mostly
+around the edges of explored land. Reloading doesn't fill them. The game logs
+no error, and a load test passes.
+
+**Why:** a Bedrock world database holds records for chunks it hasn't built
+yet. They carry things world generation placed ahead of time, such as
+unrolled dungeon chests, spawners, trial chamber vaults and suspicious sand,
+or an empty mob list. They have no blocks and no chunk `Version` record, so
+Bedrock doesn't count them as chunks and builds them when a player comes
+near. Chunker converts each one into a Java chunk with no sections, marked as
+fully generated. Java trusts the mark and never generates anything there.
+je2be skips these records, so its output has no holes.
+
+**How common:** in three real Bedrock worlds converted on 2026-12-01, from under
+1% to about 5% of Overworld chunks. They can also appear in the Nether.
+None held anything a player made.
+
+**What `world convert` does:** after inspecting the output, it removes
+Overworld and Nether chunks that have an empty section list and no block
+entities, then reports how many as the `empty-chunks-removed` check. Minecraft
+then generates them from the seed. Since 1.18, Java and Bedrock generate the
+same terrain and biomes from the same seed, so the new chunks line up with
+their neighbours: in a test, regenerated chunks met the chunks beside them at
+exactly the same height. Small features such as
+trees and ores can differ. The End is left alone: its empty chunks are real
+void, written the same way by both converters.
+
+**How it was found:** mapping chunks around a hole in the Java output showed
+chunks with no sections; listing the Bedrock records for the same positions
+showed records with no blocks and no `Version`; and the same positions were
+absent from je2be's output.
 
 ## Problems both converters share
 

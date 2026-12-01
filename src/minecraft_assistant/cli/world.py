@@ -254,6 +254,9 @@ NOTES
   Stop the Bedrock server first. The world is only read: Chunker converts a
   verified working copy, which needs as much free space as the world.
   Chunker is downloaded once, checked against a pinned checksum, and cached.
+  Chunker writes some chunks with nothing in them, which show as holes to the
+  void. They are removed from the Overworld and Nether of the output, so
+  Minecraft generates them from the seed. The End's empty chunks are kept.
 
 EXIT CODES
   0 converted and loads   1 a check failed   2 could not run

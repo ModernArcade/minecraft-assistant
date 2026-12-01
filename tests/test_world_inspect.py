@@ -7,10 +7,12 @@ import stat
 from pathlib import Path
 
 import pytest
-from worldgen import make_bedrock_world, make_java_world, write_region
+from pynbt import TAG_Byte, TAG_Compound, TAG_Int, TAG_List, TAG_String
+from worldgen import make_bedrock_world, make_java_world, nbt_bytes, write_region
 
 from minecraft_assistant.cli import run
 from minecraft_assistant.cli.output import EXIT_CANNOT_RUN, EXIT_OK
+from minecraft_assistant.world import java
 from minecraft_assistant.world.inspection import NotAWorld, inspect
 
 
@@ -153,7 +155,6 @@ def test_cli_inspect_refuses_a_non_world(capsys: pytest.CaptureFixture[str], tmp
 
 
 def test_26x_layout_dimensions_and_seed(tmp_path: Path) -> None:
-    from minecraft_assistant.world import java
 
     world = make_java_world(
         tmp_path / "w",
@@ -187,3 +188,23 @@ def test_no_play_time_is_called_out(tmp_path: Path, capsys: pytest.CaptureFixtur
     world = make_java_world(tmp_path / "w")
     run(["world", "inspect", str(world), "--play-time"])
     assert "no chunk has recorded play time" in capsys.readouterr().out
+
+
+def test_only_chunks_with_an_empty_section_list_and_no_block_entities_are_removed(tmp_path: Path) -> None:
+    empty = TAG_List(TAG_Compound, [])
+    chest = TAG_List(TAG_Compound, [TAG_Compound({"id": TAG_String("minecraft:chest")})])
+    world = make_java_world(tmp_path / "w", chunks={"": 0})
+    chunks = {
+        (0, 0): nbt_bytes({"sections": empty}),
+        (1, 0): nbt_bytes({"Level": TAG_Compound({"Sections": empty})}),
+        (2, 0): nbt_bytes({"sections": empty, "block_entities": chest}),
+        (3, 0): nbt_bytes({"sections": TAG_List(TAG_Compound, [TAG_Compound({"Y": TAG_Byte(0)})])}),
+        (4, 0): nbt_bytes({"DataVersion": TAG_Int(3955)}),
+    }
+    write_region(world / "region" / "r.0.0.mca", chunks)
+    write_region(world / "entities" / "r.0.0.mca", {(0, 0): nbt_bytes({"Entities": empty}), (3, 0): nbt_bytes({"Entities": empty})})
+    overworld = java.find_dimensions(world)[0]
+    assert java.remove_empty_chunks(overworld) == 2
+    assert java.count_chunks(world / "region" / "r.0.0.mca") == 3
+    assert java.count_chunks(world / "entities" / "r.0.0.mca") == 1
+    assert java.remove_empty_chunks(overworld) == 0

@@ -15,7 +15,7 @@ from worldgen import make_bedrock_world, make_java_world
 from minecraft_assistant import containers, tools
 from minecraft_assistant.cli import run as cli
 from minecraft_assistant.cli.output import EXIT_CANNOT_RUN, EXIT_FAILED, EXIT_OK
-from minecraft_assistant.world import convert, loadtest, records, snapshot
+from minecraft_assistant.world import convert, java, loadtest, records, snapshot
 from minecraft_assistant.world.inspection import WorldReport, inspect
 
 LIVE = os.environ.get("MINECRAFT_ASSISTANT_LIVE_TESTS") == "1"
@@ -33,7 +33,10 @@ def fake_jar(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
 class FakeChunker:
     """Writes a Java world to the output mount, like Chunker would."""
 
-    def __init__(self, *, returncode: int = 0, stderr: str = "", version: str = "1.21.1") -> None:
+    def __init__(
+        self, *, returncode: int = 0, stderr: str = "", version: str = "1.21.1", empty_chunks: dict[str, int] | None = None
+    ) -> None:
+        self.empty_chunks = empty_chunks
         self.returncode = returncode
         self.stderr = stderr
         self.version = version
@@ -46,7 +49,13 @@ class FakeChunker:
         self.input = Path(mounts["/input"].split("source=")[1].split(",")[0])
         output = Path(mounts["/output"].split("source=")[1].split(",")[0])
         if self.returncode == 0:
-            make_java_world(output, version=self.version, entities={"": ["minecraft:item_frame"]})
+            make_java_world(
+                output,
+                version=self.version,
+                chunks={"": 3, "DIM-1": 3, "DIM1": 3},
+                entities={"": ["minecraft:item_frame"]},
+                empty_chunks=self.empty_chunks,
+            )
         return subprocess.CompletedProcess(args, self.returncode, "", self.stderr)
 
 
@@ -128,6 +137,41 @@ def test_unsupported_version_is_explained(fake_jar: Path, bedrock: Path, snap: P
 def test_wrong_output_version_fails_inspection(fake_jar: Path, bedrock: Path, snap: Path, tmp_path: Path) -> None:
     record = run_convert(bedrock, snap, tmp_path / "out", FakeChunker(version="1.20.1"))
     assert record.check("output-inspected").detail == "output is Java 1.20.1, not 1.21.1"
+
+
+def chunk_counts(world: Path) -> dict[str, int]:
+    return {
+        d.name: sum(java.count_chunks(r) for r in java.region_files(d.path / "region")) for d in java.find_dimensions(world)
+    }
+
+
+def test_empty_chunks_are_removed_except_in_the_end(fake_jar: Path, bedrock: Path, snap: Path, tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    record = run_convert(bedrock, snap, out, FakeChunker(empty_chunks={"": 2, "DIM-1": 1, "DIM1": 4}))
+    check = record.check("empty-chunks-removed")
+    assert (check.result, check.detail) == ("passed", "removed 3 empty chunks (Overworld 2, Nether 1)")
+    assert chunk_counts(out) == {"minecraft:overworld": 3, "minecraft:the_nether": 3, "minecraft:the_end": 7}
+    assert record.output["content_sha256"] == snapshot.fingerprint_folder(out)
+    assert record.result == "passed"
+
+
+def test_no_empty_chunks_is_reported(fake_jar: Path, bedrock: Path, snap: Path, tmp_path: Path) -> None:
+    record = run_convert(bedrock, snap, tmp_path / "out", FakeChunker())
+    check = record.check("empty-chunks-removed")
+    assert (check.result, check.detail) == ("passed", "no empty chunks found")
+
+
+def test_failed_removal_stops_before_the_load_test(
+    fake_jar: Path, bedrock: Path, snap: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(dimension: java.Dimension) -> int:
+        raise PermissionError("denied")
+
+    monkeypatch.setattr(java, "remove_empty_chunks", fail)
+    record = run_convert(bedrock, snap, tmp_path / "out", FakeChunker(empty_chunks={"": 1}))
+    check = record.check("empty-chunks-removed")
+    assert (check.result, check.detail) == ("failed", "could not rewrite a region file: denied")
+    assert record.check("output-loads").result == "skipped"
 
 
 @pytest.mark.parametrize(

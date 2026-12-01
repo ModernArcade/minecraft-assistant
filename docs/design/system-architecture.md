@@ -1101,7 +1101,7 @@ result.
 
 ### Conversion record
 
-A conversion record is evidence about one conversion. `world convert` makes a verified snapshot of the source and converts a verified working copy with Chunker ([ADR-0015](../decisions/ADR-0015-chunker-converter.md)). Chunker never sees the source, because it opens Bedrock's world database for writing. It then inspects the output. It then runs the load test, whose result is the `output-loads` check. With `--id`, it records the output world with `parent` set to the source's record. The record is printed with `--json` and written to a file only when requested.
+A conversion record is evidence about one conversion. `world convert` makes a verified snapshot of the source and converts a verified working copy with Chunker ([ADR-0015](../decisions/ADR-0015-chunker-converter.md)). Chunker never sees the source, because it opens Bedrock's world database for writing. It then inspects the output, and removes the empty chunks Chunker writes in the Overworld and Nether, which would otherwise show as holes to the void ([world conversion](../../knowledge/world-conversion.md#chunker-leaves-empty-chunks)). `output.content_sha256` is taken after the removal. It then runs the load test, whose result is the `output-loads` check. With `--id`, it records the output world with `parent` set to the source's record. The record is printed with `--json` and written to a file only when requested.
 
 ```json
 {
@@ -1138,6 +1138,8 @@ A conversion record is evidence about one conversion. `world convert` makes a ve
     { "id": "source-snapshot", "name": "source snapshot verified", "result": "passed", "checked_at": "…" },
     { "id": "converted", "name": "Chunker finished", "result": "passed", "checked_at": "…" },
     { "id": "output-inspected", "name": "output is a Java 1.21.1 world", "result": "passed", "checked_at": "…" },
+    { "id": "empty-chunks-removed", "name": "empty chunks removed", "result": "passed", "checked_at": "…",
+      "detail": "removed 12 empty chunks (Overworld 12, Nether 0)" },
     { "id": "output-loads", "name": "converted world loads", "result": "passed", "checked_at": "…",
       "detail": "4 of 4 load checks passed on Minecraft 1.21.1" }
   ],

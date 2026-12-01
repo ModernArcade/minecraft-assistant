@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from minecraft_assistant import containers, tools
-from minecraft_assistant.world import loadtest, snapshot
+from minecraft_assistant.world import java, loadtest, snapshot
 from minecraft_assistant.world.evidence import Record
 from minecraft_assistant.world.inspection import NotAWorld, WorldReport, inspect
 
@@ -26,8 +26,13 @@ CHECKS = [
     ("source-snapshot", "source snapshot verified"),
     ("converted", "Chunker finished"),
     ("output-inspected", "output is a Java world"),
+    ("empty-chunks-removed", "empty chunks removed"),
     ("output-loads", "converted world loads"),
 ]
+
+# Chunker writes Bedrock chunk records that hold no terrain as finished, empty
+# Java chunks, which show as holes to the void. Empty End chunks are real void.
+EMPTY_CHUNK_DIMENSIONS = {"minecraft:overworld": "Overworld", "minecraft:the_nether": "Nether"}
 
 KNOWN_LOSSES = (
     "Chunker does not convert mobs (villagers, pets, named mobs, armor stands, "
@@ -104,6 +109,14 @@ def source_fields(report: WorldReport, content_sha256: str) -> dict[str, Any]:
     fields["last_modified"] = report.last_modified
     fields["content_sha256"] = content_sha256
     return fields
+
+
+def empty_chunks_detail(removed: dict[str, int]) -> str:
+    total = sum(removed.values())
+    if not total:
+        return "no empty chunks found"
+    counts = ", ".join(f"{label} {count:,}" for label, count in removed.items())
+    return f"removed {total:,} empty chunks ({counts})"
 
 
 def chunker_args(source: Path, output: Path, jar: Path, fmt: str) -> list[str]:
@@ -216,6 +229,19 @@ def convert(
     record.check("output-inspected").record(
         "passed", f"Java {output_report.version}, data version {output_report.data_version}"
     )
+
+    try:
+        removed = {
+            label: java.remove_empty_chunks(dimension)
+            for dimension in java.find_dimensions(output)
+            if (label := EMPTY_CHUNK_DIMENSIONS.get(dimension.name))
+        }
+    except OSError as error:
+        record.check("empty-chunks-removed").record("failed", f"could not rewrite a region file: {error}")
+        return record
+    if any(removed.values()):
+        record.output["content_sha256"] = snapshot.fingerprint_folder(output)
+    record.check("empty-chunks-removed").record("passed", empty_chunks_detail(removed))
 
     if load_test is None:
         def load_test(path: Path, report: WorldReport) -> loadtest.Evidence:

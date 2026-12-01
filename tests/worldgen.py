@@ -57,9 +57,11 @@ def make_java_world(
     inhabited: Mapping[tuple[int, int], int] | None = None,
     chunks: Mapping[str, int] | None = None,
     entities: Mapping[str, Sequence[Entity]] | None = None,
+    empty_chunks: Mapping[str, int] | None = None,
 ) -> Path:
     """Create a Java world. ``chunks`` maps a dimension folder ("", "DIM-1",
-    "DIM1", or "dimensions/ns/name") to a chunk count."""
+    "DIM1", or "dimensions/ns/name") to a chunk count. ``empty_chunks`` adds
+    chunks with an empty section list, as Chunker writes them, from z = 1."""
     root.mkdir(parents=True, exist_ok=True)
     inhabited = inhabited or {}
     level = nbt_bytes(
@@ -81,13 +83,17 @@ def make_java_world(
         (root / "data" / "minecraft").mkdir(parents=True, exist_ok=True)
         (root / "data" / "minecraft" / "world_gen_settings.dat").write_bytes(gzip.compress(settings))
     default = {"dimensions/minecraft/overworld": 3} if layout_26 else {"": 3}
-    for folder, count in (chunks or default).items():
+    empty_chunks = empty_chunks or {}
+    counts = chunks or default
+    for folder in {**counts, **empty_chunks}:
         terrain = {
             (i % 32, i // 32): nbt_bytes(
                 {"DataVersion": TAG_Int(data_version), "InhabitedTime": TAG_Long(inhabited.get((i % 32, i // 32), 0))}
             )
-            for i in range(count)
+            for i in range(counts.get(folder, 0))
         }
+        for i in range(empty_chunks.get(folder, 0)):
+            terrain[(i, 1)] = nbt_bytes({"DataVersion": TAG_Int(data_version), "sections": TAG_List(TAG_Compound, [])})
         write_region(root / folder / "region" / "r.0.0.mca", terrain)
     for folder, listed in (entities or {}).items():
         payload = nbt_bytes(

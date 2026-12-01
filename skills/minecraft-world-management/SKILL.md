@@ -85,8 +85,11 @@ Add `--json` when you need to read results programmatically.
 6. **Convert** with `--snapshot-dir`, so a verified archive of the original is
    made first. Use `--id` to record the result, linked to its source, when
    the source is recorded.
-7. **Read the result.** All four checks must pass. A failed check means the
-   world must not be used; show the user the messages. One known exception:
+7. **Read the result.** All five checks must pass. A failed check means the
+   world must not be used; show the user the messages. `empty chunks
+   removed` counts the holes Chunker left, which were removed so Minecraft
+   generates them
+   ([empty chunks](../../knowledge/world-conversion.md#chunker-leaves-empty-chunks)). One known exception:
    if the only error is `Tried to load invalid item: ... minecraft:wall_torch`,
    the source world holds torch items under a block name, and Java drops
    those stacks. Explain that

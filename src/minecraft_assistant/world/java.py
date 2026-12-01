@@ -118,26 +118,76 @@ def count_chunks(region: Path) -> int:
 
 def iter_chunk_nbt(region: Path) -> Iterator[NBTFile | None]:
     """Yield each stored chunk's NBT, or None for a chunk that can't be decoded."""
+    for _, chunk in _iter_indexed_chunks(region):
+        yield chunk
+
+
+def _iter_indexed_chunks(region: Path) -> Iterator[tuple[int, NBTFile | None]]:
+    """Yield (index in the region's location table, NBT or None) for each stored chunk."""
     with region.open("rb") as handle:
         data = handle.read()
     if len(data) < SECTOR:
         return
-    for location in struct.unpack(f">{CHUNKS_PER_REGION}I", data[:SECTOR]):
+    for index, location in enumerate(struct.unpack(f">{CHUNKS_PER_REGION}I", data[:SECTOR])):
         if not location:
             continue
         start = (location >> 8) * SECTOR
         if start + 5 > len(data):
-            yield None
+            yield index, None
             continue
         length, compression = struct.unpack(">IB", data[start : start + 5])
         payload = data[start + 5 : start + 4 + length]
         if compression & EXTERNAL_FLAG:
-            yield None
+            yield index, None
             continue
         try:
-            yield NBTFile(io.BytesIO(_decompress(compression, payload)))
+            yield index, NBTFile(io.BytesIO(_decompress(compression, payload)))
         except Exception:
-            yield None
+            yield index, None
+
+
+def remove_empty_chunks(dimension: Dimension) -> int:
+    """Delete chunks stored with no sections and no block entities; return how many.
+
+    Such a chunk is marked as generated but holds nothing, so Minecraft shows a
+    hole down to the void and never fills it. Without it, Minecraft generates
+    the chunk afresh from the seed. Only the region's location table is
+    changed: the chunk's entries in region/, entities/ and poi/ are cleared,
+    and the space they used is reclaimed when Minecraft next writes the file.
+    Chunks that can't be decoded, or that have no section list, are kept.
+    """
+    removed = 0
+    for region in region_files(dimension.path / "region"):
+        empty = [index for index, chunk in _iter_indexed_chunks(region) if chunk is not None and _is_empty(chunk)]
+        if not empty:
+            continue
+        for folder in ("region", "entities", "poi"):
+            _clear_locations(dimension.path / folder / region.name, empty)
+        removed += len(empty)
+    return removed
+
+
+def _is_empty(chunk: NBTFile) -> bool:
+    # Chunks saved before 1.18 wrap their data in "Level" and spell it "Sections".
+    level = _get(chunk, "Level")
+    root = chunk if level is None else level
+    sections = _get(root, "sections")
+    if sections is None:
+        sections = _get(root, "Sections")
+    if sections is None or sections.value:
+        return False
+    return not (_list(root, "block_entities") or _list(root, "TileEntities"))
+
+
+def _clear_locations(region: Path, indexes: list[int]) -> None:
+    if not region.is_file() or region.stat().st_size < 2 * SECTOR:
+        return
+    with region.open("r+b") as handle:
+        for index in indexes:
+            handle.seek(index * 4)
+            handle.write(b"\0" * 4)
+            handle.seek(SECTOR + index * 4)  # the chunk's timestamp
+            handle.write(b"\0" * 4)
 
 
 def count_entities(dimension: Dimension, data_version: int | None) -> bool:
