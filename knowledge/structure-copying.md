@@ -1,7 +1,7 @@
 # Copying structures between Java worlds
 
-**Checked:** 2026-11-30, against WorldEdit 7.3.8 (Minecraft 1.21.1) and 7.4.6 (26.3) for Fabric
-**Upstream:** [WorldEdit releases](https://modrinth.com/plugin/worldedit/versions) · [WorldEdit documentation](https://worldedit.enginehub.org/en/latest/)
+**Checked:** 2026-11-30, against WorldEdit 7.3.8 (Minecraft 1.21.1) and 7.4.6 (26.3) for Fabric, and Litematica 0.19.61 (1.21.1) and 0.29.2 (26.3)
+**Upstream:** [WorldEdit releases](https://modrinth.com/plugin/worldedit/versions) · [WorldEdit documentation](https://worldedit.enginehub.org/en/latest/) · [Litematica releases](https://modrinth.com/mod/litematica/versions) · [Litematica issues](https://github.com/maruohon/litematica/issues)
 
 WorldEdit doesn't move things between worlds directly. It goes through a
 **schematic**, a file holding a copied area.
@@ -49,6 +49,17 @@ Adjusting a selection, whichever method you used:
 **Seeing the selection:** the optional client mod **WorldEdit CUI** (for
 Fabric) outlines the box in game. It's installed on your own client only.
 Without it, chat reports the size after each corner is set.
+
+## Previewing before you paste
+
+| Option | How | Good for | Watch out |
+|---|---|---|---|
+| **Paste and undo** (the default) | `//paste -a`, look at it, `//undo` if wrong, move, paste again | Most builds. On a workbench copy every attempt is safe | Can get tedious for large or fiddly placements |
+| **Outline the paste** | `//paste -a -s` selects the pasted area; WorldEdit CUI then outlines it | Checking exactly what a paste covered before deciding to keep it | Needs the WorldEdit CUI client mod to see the outline |
+| **Litematica ghost preview** | A client-side Fabric mod, with MaLiLib. Load the schematic and it appears as a see-through ghost you can move and rotate before anything is placed | Big or fiddly placements, such as fitting into terrain or a street grid; rebuilding by hand in survival, with a materials list | Installed on your own client at the world's version, never on the server. **Loading WorldEdit `.schem` files is reported as unreliable** (open upstream issues); untested here. Litematica works best with its own `.litematic` files |
+
+With Litematica, once the ghost is where it should be, either stand at the
+matching spot and `//paste -a`, or build it by hand following the ghost.
 
 Moving between worlds depends on where they are:
 

@@ -55,6 +55,13 @@ its **Upstream** links for WorldEdit releases newer than its **Checked** date
 4. **Destination world:**
    `minecraft-assistant world workbench start <destination> --output <work-folder-b>`.
    In game:
+   - **Explain the ways to preview the paste, then ask which one they want.**
+     The options are in
+     [Previewing before you paste](../../knowledge/structure-copying.md#previewing-before-you-paste):
+     paste and undo (the default, safe on the copy), outlining the paste with
+     WorldEdit CUI, and a Litematica ghost preview. For Litematica, say it goes
+     on their own client, and that loading WorldEdit `.schem` files is
+     reported as unreliable. Wait for their choice;
    - stand where the reference spot should go;
    - `//schem load <name>`;
    - `//rotate 90` if needed;
