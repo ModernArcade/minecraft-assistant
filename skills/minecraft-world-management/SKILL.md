@@ -104,7 +104,9 @@ Add `--json` when you need to read results programmatically.
    - The entity comparison is printed before the checks. Read it with the
      user, most important first:
      1. **Named mobs lost:** each one, with where it was. These matter most.
-     2. **Tamed mobs lost.**
+     2. **Tamed mobs lost.** In either list, a loss marked `(chunk not built)`
+        was in a chunk Bedrock hadn't built yet, which converters skip. Say
+        so: that explains it.
      3. **Changed type:** expected renames (`villager_v2 → villager`,
         `boat → oak_boat`) are harmless. Anything else is worth explaining,
         such as `llama → trader_llama`

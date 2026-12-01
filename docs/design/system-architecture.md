@@ -1139,9 +1139,9 @@ Bedrock and Java name some entities differently (`minecraft:villager_v2`, `minec
 {
   "kept": 1206,
   "changed_type": [{ "from": "minecraft:llama", "to": "minecraft:trader_llama", "count": 5 }],
-  "lost_named": [{ "name": "Biscuit", "type": "minecraft:wolf", "tamed": true,
+  "lost_named": [{ "name": "Biscuit", "type": "minecraft:wolf", "tamed": true, "unbuilt": false,
                    "dimension": "minecraft:overworld", "x": 120, "y": 64, "z": -40 }],
-  "lost_tamed": [{ "type": "minecraft:cat", "dimension": "minecraft:overworld", "x": -310, "y": 70, "z": 88 }],
+  "lost_tamed": [{ "type": "minecraft:cat", "unbuilt": true, "dimension": "minecraft:the_nether", "x": -40, "y": 70, "z": 212 }],
   "lost_unbuilt": { "minecraft:villager_v2": 3, "minecraft:drowned": 4 },
   "lost_other": { "minecraft:nautilus": 2, "minecraft:arrow": 4 },
   "added": { "minecraft:item_frame": 31, "minecraft:glow_item_frame": 6 }
@@ -1152,11 +1152,12 @@ Bedrock and Java name some entities differently (`minecraft:villager_v2`, `minec
 - `changed_type`: matches whose id differs, counted per pair. Expected renames such as `villager_v2 → villager` are listed too, so nothing is hidden.
 - `lost_named`: every unmatched source entity with a custom name, wherever it was. Positions are block coordinates, rounded down, and `null` when the entity has none.
 - `lost_tamed`: unmatched entities that are tamed but not named.
+- `unbuilt`, on each named or tamed loss: whether it was in a chunk Bedrock hasn't built. Converters skip those chunks, so this explains the loss. Always `false` for a Java source.
 - `lost_unbuilt`: other losses from chunks Bedrock hasn't built, which generate fresh mobs. Counted by type.
 - `lost_other`: every other unnamed, untamed loss, counted by type.
 - `added`: unmatched output entities, counted by type. Item frames appear here because Bedrock stores them as blocks.
 
-The terminal report lists named mobs, then tamed ones, up to 10 each, with positions as `[x y z]` and the dimension added when it isn't the Overworld; the other groups are counted by type, 10 types at most. Losing a named or tamed mob is a warning on `world convert`, and makes `world entities compare` exit 1.
+The terminal report lists named mobs, then tamed ones, up to 10 each, with positions as `[x y z]`, the dimension added when it isn't the Overworld, and `(chunk not built)` after a loss from such a chunk; the other groups are counted by type, 10 types at most. Losing a named or tamed mob is a warning on `world convert`, and makes `world entities compare` exit 1.
 
 ### Bedrock counts
 

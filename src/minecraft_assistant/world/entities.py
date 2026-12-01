@@ -63,11 +63,11 @@ class Changes:
                 for (a, b), n in sorted(self.changed_type.items(), key=lambda item: (-item[1], item[0]))
             ],
             "lost_named": [
-                {"name": e.name, "type": e.id, "tamed": e.tamed, "dimension": e.dimension, **_xyz(e)}
+                {"name": e.name, "type": e.id, "tamed": e.tamed, "unbuilt": e.unbuilt, "dimension": e.dimension, **_xyz(e)}
                 for e in sorted(self.lost_named, key=lambda e: (e.name or "", e.id))
             ],
             "lost_tamed": [
-                {"type": e.id, "dimension": e.dimension, **_xyz(e)}
+                {"type": e.id, "unbuilt": e.unbuilt, "dimension": e.dimension, **_xyz(e)}
                 for e in sorted(self.lost_tamed, key=lambda e: (e.id, e.dimension, _xyz(e)["x"] or 0, _xyz(e)["z"] or 0))
             ],
             "lost_unbuilt": _by_count(self.lost_unbuilt),
@@ -291,6 +291,7 @@ def _joined(parts: list[str], limit: int) -> str:
 
 def _where(entity: dict[str, Any]) -> str:
     if entity["x"] is None:
-        return "[position unknown]"
+        return "[position unknown]" + (" (chunk not built)" if entity["unbuilt"] else "")
     label = LABELS.get(entity["dimension"], entity["dimension"])
-    return f"[{entity['x']} {entity['y']} {entity['z']}" + (f", {label}]" if label else "]")
+    place = f"[{entity['x']} {entity['y']} {entity['z']}" + (f", {label}]" if label else "]")
+    return place + (" (chunk not built)" if entity["unbuilt"] else "")

@@ -198,7 +198,8 @@ def test_lost_named_and_tamed_mobs_are_a_warning(fake_jar: Path, tmp_path: Path)
     record = run_convert(bedrock, snap, tmp_path / "out", FakeChunker())
     assert record.entity_changes is not None
     assert record.entity_changes["lost_named"] == [
-        {"name": "Biscuit", "type": "minecraft:wolf", "tamed": True, "dimension": "minecraft:overworld", "x": 120, "y": 64, "z": -40}
+        {"name": "Biscuit", "type": "minecraft:wolf", "tamed": True, "unbuilt": False, "dimension": "minecraft:overworld",
+         "x": 120, "y": 64, "z": -40}
     ]
     assert {"level": "warning", "source": "minecraft-assistant", "check": "converted",
             "text": "1 named mob was lost in the conversion"} in record.messages
