@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from pynbt import NBTFile, TAG_Int_Array
+from pynbt import NBTFile, TAG_Byte_Array, TAG_Int, TAG_Int_Array, TAG_Short
 
 PERSONAL = ("Date", "Author", "Name")  # Sponge metadata fields that say when, or who
 CORNERS = ("north-west", "north-east", "south-west", "south-east")  # north is -z, west is -x
@@ -108,6 +108,7 @@ class Anchored:
     after: list[int]
     filled: int
     of: int
+    air_above: int = 0
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -116,13 +117,15 @@ class Anchored:
             "format": self.format,
             "corner": self.corner,
             "ground_layers": self.ground_layers,
+            "air_above": self.air_above,
             "offset": {"before": self.before, "after": self.after},
             "bottom_layer": {"filled": self.filled, "of": self.of},
         }
 
 
-def anchor(source: Path, output_dir: Path, corner: str, ground_layers: int) -> Anchored:
-    """Write a copy whose anchor is ``corner`` of the bottom layer, above ``ground_layers`` of ground."""
+def anchor(source: Path, output_dir: Path, corner: str, ground_layers: int, air_above: int = 0) -> Anchored:
+    """Write a copy whose anchor is ``corner`` of the bottom layer, above ``ground_layers`` of ground,
+    with ``air_above`` layers of air added on top, which clear the space above it when pasted."""
     target = output_dir / source.name
     if target.exists():
         raise FileExistsError(target)
@@ -143,11 +146,29 @@ def anchor(source: Path, output_dir: Path, corner: str, ground_layers: int) -> A
     blocks = schematic["Blocks"]
     air = {int(tag.value) for name, tag in blocks["Palette"].items() if name.split("[")[0] in AIR}
     filled = sum(1 for index in _varints(bytes(blocks["Data"].value))[: width * length] if index not in air)
+    if air_above:
+        if not air:
+            ids = [int(tag.value) for _, tag in blocks["Palette"].items()]
+            blocks["Palette"]["minecraft:air"] = TAG_Int(max(ids, default=-1) + 1)
+            air = {max(ids, default=-1) + 1}
+        layer = _varint(min(air)) * (width * length * air_above)  # y varies slowest, so new top layers go last
+        blocks["Data"] = TAG_Byte_Array(bytes(blocks["Data"].value) + layer)
+        schematic["Height"] = TAG_Short(height + air_above)
     data = io.BytesIO()
     root.save(data)
     output_dir.mkdir(parents=True, exist_ok=True)
     target.write_bytes(gzip.compress(data.getvalue(), mtime=0))
-    return Anchored(source, target, "sponge-3", corner, ground_layers, before, after, filled, width * length)
+    return Anchored(source, target, "sponge-3", corner, ground_layers, before, after, filled, width * length, air_above)
+
+
+def _varint(value: int) -> bytes:
+    out = bytearray()
+    while True:
+        byte = value & 0x7F
+        value >>= 7
+        out.append(byte | (0x80 if value else 0))
+        if not value:
+            return bytes(out)
 
 
 def _varints(data: bytes) -> list[int]:

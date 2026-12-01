@@ -162,7 +162,7 @@ def test_the_anchor_moves_to_the_chosen_corner(tmp_path: Path, corner: str, grou
     result = structures.anchor(source, tmp_path / "out", corner, ground)
     assert result.to_json() == {
         "source": str(source), "output": str(tmp_path / "out" / "statue.schem"), "format": "sponge-3",
-        "corner": corner, "ground_layers": ground,
+        "corner": corner, "ground_layers": ground, "air_above": 0,
         "offset": {"before": [1, -2, 3], "after": offset},
         "bottom_layer": {"filled": 6, "of": 6},
     }
@@ -206,3 +206,33 @@ def test_cli_anchor_defaults_to_the_north_east_corner(capsys: pytest.CaptureFixt
     source = sized(tmp_path / "statue.schem", [GROUND, STATUE], width=3, length=2, offset=[1, -2, 3])
     code, out, err = invoke(capsys, "structure", "anchor", str(source), "--output", str(tmp_path / "a"), "--ground", "1", "--json")
     assert (code, json.loads(out)["corner"], json.loads(out)["offset"]["after"]) == (EXIT_OK, "north-east", [-2, -1, 0])
+
+
+def test_air_above_adds_clear_layers_on_top(tmp_path: Path) -> None:
+    source = sized(tmp_path / "statue.schem", [GROUND, STATUE], width=3, length=2, offset=[1, -2, 3])
+    result = structures.anchor(source, tmp_path / "out", "north-east", 1, air_above=2)
+    copy = read(result.output)["Schematic"]
+    names = {int(t.value): n for n, t in copy["Blocks"]["Palette"].items()}
+    data = structures._varints(bytes(copy["Blocks"]["Data"].value))
+    assert (copy["Height"].value, len(data), result.to_json()["air_above"]) == (4, 24, 2)
+    assert [names[i] for i in data[:12]] == GROUND + STATUE, "the build itself is unchanged"
+    assert {names[i] for i in data[12:]} == {"minecraft:air"}
+    assert list(copy["Offset"].value) == [-2, -1, 0], "the anchor is measured from the bottom, so it doesn't move"
+
+
+def test_air_above_adds_air_to_a_palette_without_it(tmp_path: Path) -> None:
+    source = sized(tmp_path / "solid.schem", [GROUND], width=3, length=2, offset=[0, 0, 0])
+    copy = read(structures.anchor(source, tmp_path / "out", "north-east", 0, air_above=1).output)["Schematic"]
+    palette = {n: int(t.value) for n, t in copy["Blocks"]["Palette"].items()}
+    assert palette == {"minecraft:grass_block": 0, "minecraft:air": 1}
+    assert structures._varints(bytes(copy["Blocks"]["Data"].value)) == [0] * 6 + [1] * 6
+
+
+def test_varints_round_trip_beyond_one_byte() -> None:
+    assert structures._varints(b"".join(structures._varint(n) for n in (0, 127, 128, 300, 16384))) == [0, 127, 128, 300, 16384]
+
+
+def test_cli_reports_the_air_added(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    source = sized(tmp_path / "statue.schem", [GROUND, STATUE], width=3, length=2, offset=[1, -2, 3])
+    code, _, err = invoke(capsys, "structure", "anchor", str(source), "--output", str(tmp_path / "a"), "--ground", "1", "--air-above", "1")
+    assert (code, err.splitlines()[-1]) == (EXIT_OK, "  air above  1 layer added")

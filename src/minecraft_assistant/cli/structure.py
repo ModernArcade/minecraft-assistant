@@ -96,11 +96,13 @@ FLAGS
   --output <dir>      Write the copy into this folder, under the same file name
   --corner <corner>   north-east (default), north-west, south-west, or south-east
   --ground <layers>   How many layers at the bottom are ground, or 0
+  --air-above <n>     Add this many layers of air on top, to clear the space above it when pasted
   --json              Print the result as JSON
   -h, --help          Show help for this command
 
 EXAMPLES
   $ minecraft-assistant structure anchor ~/minecraft-worlds/structures/gazebo.schem --output ~/anchored --ground 1
+  $ minecraft-assistant structure anchor ~/minecraft-worlds/structures/gazebo.schem --output ~/anchored --ground 1 --air-above 1
   $ minecraft-assistant structure anchor ~/minecraft-worlds/structures/statue.schem --output ~/anchored --corner south-east --ground 0 --json
 
 NOTES
@@ -123,12 +125,13 @@ EXIT CODES
 @click.option("--output", "output", required=True, metavar="<dir>", type=click.Path(path_type=Path))
 @click.option("--corner", default="north-east", type=click.Choice(structures.CORNERS), metavar="<corner>")
 @click.option("--ground", "ground", required=True, type=click.IntRange(min=0), metavar="<layers>")
+@click.option("--air-above", "air_above", default=0, type=click.IntRange(0, 16), metavar="<n>")
 @json_option
-def anchor_command(schematic: Path, output: Path, corner: str, ground: int, as_json: bool) -> None:
+def anchor_command(schematic: Path, output: Path, corner: str, ground: int, air_above: int, as_json: bool) -> None:
     if not schematic.is_file():
         raise Refusal("No such schematic", [str(schematic)], code=EXIT_CANNOT_RUN)
     try:
-        result = structures.anchor(schematic.resolve(), output.resolve(), corner, ground)
+        result = structures.anchor(schematic.resolve(), output.resolve(), corner, ground, air_above)
     except structures.NotAStructure as error:
         raise Refusal("Can't anchor this schematic", [f"{schematic}: {error}"], code=EXIT_CANNOT_RUN) from error
     except FileExistsError as error:
@@ -148,6 +151,7 @@ def anchor_command(schematic: Path, output: Path, corner: str, ground: int, as_j
         ("to", str(result.output)),
         ("corner", f"{corner}, {layers}"),
         ("bottom", f"{result.filled:,} of {result.of:,} blocks filled"),
+        *([("air above", f"{air_above} layer{'s' if air_above > 1 else ''} added")] if air_above else []),
     ])
     if not ground and result.filled == result.of:
         lines.append("warning: the bottom layer is full; if it's ground, use --ground 1 or more")

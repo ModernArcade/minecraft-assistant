@@ -119,7 +119,7 @@ its **Upstream** links for WorldEdit releases newer than its **Checked** date
   shows which way they face), and whether the build includes ground under it, and how many
   layers. `structure anchor` reports how full the bottom layer is: a full one
   is usually ground, so ask about it, and if it warns, take that up with the
-  user. Then `minecraft-assistant structure anchor <schematic> --output <folder> --ground <layers>`, adding `--corner <corner>` for any corner but north-east.
+  user. Then `minecraft-assistant structure anchor <schematic> --output <folder> --ground <layers> --air-above 1`, adding `--corner <corner>` for any corner but north-east. The layer of air clears whatever is above the build when it's pasted; leave it out only if the user wants to keep what's there.
   With ground, they stand on the corner's ground block to paste, using plain
   `//paste` so the build's ground replaces theirs; without, they stand at the
   corner.

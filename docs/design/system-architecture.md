@@ -1320,7 +1320,7 @@ server, including the workbench, sets it.
 
 ### Structure anchoring
 
-`structure anchor <schematic> --output <dir> --ground <layers> [--corner <corner>]` writes a copy whose anchor, where you stand to paste, is a corner of the build: `north-east` unless `--corner` names another. The anchor is what the format calls `Offset` and WorldEdit the clipboard's origin; `//copy` sets it wherever the player happens to stand. With `--ground` layers of ground at the bottom, the player stands on that corner's ground block and the build's ground replaces theirs (`Offset` y is minus the layers); with none, they stand at the corner and the build sits on the ground (`Offset` y is 0). North is -z, west is -x. Only Sponge v3 is anchored, because older versions store the anchor in two fields whose combination isn't certain. The report counts the bottom layer's non-air blocks and warns when `--ground 0` meets a full bottom layer. The output was signed off by the owner (ADR-0016).
+`structure anchor <schematic> --output <dir> --ground <layers> [--corner <corner>] [--air-above <n>]` writes a copy whose anchor, where you stand to paste, is a corner of the build: `north-east` unless `--corner` names another. The anchor is what the format calls `Offset` and WorldEdit the clipboard's origin; `//copy` sets it wherever the player happens to stand. With `--ground` layers of ground at the bottom, the player stands on that corner's ground block and the build's ground replaces theirs (`Offset` y is minus the layers); with none, they stand at the corner and the build sits on the ground (`Offset` y is 0). North is -z, west is -x. `--air-above` adds that many layers of air on top (0 to 16), which a plain `//paste` uses to clear the space above the build, such as overhanging leaves; air is added to the palette if missing, and the anchor doesn't move, since it is measured from the bottom. Only Sponge v3 is anchored, because older versions store the anchor in two fields whose combination isn't certain. The report counts the bottom layer's non-air blocks and warns when `--ground 0` meets a full bottom layer. The output was signed off by the owner (ADR-0016).
 
 ```json
 // structure anchor --json
@@ -1330,12 +1330,14 @@ server, including the workbench, sets it.
   "format": "sponge-3",
   "corner": "north-west",
   "ground_layers": 1,
+  "air_above": 1,
   "offset": { "before": [2, -2, -3], "after": [0, -1, 0] },
   "bottom_layer": { "filled": 25, "of": 25 }
 }
 ```
 
 - `offset`: the stored anchor, before and after. It is relative to the build, so it reveals nothing about the world.
+- `air_above`: layers of air added on top; 0 when none.
 - `bottom_layer`: how many blocks of the bottom layer aren't air, out of how many.
 
 A structure copy has no record of its own. The edit is made by hand in game,
