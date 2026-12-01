@@ -3,6 +3,8 @@ name = "minecraft-assistant"
 version = "0.1.0"
 description = "Knowledge base, management toolkit, and Agent Skills for Minecraft environments."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
     "click>=8.2,<9",

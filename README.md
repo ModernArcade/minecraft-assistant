@@ -85,6 +85,10 @@ Then start Claude Code in your worlds repository and ask for what you want, such
 
 The skills follow the open [Agent Skills](https://agentskills.io) format, so other agents may be able to use the folders in `skills/` directly. Only Claude Code has been tested.
 
+## License
+
+[MIT](LICENSE). External tools the assistant downloads and runs, such as Chunker, MCA Selector, WorldEdit and Minecraft itself, keep their own licenses.
+
 ## Contributing
 
 Maintainers and contributors: see [docs/development.md](docs/development.md).
