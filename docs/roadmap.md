@@ -183,6 +183,7 @@ The previous MVP plan ([ADR-0004](decisions/archived/ADR-0004-thin-mvp.md), supe
 
 ### Later extensions
 
+- Pictures of builds, made automatically: render a saved structure to an image, such as an isometric or top-down view, for READMEs, catalogs and the starter repository, without anyone taking screenshots in game. To look into: render the schematic directly, or photograph a paste on a disposable server.
 - A ready-to-play Prism instance for each workbench session: a zip Prism imports, with the world's Minecraft version, WorldEdit CUI, and the workbench's address set to join on launch, so joining is import, then Play. See [Prism Launcher](../knowledge/prism-launcher.md).
 - Workbench for modded worlds: the world's own loader and mods plus WorldEdit, using the server definitions and mod lists from S1 and S2.
 - Resetting `WasModded` (and the server brands) in a world copy, after a workbench or on request. The design is undecided: part of the workbench, or its own command.
