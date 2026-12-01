@@ -31,7 +31,7 @@ The Claude Code skills guide you through each of these, including the parts you 
 ### Install the command
 
 ```bash
-uv tool install git+https://github.com/<owner>/minecraft-assistant
+uv tool install git+https://github.com/ModernArcade/minecraft-assistant
 minecraft-assistant --help
 ```
 
@@ -68,14 +68,14 @@ Choose where the skills should be available.
 **Everywhere** you use Claude Code:
 
 ```bash
-claude plugin install minecraft-assistant --marketplace <owner>/minecraft-assistant
+claude plugin install minecraft-assistant --marketplace ModernArcade/minecraft-assistant
 ```
 
 **Only in one folder**, such as your worlds repository, so the skills appear only when you work there. Run these inside that folder:
 
 ```bash
 cd ~/minecraft-worlds
-claude plugin marketplace add <owner>/minecraft-assistant --scope project
+claude plugin marketplace add ModernArcade/minecraft-assistant --scope project
 claude plugin install minecraft-assistant@minecraft-assistant --scope project
 ```
 

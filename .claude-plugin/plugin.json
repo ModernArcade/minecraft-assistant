@@ -5,5 +5,7 @@
   "author": {
     "name": "minecraft-assistant maintainers"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "homepage": "https://github.com/ModernArcade/minecraft-assistant",
+  "repository": "https://github.com/ModernArcade/minecraft-assistant"
 }

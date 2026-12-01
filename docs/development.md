@@ -9,7 +9,7 @@ You need [uv](https://docs.astral.sh/uv/), [Docker](https://docs.docker.com/get-
 for the live tests, and [Claude Code](https://code.claude.com/) to work on the skills.
 
 ```bash
-git clone https://github.com/<owner>/minecraft-assistant
+git clone https://github.com/ModernArcade/minecraft-assistant
 cd minecraft-assistant
 uv sync
 uv run minecraft-assistant --help
@@ -72,7 +72,7 @@ This repository is a Claude Code plugin and its own marketplace:
   `skills/`, and the plugin root is the repository root, so the `knowledge/`
   and `docs/` pages that skills link to are included.
 - `.claude-plugin/marketplace.json` lists the plugin, so users can install
-  from `<owner>/minecraft-assistant` directly.
+  from `ModernArcade/minecraft-assistant` directly.
 
 Check both before releasing:
 

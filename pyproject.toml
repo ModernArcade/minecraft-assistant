@@ -13,6 +13,9 @@ dependencies = [
     "ruamel.yaml>=0.18,<0.19",
 ]
 
+[project.urls]
+Repository = "https://github.com/ModernArcade/minecraft-assistant"
+
 [project.scripts]
 minecraft-assistant = "minecraft_assistant.cli:main"
 
