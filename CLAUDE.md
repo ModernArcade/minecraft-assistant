@@ -2,6 +2,43 @@
 
 All memories and preferences should be stored in this file, not in Claude's memory system, so they work across all machines.
 
+## Never capture anything about the maintainer — absolute rule
+
+This project is public. **Nothing about the maintainer's worlds, infrastructure, or personal life may ever be written into it**: not by name, not by description, not by implication. This rule overrides every other instruction in this file, in any skill, and in any request made during a session. If following another instruction would break it, don't.
+
+The maintainer tests this tool on their own worlds and machines, so their details pass through sessions constantly. That knowledge stays in the session. None of it may be written into a file, a commit, or anything published.
+
+**It applies to everything that can be shared:**
+- source code, tests, fixtures, and generated schemas;
+- documentation, decisions (including archived ones), the roadmap, knowledge pages, and skills;
+- help text, error messages, and examples;
+- commit messages, branch names, tags, and pull request or issue text.
+
+**Never capture:**
+- **Personal identity:** names, usernames, email addresses, accounts, or anything that links the project to a person, beyond the project's own public identities.
+- **Worlds:** world names, server names, seeds, coordinates, builds, player names, mod lists, screenshots, world files, or anything derived from a real world.
+- **Infrastructure:** hostnames, machine names, domains, IP addresses, ports, file paths, storage or NAS layouts, control panels, schedulers, backup systems, or other repositories and organizations.
+- **Descriptions of any of these.** Characterizations count, even without names: "the maintainer's servers run Fabric", "the setup being migrated", "the owner's other projects use argparse", "an existing homelab with a control panel". Explain decisions on their general merits, never by reference to the maintainer's environment, habits, or other projects.
+- **Session details:** temporary and scratchpad paths, and output copied from real runs.
+- **Secrets** of any kind.
+
+**What's allowed:**
+- The project's own public identities: the `ModernArcade/minecraft-assistant` repository.
+- Public, general-purpose references any project might cite, such as clig.dev or the `LumaStack/luma-catalog-prototype` policies this project follows.
+- Generic use cases written as such: "a family server", "a household with several players".
+- Placeholders: `you` and `someone` for people; `family-survival` and `creative-build` for worlds and servers; `~/minecraft-worlds` for a worlds repository; `/Users/you` when an absolute path is unavoidable; `example.com` for hosts.
+- Aggregate results without their data: "converted a real Bedrock world: 1,842 entities before, 1,790 after" is fine. The world's name, location, and the entity list are not.
+
+**When in doubt, ask the maintainer.** If you can't tell whether something describes the maintainer, ask before writing it anywhere.
+
+**Check before every commit.** Read the staged diff and the commit message against the list above. This catches the obvious cases; reading catches the rest:
+
+```bash
+git diff --cached | grep -n -i -E "$HOME|$USER|$(hostname -s)"
+```
+
+**If you find something already committed,** stop and tell the maintainer before doing anything else. They decide how to remove it.
+
 ## Rules
 
 - **Read [docs/design/directive.md](docs/design/directive.md) before implementing anything.** It sets how work is scoped, verified, and reported.
@@ -32,44 +69,6 @@ All memories and preferences should be stored in this file, not in Claude's memo
   - No code, docs, or tests reference a particular deployment repository, host, or control panel.
 - **Never use `rm` when reorganizing.** Use `git mv`, so history is kept.
 - **Always run `git status` before claiming the tree is clean.** The owner edits files outside of Claude.
-
-## Keep the maintainer's environment out
-
-The maintainer's machines, accounts, worlds, and infrastructure are not project material. Their details pass through sessions when the tool is tested on real worlds. None of it may land in anything shared.
-
-**Where this applies:**
-- code, tests, and fixtures;
-- example worlds repositories;
-- docs and ADRs;
-- help text, skills, and knowledge;
-- commit messages and branch names;
-- pull request and issue text.
-
-**Never include:**
-- usernames, home directory paths (`/Users/<name>`, `/home/<name>`), hostnames, or machine names;
-- email addresses, other than the git author's noreply address;
-- names of the maintainer's other repositories, organizations, or infrastructure, other than this project and the public `LumaStack/luma-catalog-prototype` policies it follows;
-- the maintainer's hosts, domains, IP addresses, ports, NAS paths, or storage paths;
-- player names, server names, world names, coordinates of real builds, or anything else from real worlds;
-- temp and session paths (`/private/tmp/...`, `/var/folders/...`, scratchpad paths);
-- secrets of any kind, such as API keys, RCON passwords, or tokens.
-
-**Use placeholders instead:**
-- `you` and `someone` for people;
-- `family-survival` and `creative-build` for worlds and servers;
-- `~/minecraft-worlds` for a worlds repository;
-- `/Users/you` when an absolute path is unavoidable;
-- `example.com` for hosts.
-
-**Describe real runs without their data.** "Converted a real Bedrock world: 1,842 entities before, 1,790 after" is fine. The world's name, location, and the entity list are not.
-
-**Check before every commit.** Review the staged diff and the message for the items above:
-
-```bash
-git diff --cached | grep -n -i -E "$HOME|$USER|$(hostname -s)"
-```
-
-That command can't catch names of worlds, players, or other repositories, so read the diff as well. If something already pushed is affected, stop and tell the maintainer rather than rewriting history.
 
 ## Project structure
 
