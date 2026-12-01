@@ -57,6 +57,9 @@ class Settings(BaseModel):
     conversions_dir: str | None = Field(
         default=None, description="Where converted worlds go without --output; defaults to conversions/ in the tool's data folder"
     )
+    max_forced_chunks: int = Field(
+        default=256, ge=1, description="Most chunks world simulate keeps loaded at once"
+    )
     trim: TrimSettings = Field(default_factory=TrimSettings)
 
     def path(self, value: str | None) -> Path | None:

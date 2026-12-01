@@ -64,6 +64,18 @@ fireballs. When the End's chunk count drops after a conversion,
 chunk held anything: void chunks list only `Version`, `FinalizedState` and
 `Checksums` records.
 
+## Mobs in chunks Bedrock hasn't built
+
+Bedrock can keep mobs in chunks it hasn't built yet: pets that followed a
+player through a portal, or mobs at the edge of explored land. Both
+converters skip those chunks, so the mobs are lost even though Bedrock would
+load them. `world entities compare` marks such losses `(chunk not built)`.
+`world simulate` on the Bedrock world fixes it before converting: it runs a
+copy on a Bedrock server of the world's own version with those chunks kept
+loaded, Bedrock builds them, and the mobs come with them. In a test, a tamed
+cat in an unbuilt Nether chunk walked into the next chunk once it was built,
+stayed tamed, and survived converting the simulated copy with je2be.
+
 ## Problems both converters share
 
 **Torch items stored as `wall_torch`.** Older Bedrock worlds (seen in 1.19

@@ -38,6 +38,7 @@ class Level:
     version: str | None
     storage_version: int
     last_played_s: int | None
+    version_parts: tuple[int, ...] = ()  # all of lastOpenedWithVersion, such as (1, 20, 51, 1, 0)
 
 
 def read_level(world: Path) -> Level:
@@ -46,12 +47,14 @@ def read_level(world: Path) -> Level:
     root = NBTFile(io.BytesIO(raw[HEADER.size : HEADER.size + length]), little_endian=True)
     name = root["LevelName"].value if "LevelName" in root else None
     version = None
+    parts: list[int] = []
     if "lastOpenedWithVersion" in root:
         parts = [tag.value for tag in root["lastOpenedWithVersion"].value]
         version = ".".join(str(part) for part in parts[:3])
     last_played = root["LastPlayed"].value if "LastPlayed" in root else None
     return Level(
-        name=name, version=version, storage_version=storage_version, last_played_s=last_played
+        name=name, version=version, storage_version=storage_version, last_played_s=last_played,
+        version_parts=tuple(parts),
     )
 
 

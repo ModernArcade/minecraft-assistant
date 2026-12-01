@@ -58,6 +58,7 @@ date, read what changed and tell the user how it affects these steps
 | Replace the obvious ones, in a copy | `minecraft-assistant world items fix <path> --output <dir>` |
 | What's stored around a spot (holes, odd chunks) | `minecraft-assistant world chunks <path> --at <x> <z>` |
 | Settings, and where each comes from | `minecraft-assistant config show` |
+| Run a copy with nobody playing: save stranded mobs, or see what the game removes | `minecraft-assistant world simulate <path>` |
 | Which mobs survived a conversion | `minecraft-assistant world entities compare <source> <converted>` |
 
 Add `--json` when you need to read results programmatically.
@@ -81,12 +82,19 @@ Add `--json` when you need to read results programmatically.
    Bedrock 1.21 or earlier and Java 1.21.10 or newer is acceptable, and
    follow [converting by hand with je2be](../../knowledge/world-conversion.md#converting-by-hand-with-je2be-when-mobs-matter),
    including its checks, and compare its mobs as in step 7.
-4. **Prepare.**
+4. **Save stranded mobs, if the user wants.** Named or tamed mobs in chunks
+   Bedrock hasn't built are skipped by every converter.
+   `minecraft-assistant world simulate <world>` runs a copy on a Bedrock
+   server with nobody playing, which builds those chunks, and lists the
+   mobs it watched. Ask first: it takes a few minutes. If it says there's
+   nothing to keep loaded, no mobs are stranded. Otherwise convert the
+   simulated copy it wrote, named mobs being the reason to bother.
+5. **Prepare.**
    - Stop the Bedrock server.
    - Have players move inventory and ender-chest items into ordinary chests.
      Chests convert; player data may not.
    - Note the coordinates of important builds for the later review.
-5. **Choose the Java version.** Use the version of the server the world will
+6. **Choose the Java version.** Use the version of the server the world will
    run on. A world can later be upgraded to a newer version, but never
    downgraded.
    - **The two editions number versions differently.** Bedrock 1.26.x is the
@@ -96,7 +104,7 @@ Add `--json` when you need to read results programmatically.
      a good reason to choose older; `world convert` then warns that newer
      blocks, items, and biomes will be replaced or dropped. Make sure the user
      understands that before continuing.
-6. **Convert.** A verified snapshot of the original is taken first, into
+7. **Convert.** A verified snapshot of the original is taken first, into
    `snapshots_dir`; the converted world goes into `conversions_dir` unless
    you give `--output` (`config show` lists both). The first time, tell the
    user where snapshots go, and suggest pointing `snapshots_dir` at another
@@ -104,7 +112,7 @@ Add `--json` when you need to read results programmatically.
    survive that disk failing. Use `--id` to record the result, linked to its
    source, when the source is recorded; recording needs `--output` inside the
    storage folder.
-7. **Read the result.** All six checks must pass. A failed check means the
+8. **Read the result.** All six checks must pass. A failed check means the
    world must not be used; show the user the messages.
    - `empty chunks removed` counts the holes Chunker left, which were removed
      so Minecraft generates them
@@ -141,8 +149,11 @@ Add `--json` when you need to read results programmatically.
    - **Before calling an unexplained loss a converter's bug, check whether
      the game would have removed it anyway:** a wandering trader's llamas,
      mobs the target Java version doesn't have, and anything else that
-     despawns. Say which losses are which.
-8. **Review the result without playing, first.** Answer questions about the
+     despawns. Say which losses are which. When it matters, offer
+     `world simulate <source> --at <x> <z>` on the Bedrock world, which shows
+     what the game removes on its own there. Ask first: it takes a few
+     minutes. Only one at a time.
+9. **Review the result without playing, first.** Answer questions about the
    world from its files: `world entities compare`, `world items check` and
    `world chunks` cover mobs, items and holes. Ask the user to play only as a
    last resort, when those can't answer the question, and say what to look

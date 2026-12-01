@@ -38,6 +38,7 @@ def test_defaults_when_there_is_no_file(capsys: pytest.CaptureFixture[str], tmp_
         "minecraft_eula              not set",
         "minecraft_player            not set",
         f"schematics_dir              {'structures/ in the worlds repository'.ljust(width)}  default",
+        f"max_forced_chunks           {'256'.ljust(width)}  default",
         f"trim.min_inhabited_minutes  {'5'.ljust(width)}  default",
         f"trim.buffer_blocks          {'32'.ljust(width)}  default",
     ]
@@ -68,6 +69,7 @@ def test_json_names_where_each_value_comes_from(
             "minecraft_eula": {"value": "accepted", "source": "file"},
             "minecraft_player": {"value": None, "source": "unset"},
             "schematics_dir": {"value": None, "source": "default", "note": "structures/ in the worlds repository"},
+            "max_forced_chunks": {"value": 256, "source": "default"},
             "trim.min_inhabited_minutes": {"value": 5, "source": "default"},
             "trim.buffer_blocks": {"value": 8, "source": "file"},
         },

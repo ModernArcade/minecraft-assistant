@@ -82,5 +82,6 @@ Every operation works on copies; your worlds are only ever read. Run any command
 | Find items Java would delete, and fix them | `minecraft-assistant world items check <path>` |
 | Trim a Java world | `minecraft-assistant world trim plan <path> --output <dir>` |
 | Copy a building between Java worlds | `minecraft-assistant world workbench start <path> --output <dir>` |
+| Save mobs stranded in chunks Bedrock hasn't built, before converting | `minecraft-assistant world simulate <path>` |
 | See which mobs survived a conversion | `minecraft-assistant world entities compare <source> <converted>` |
 | See what's stored around a spot, to explain holes | `minecraft-assistant world chunks <path> --at <x> <z>` |

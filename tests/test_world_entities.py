@@ -79,7 +79,9 @@ def test_java_entities_include_riders_names_and_tamed_state(tmp_path: Path) -> N
     villager = java_mob("minecraft:villager", (4, 64, 4), CustomName=TAG_String('{"text":"Farmer Joe"}'))
     world = java_with(tmp_path / "j", [
         java_mob("minecraft:oak_boat", (4, 63, 4), riders=[villager]),
-        java_mob("minecraft:wolf", (120, 64, -40), CustomName=TAG_Compound({"text": TAG_String("Biscuit")}), Owner=TAG_Int_Array([1, 2, 3, 4])),
+        java_mob("minecraft:wolf", (120, 64, -40), CustomName=TAG_Compound({"text": TAG_String("Biscuit")}), Owner=TAG_Int_Array([1, 2, 3, 4]),
+                 Sitting=TAG_Byte(0)),
+        java_mob("minecraft:arrow", (1, 64, 1), Owner=TAG_Int_Array([1, 2, 3, 4])),
         java_mob("minecraft:horse", (0, 64, 0), CustomName=TAG_String("Plain"), Tame=TAG_Byte(1)),
         java_mob("minecraft:cow", (8, 64, 8), Tame=TAG_Byte(0)),
     ])
@@ -87,6 +89,7 @@ def test_java_entities_include_riders_names_and_tamed_state(tmp_path: Path) -> N
         ("minecraft:oak_boat", None, False),
         ("minecraft:villager", "Farmer Joe", False),
         ("minecraft:wolf", "Biscuit", True),
+        ("minecraft:arrow", None, False),
         ("minecraft:horse", "Plain", True),
         ("minecraft:cow", None, False),
     ]

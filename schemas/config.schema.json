@@ -39,6 +39,13 @@
       "description": "Where converted worlds go without --output; defaults to conversions/ in the tool's data folder",
       "title": "Conversions Dir"
     },
+    "max_forced_chunks": {
+      "default": 256,
+      "description": "Most chunks world simulate keeps loaded at once",
+      "minimum": 1,
+      "title": "Max Forced Chunks",
+      "type": "integer"
+    },
     "minecraft_eula": {
       "anyOf": [
         {

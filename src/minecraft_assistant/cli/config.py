@@ -104,6 +104,9 @@ def resolve(config: settings_file.Settings, env: Mapping[str, str]) -> list[Reso
         found.append(Resolved("schematics_dir", _path(config.schematics_dir), "file"))
     else:
         found.append(Resolved("schematics_dir", None, "default", "structures/ in the worlds repository"))
+    found.append(Resolved(
+        "max_forced_chunks", config.max_forced_chunks, "file" if "max_forced_chunks" in config.model_fields_set else "default"
+    ))
     trim_set = config.trim.model_fields_set
     for field in ("min_inhabited_minutes", "buffer_blocks"):
         found.append(Resolved(f"trim.{field}", getattr(config.trim, field), "file" if field in trim_set else "default"))

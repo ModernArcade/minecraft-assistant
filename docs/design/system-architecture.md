@@ -559,6 +559,7 @@ schematics_dir: ~/minecraft/schematics  # shared WorldEdit schematics; default s
 scratch_dir: ~/scratch/minecraft-assistant  # disposable work kept until you delete it; default scratch/ in the tool's cache
 snapshots_dir: /Volumes/backup/snapshots     # flag --snapshot-dir, or --output on world snapshot; default snapshots/ in the tool's data folder
 conversions_dir: ~/minecraft/worlds/converted  # world convert without --output; default conversions/ in the tool's data folder
+max_forced_chunks: 256                         # most chunks world simulate keeps loaded
 
 trim:
   min_inhabited_minutes: 5            # keep chunks players spent at least this long near; 0 turns the rule off
@@ -1215,6 +1216,38 @@ entities:
 - `entities`: each id, under its Bedrock or Java name, and its group: `projectile`, `fireball`, `effect`, `stored on the mob`, or `tiny value`. The group is for reviewers; the report doesn't show it.
 
 This is a short list of Minecraft ids, kept under the directive's soft rule rather than ADR-0017's default: it changes about once a year, and an out-of-date list fails safe, since a new type is reported as unexplained.
+
+### World simulation
+
+`world simulate` runs a copy of a world on a disposable server with nobody playing, then shows what changed. The source is only read; the copy goes to `--output`, by default `<world folder>-simulated` in `scratch_dir`. The server runs the world's own version (for Bedrock, the full `lastOpenedWithVersion`, such as `1.20.51.01`); if that can't be started, it refuses and says `--allow-upgrade` runs the newest Bedrock server on the copy instead. Mob spawning is turned off, then chosen chunks are kept loaded for `--minutes` (default 3): force-loaded on Java, ticking areas on Bedrock. Then the server is stopped cleanly, so it saves.
+
+- **Which chunks:** every chunk holding a named or tamed mob; on Bedrock, only those in chunks it hasn't built, which converters skip. `--at` adds more. More than `max_forced_chunks` (setting, default 256) is refused. Bedrock allows 10 ticking areas of at most 100 chunks, so nearby chunks are grouped into rectangles within one dimension, and chunks too spread out for that are refused.
+- **What it's for:** on Bedrock, running the copy builds those chunks, and the mobs in them survive converting the copy. On either edition, it shows what the game removes on its own, such as a wandering trader's llamas, before a loss is blamed on a converter.
+- **Matching:** entities are followed by their own ids (Bedrock `UniqueID`, Java `UUID`), so a mob that walks away is still found.
+
+```json
+// world simulate --json
+{
+  "format": 1,
+  "kind": "world-simulation",
+  "source": { "path": "/Users/you/worlds/family-bedrock", "edition": "bedrock", "version": "1.20.51" },
+  "output": { "path": "/Users/you/scratch/minecraft-assistant/family-bedrock-simulated", "version": "1.20.51" },
+  "server": { "image": "itzg/minecraft-bedrock-server:2026.11.1", "minecraft_version": "1.20.51.01", "minutes": 3 },
+  "kept_loaded": [{ "dimension": "minecraft:the_nether", "x": -3, "z": 13 }],
+  "watched": [{ "name": null, "type": "minecraft:cat", "tamed": true, "dimension": "minecraft:the_nether",
+                "before": { "x": -40, "y": 70, "z": 212 }, "after": { "x": -37, "y": 70, "z": 209 } }],
+  "chunks_built": 1,
+  "gone": { "minecraft:trader_llama": 2 }
+}
+```
+
+- `kept_loaded`: every chunk the server kept loaded.
+- `watched`: each named or tamed mob in those chunks, with its block position before and after; `after` is `null` when it is gone, and names its `dimension` if the mob changed dimension.
+- `chunks_built`: Bedrock only; how many kept chunks were unbuilt before and built after.
+- `gone`: other entities in the kept chunks that disappeared, counted by type.
+- `server.image` and `server.minecraft_version`: exactly what ran.
+
+The report lists the watched mobs, up to 10, as `cat (tamed) [x y z] → [x y z]` or `→ gone`. Exit 0 when every watched mob is still there, 1 when one is gone.
 
 ### Bedrock counts
 

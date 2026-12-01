@@ -33,7 +33,7 @@ from minecraft_assistant.containers import (
     require_docker,
 )
 from minecraft_assistant import containers, modrinth, tools
-from minecraft_assistant.world import bedrock, bedrock_db, chunks, content, convert, entities, items, java, loadtest, records, selection, snapshot, trim, workbench
+from minecraft_assistant.world import bedrock, bedrock_db, chunks, content, convert, entities, items, java, loadtest, records, selection, simulate, snapshot, trim, workbench
 from minecraft_assistant.world.inspection import NotAWorld, WorldReport, detect_edition, inspect
 
 GROUP_HELP = """
@@ -56,6 +56,7 @@ COMMANDS
   items       Find items a Java world holds that its version doesn't know, and fix them
   chunks      Show what is stored in each chunk around a spot, with a map
   entities    Compare a world's entities with a converted copy's, to see what was lost
+  simulate    Run a copy of a world on a server with nobody playing, then show what changed
 
 FLAGS
   -h, --help  Show help for a command
@@ -2049,4 +2050,116 @@ def entities_compare_command(ctx: click.Context, source: Path, converted: Path, 
         heading = lost[0].upper() + lost[1:] if lost else "No named or tamed mobs were lost"
         say(heading, entities.report(changes, edition, note=note))
     if lost:
+        ctx.exit(EXIT_FAILED)
+
+
+SIMULATE_HELP = """
+Run a copy of a world on a server with nobody playing, then show what changed
+
+USAGE
+  minecraft-assistant world simulate <path> [flags]
+
+FLAGS
+  --output <dir>      Put the simulated copy in this new or empty folder
+                      (default: <world>-simulated in scratch_dir)
+  --at <x> <z>        Also keep the chunk at these block coordinates loaded; can be repeated
+  --dimension <name>  overworld, nether, or end, for --at (default overworld)
+  --minutes <n>       How long the server runs, 1 to 30 (default 3)
+  --allow-upgrade     On Bedrock, run the newest server if the world's own version can't be downloaded
+  --accept-eula       Accept the Minecraft EULA for the disposable server
+                      (or set minecraft_eula: accepted in the settings file)
+  --json              Print the result as JSON
+  -h, --help          Show help for this command
+
+EXAMPLES
+  $ minecraft-assistant world simulate ~/worlds/family-bedrock
+  $ minecraft-assistant world simulate ~/worlds/family-java --at 120 -40 --minutes 5 --json
+
+NOTES
+  By default it keeps loaded every chunk holding a named or tamed mob; on
+  Bedrock, only those in chunks Bedrock hasn't built, which converters skip.
+  Running the copy builds those chunks, so their mobs survive a conversion of
+  the copy. Mob spawning is off while it runs. Entities are followed by their
+  own ids, so a mob that walks away is still found. At most max_forced_chunks
+  chunks are kept loaded (default 256); Bedrock also allows at most 10 areas
+  of 100 chunks. The world itself is only read. It takes a few minutes.
+
+EXIT CODES
+  0 every watched mob is still there   1 one is gone   2 could not run
+"""
+
+
+@group.command("simulate", help_page=SIMULATE_HELP)
+@click.argument("path", metavar="<path>", type=click.Path(path_type=Path))
+@click.option("--output", "output", metavar="<dir>", type=click.Path(path_type=Path))
+@click.option("--at", "at", nargs=2, type=int, multiple=True, metavar="<x> <z>")
+@click.option("--dimension", type=click.Choice(sorted(chunks.DIMENSIONS)), default="overworld", metavar="<name>")
+@click.option("--minutes", type=click.IntRange(1, 30), default=3, metavar="<n>")
+@click.option("--allow-upgrade", is_flag=True)
+@click.option("--accept-eula", is_flag=True)
+@json_option
+@click.pass_context
+def simulate_command(
+    ctx: click.Context,
+    path: Path,
+    output: Path | None,
+    at: tuple[tuple[int, int], ...],
+    dimension: str,
+    minutes: int,
+    allow_upgrade: bool,
+    accept_eula: bool,
+    as_json: bool,
+) -> None:
+    try:
+        edition = detect_edition(path.resolve())
+    except NotAWorld as error:
+        raise Refusal(
+            "Not a Minecraft world",
+            [f"{error.path} {error.reason}"],
+            condition="A world folder contains level.dat, plus region/ for Java or db/ for Bedrock.",
+            code=EXIT_CANNOT_RUN,
+        ) from error
+    config = current_settings()
+    if not (accept_eula or config.minecraft_eula == "accepted"):
+        raise eula_refusal([f"{ctx.command_path} {path} --accept-eula"])
+    scratch = config.path(config.scratch_dir) or tools.cache_dir() / "scratch"
+    output = output or scratch / f"{path.resolve().name}-simulated"
+    try:
+        snapshot.check_separate(path, output)
+        target = prepare_output_dir(output)
+    except snapshot.OverlappingPaths as error:
+        raise overlap_refusal(error) from error
+    except OutputNotEmpty as error:
+        raise Refusal(
+            "Output folder is not empty",
+            [str(error.path)],
+            condition="Simulate into a new or empty folder; existing files are never overwritten.",
+            code=EXIT_CANNOT_RUN,
+        ) from error
+    try:
+        require_docker()
+    except DockerUnavailable as error:
+        raise Refusal(
+            "Docker is not available",
+            [str(error)],
+            condition="Install Docker from https://docs.docker.com/get-docker/ and start it, then run this again.",
+            code=EXIT_CANNOT_RUN,
+        ) from error
+    extra = [(chunks.DIMENSIONS[dimension], x // 16, z // 16) for x, z in at]
+    try:
+        result = simulate.run(
+            path.resolve(), edition, target, extra=extra, minutes=minutes,
+            limit=config.max_forced_chunks, allow_upgrade=allow_upgrade,
+        )
+    except simulate.CannotSimulate as error:
+        details = [*error.details, *(["server log:", *error.log_tail.splitlines()] if error.log_tail else [])]
+        raise Refusal(str(error), details, code=EXIT_CANNOT_RUN) from error
+    except (bedrock_db.UnreadableDatabase, entities.CannotCompare) as error:
+        raise Refusal("Can't read this world's entities", [str(error)], code=EXIT_CANNOT_RUN) from error
+    if as_json:
+        emit_json(result.to_json())
+    else:
+        heading = f"Simulated a copy for {minutes} minute{'s' if minutes > 1 else ''}, with {len(result.kept_loaded):,} chunk{'s' if len(result.kept_loaded) > 1 else ''} kept loaded"
+        say(heading, [*simulate.report(result), f"output    {target}"])
+    if result.lost:
         ctx.exit(EXIT_FAILED)

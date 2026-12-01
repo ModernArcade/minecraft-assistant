@@ -59,6 +59,7 @@ class Entity:
     tamed: bool = False
     unbuilt: bool = False  # in a chunk Bedrock hasn't built
     leashed: bool = False
+    uid: str | None = None  # Bedrock UniqueID or Java UUID, for following one entity across runs of the same world
 
 
 @dataclass(frozen=True)
@@ -183,6 +184,7 @@ def _bedrock_entity(tag: dict[str, Any], where: tuple[int, int, int], built: boo
         tamed=tag.get("IsTamed") == 1,
         unbuilt=not built,
         leashed=isinstance(tag.get("LeasherID"), int) and tag["LeasherID"] != -1,
+        uid=str(tag["UniqueID"]) if isinstance(tag.get("UniqueID"), int) else None,
     )
 
 
@@ -208,12 +210,24 @@ def _java_entity(tag: Any, dimension: str, found: list[Entity]) -> None:
             dimension=dimension,
             position=(position[0], position[1], position[2]) if len(position) >= 3 else None,
             name=_java_name(tag["CustomName"]) if "CustomName" in tag else None,
-            tamed=bool("Tame" in tag and tag["Tame"].value) or "Owner" in tag or "OwnerUUID" in tag,
+            # Horses and llamas say Tame; wolves, cats and parrots have an owner and can sit. Arrows and
+            # dropped items also store an Owner, so an owner alone doesn't mean tamed.
+            tamed=bool("Tame" in tag and tag["Tame"].value) or (("Owner" in tag or "OwnerUUID" in tag) and "Sitting" in tag),
             leashed="leash" in tag or "Leash" in tag,  # renamed in 1.21
+            uid=_java_uuid(tag),
         )
     )
     for rider in _list(tag, "Passengers"):
         _java_entity(rider, dimension, found)
+
+
+def _java_uuid(tag: Any) -> str | None:
+    """The UUID as four ints (1.16+), or as two longs in older worlds."""
+    if "UUID" in tag:
+        return "".join(f"{part & 0xFFFFFFFF:08x}" for part in tag["UUID"].value)
+    if "UUIDMost" in tag and "UUIDLeast" in tag:
+        return f"{tag['UUIDMost'].value & (2**64 - 1):016x}{tag['UUIDLeast'].value & (2**64 - 1):016x}"
+    return None
 
 
 def _java_name(tag: Any) -> str | None:
