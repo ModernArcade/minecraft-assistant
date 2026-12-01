@@ -6,6 +6,12 @@ entity of the same id within DISTANCE blocks, then to any entity within
 RENAME_DISTANCE. A match with a different id is a type change. Named mobs are matched first,
 then tamed ones, so a crowd can't take their place.
 
+Unnamed, untamed losses are acceptable when their id is in
+data/acceptable-losses.yaml: projectiles, effects and the like. That list is
+short and fails safe, since a type missing from it is reported as
+unexplained; it records the versions it was checked against, so a newer
+world says it may be out of date.
+
 Only ids, positions, custom names, tamed state and riders are read; those
 fields have been stable for years (ADR-0017). The report format is
 documented in the architecture and was signed off by the owner (ADR-0016).
@@ -13,22 +19,27 @@ documented in the architecture and was signed off by the owner (ADR-0016).
 
 from __future__ import annotations
 
+import functools
 import json
 import math
 import struct
 from collections import Counter, defaultdict
+from collections.abc import Mapping
 from dataclasses import dataclass, field
+from importlib import resources
 from pathlib import Path
 from typing import Any
 
 from pynbt import TAG_Compound
+from ruamel.yaml import YAML
 
-from minecraft_assistant.world import bedrock, bedrock_db, java
+from minecraft_assistant.world import bedrock, bedrock_db, java, loadtest
 
 DISTANCE = 2.0
 RENAME_DISTANCE = 0.5  # converters keep a renamed entity where it was; a wider gap pairs neighbours
 LIMIT = 10
 LABELS = {"minecraft:overworld": None, "minecraft:the_nether": "Nether", "minecraft:the_end": "End"}
+GROUPS = {"projectile", "fireball", "effect", "stored on the mob", "tiny value"}
 
 
 class CannotCompare(Exception):
@@ -45,6 +56,45 @@ class Entity:
     unbuilt: bool = False  # in a chunk Bedrock hasn't built
 
 
+@dataclass(frozen=True)
+class AcceptableLosses:
+    date: str
+    java: str
+    bedrock: str
+    entities: dict[str, str]  # id: group
+
+
+@functools.cache
+def acceptable_losses() -> AcceptableLosses:
+    text = resources.files("minecraft_assistant").joinpath("data/acceptable-losses.yaml").read_text(encoding="utf-8")
+    data = YAML(typ="safe").load(text)
+    checked, listed = data["checked"], data["entities"]
+    unknown = set(listed.values()) - GROUPS
+    if unknown:
+        raise ValueError(f"acceptable-losses.yaml: unknown groups {sorted(unknown)}")
+    return AcceptableLosses(str(checked["date"]), str(checked["java"]), str(checked["bedrock"]), dict(listed))
+
+
+def stale_note(*worlds: tuple[str, str | None]) -> str | None:
+    """A note when a world, given as (edition, version), is newer than the list was checked against."""
+    listed = acceptable_losses()
+    newer = []
+    for edition, version in worlds:
+        checked = listed.bedrock if edition == "bedrock" else listed.java
+        try:
+            name = f"{'Bedrock' if edition == 'bedrock' else 'Java'} {version}"
+            if version and loadtest.parse_version(version) > loadtest.parse_version(checked) and name not in newer:
+                newer.append(name)
+        except loadtest.UnsupportedVersion:
+            continue
+    if not newer:
+        return None
+    return (
+        f"the list of acceptable losses was checked against Java {listed.java} and Bedrock {listed.bedrock}; "
+        f"{' and '.join(newer)} {'are' if len(newer) > 1 else 'is'} newer, so new projectile types may show as unexplained"
+    )
+
+
 @dataclass
 class Changes:
     kept: int = 0
@@ -52,7 +102,8 @@ class Changes:
     lost_named: list[Entity] = field(default_factory=list)
     lost_tamed: list[Entity] = field(default_factory=list)
     lost_unbuilt: Counter[str] = field(default_factory=Counter)
-    lost_other: Counter[str] = field(default_factory=Counter)
+    lost_acceptable: Counter[str] = field(default_factory=Counter)
+    lost_unexplained: Counter[str] = field(default_factory=Counter)
     added: Counter[str] = field(default_factory=Counter)
 
     def to_json(self) -> dict[str, Any]:
@@ -71,7 +122,8 @@ class Changes:
                 for e in sorted(self.lost_tamed, key=lambda e: (e.id, e.dimension, _xyz(e)["x"] or 0, _xyz(e)["z"] or 0))
             ],
             "lost_unbuilt": _by_count(self.lost_unbuilt),
-            "lost_other": _by_count(self.lost_other),
+            "lost_acceptable": _by_count(self.lost_acceptable),
+            "lost_unexplained": _by_count(self.lost_unexplained),
             "added": _by_count(self.added),
         }
 
@@ -173,8 +225,13 @@ def _list(tag: Any, key: str) -> list[Any]:
 
 
 def compare(
-    source: list[Entity], output: list[Entity], distance: float = DISTANCE, rename_distance: float = RENAME_DISTANCE
+    source: list[Entity],
+    output: list[Entity],
+    distance: float = DISTANCE,
+    rename_distance: float = RENAME_DISTANCE,
+    acceptable: Mapping[str, str] | None = None,
 ) -> Changes:
+    acceptable = acceptable_losses().entities if acceptable is None else acceptable
     cells: dict[tuple[str, int, int], list[int]] = defaultdict(list)
     for m, entity in enumerate(output):
         if entity.position:
@@ -214,8 +271,10 @@ def compare(
             changes.lost_tamed.append(entity)
         elif entity.unbuilt:
             changes.lost_unbuilt[entity.id] += 1
+        elif entity.id in acceptable:
+            changes.lost_acceptable[entity.id] += 1
         else:
-            changes.lost_other[entity.id] += 1
+            changes.lost_unexplained[entity.id] += 1
     changes.added.update(entity.id for m, entity in enumerate(output) if m not in used)
     return changes
 
@@ -245,11 +304,13 @@ def lost_precious(changes: dict[str, Any]) -> str | None:
     return f"{' and '.join(p for p in parts if p)} mob{'s' if total > 1 else ''} {'were' if total > 1 else 'was'} lost"
 
 
-def report(changes: dict[str, Any], output_edition: str = "java", limit: int = LIMIT) -> list[str]:
+def report(changes: dict[str, Any], output_edition: str = "java", limit: int = LIMIT, note: str | None = None) -> list[str]:
     """Report lines for a to_json() result: totals, what was kept, then what was lost and why."""
     lost_named, lost_tamed = changes["lost_named"], changes["lost_tamed"]
-    unbuilt, other, added = changes["lost_unbuilt"], changes["lost_other"], changes["added"]
-    before = changes["kept"] + len(lost_named) + len(lost_tamed) + sum(unbuilt.values()) + sum(other.values())
+    unbuilt, acceptable, unexplained = changes["lost_unbuilt"], changes["lost_acceptable"], changes["lost_unexplained"]
+    added = changes["added"]
+    lost_by_type = sum(unbuilt.values()) + sum(acceptable.values()) + sum(unexplained.values())
+    before = changes["kept"] + len(lost_named) + len(lost_tamed) + lost_by_type
     after = changes["kept"] + sum(added.values())
     lines = [f"Entities: {before:,} → {after:,}", f"  kept: {changes['kept']:,}"]
     if changes["changed_type"]:
@@ -268,12 +329,15 @@ def report(changes: dict[str, Any], output_edition: str = "java", limit: int = L
         lines.append(f"    … {len(lost_tamed) - limit} more, see --json")
     if unbuilt:
         lines.append(f"  lost in chunks Bedrock hasn't built: {sum(unbuilt.values()):,}, none named or tamed")
-    if other:
-        lines.append(f"  lost elsewhere: {sum(other.values()):,}")
-        lines.append("    " + _joined([f"{_short(k)}{_times(n)}" for k, n in other.items()], limit))
+    for title, counts in (("lost, acceptable", acceptable), ("lost, unexplained", unexplained)):
+        if counts:
+            lines.append(f"  {title}: {sum(counts.values()):,}")
+            lines.append("    " + _joined([f"{_short(k)}{_times(n)}" for k, n in counts.items()], limit))
     if added:
         lines.append(f"  new in {'Bedrock' if output_edition == 'bedrock' else 'Java'}: {sum(added.values()):,}")
         lines.append("    " + _joined([f"{_short(k)}{_times(n)}" for k, n in added.items()], limit))
+    if note:
+        lines.append(f"  note: {note}")
     return lines
 
 

@@ -32,7 +32,7 @@ from minecraft_assistant.containers import (
     require_docker,
 )
 from minecraft_assistant import containers, modrinth, tools
-from minecraft_assistant.world import bedrock_db, chunks, content, convert, entities, items, loadtest, records, selection, snapshot, trim, workbench
+from minecraft_assistant.world import bedrock, bedrock_db, chunks, content, convert, entities, items, java, loadtest, records, selection, snapshot, trim, workbench
 from minecraft_assistant.world.inspection import NotAWorld, WorldReport, detect_edition, inspect
 
 GROUP_HELP = """
@@ -2007,7 +2007,7 @@ def entities_group() -> None:
     pass
 
 
-def world_entities_or_refuse(path: Path) -> tuple[str, list[entities.Entity]]:
+def world_entities_or_refuse(path: Path) -> tuple[str, str | None, list[entities.Entity]]:
     try:
         edition = detect_edition(path.resolve())
     except NotAWorld as error:
@@ -2017,8 +2017,9 @@ def world_entities_or_refuse(path: Path) -> tuple[str, list[entities.Entity]]:
             condition="A world folder contains level.dat, plus region/ for Java or db/ for Bedrock.",
             code=EXIT_CANNOT_RUN,
         ) from error
+    level = bedrock.read_level(path.resolve()) if edition == "bedrock" else java.read_level(path.resolve())
     try:
-        return edition, entities.read(path.resolve(), edition)
+        return edition, level.version, entities.read(path.resolve(), edition)
     except bedrock_db.UnreadableDatabase as error:
         raise Refusal("The world database can't be read", [f"{path}: {error}"], code=EXIT_CANNOT_RUN) from error
     except entities.CannotCompare as error:
@@ -2031,13 +2032,15 @@ def world_entities_or_refuse(path: Path) -> tuple[str, list[entities.Entity]]:
 @json_option
 @click.pass_context
 def entities_compare_command(ctx: click.Context, source: Path, converted: Path, as_json: bool) -> None:
-    _, before = world_entities_or_refuse(source)
-    edition, after = world_entities_or_refuse(converted)
+    source_edition, source_version, before = world_entities_or_refuse(source)
+    edition, version, after = world_entities_or_refuse(converted)
     changes = entities.compare(before, after).to_json()
     lost = entities.lost_precious(changes)
+    note = entities.stale_note((source_edition, source_version), (edition, version))
     if as_json:
         emit_json(changes)
     else:
-        say(lost[0].upper() + lost[1:] if lost else "No named or tamed mobs were lost", entities.report(changes, edition))
+        heading = lost[0].upper() + lost[1:] if lost else "No named or tamed mobs were lost"
+        say(heading, entities.report(changes, edition, note=note))
     if lost:
         ctx.exit(EXIT_FAILED)

@@ -133,7 +133,9 @@ def read_source_entities(working_copy: Path, record: ConversionRecord) -> list[e
     return found
 
 
-def compare_entities(source: list[entities.Entity], output: Path, record: ConversionRecord) -> None:
+def compare_entities(
+    source: list[entities.Entity], source_version: str | None, output: Path, output_version: str, record: ConversionRecord
+) -> None:
     try:
         changes = entities.compare(source, entities.java_entities(output)).to_json()
     except entities.CannotCompare as error:
@@ -143,6 +145,9 @@ def compare_entities(source: list[entities.Entity], output: Path, record: Conver
     lost = entities.lost_precious(changes)
     if lost:
         record.message("warning", "minecraft-assistant", f"{lost} in the conversion", check="converted")
+    note = entities.stale_note(("bedrock", source_version), ("java", output_version))
+    if note:
+        record.message("warning", "minecraft-assistant", note[0].upper() + note[1:], check="converted")
 
 
 def empty_chunks_detail(removed: dict[str, int]) -> str:
@@ -279,7 +284,7 @@ def convert(
         record.output["content_sha256"] = snapshot.fingerprint_folder(output)
     record.check("empty-chunks-removed").record("passed", empty_chunks_detail(removed))
     if source_entities is not None:
-        compare_entities(source_entities, output, record)
+        compare_entities(source_entities, source_report.version, output, minecraft_version, record)
 
     check = record.check("items-known")
     check.name = f"every item is known to Java {minecraft_version}"

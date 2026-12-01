@@ -122,7 +122,7 @@ def test_conversion_passes_and_fills_the_signed_off_record(fake_jar: Path, bedro
     assert payload["output"]["entities"] == {"minecraft:item_frame": 1}
     assert payload["entity_changes"] == {
         "kept": 0, "changed_type": [], "lost_named": [], "lost_tamed": [],
-        "lost_unbuilt": {}, "lost_other": {}, "added": {"minecraft:item_frame": 1},
+        "lost_unbuilt": {}, "lost_acceptable": {}, "lost_unexplained": {}, "added": {"minecraft:item_frame": 1},
     }
     assert payload["tool"]["output_format"] == "JAVA_1_21_1"
     assert payload["source"]["content_sha256"] == snapshot.fingerprint_folder(bedrock)
@@ -204,6 +204,15 @@ def test_lost_named_and_tamed_mobs_are_a_warning(fake_jar: Path, tmp_path: Path)
     assert {"level": "warning", "source": "minecraft-assistant", "check": "converted",
             "text": "1 named mob was lost in the conversion"} in record.messages
     assert record.result == "passed"
+
+
+def test_a_source_newer_than_the_acceptable_loss_list_is_noted(fake_jar: Path, tmp_path: Path) -> None:
+    bedrock = make_bedrock_world(tmp_path / "storage" / "b", version=(1, 26, 40, 1, 0))
+    snap = snapshot.create(bedrock, tmp_path / "snaps").archive
+    record = run_convert(bedrock, snap, tmp_path / "out", FakeChunker())
+    assert {"level": "warning", "source": "minecraft-assistant", "check": "converted",
+            "text": "The list of acceptable losses was checked against Java 1.21.11 and Bedrock 1.26.30; "
+                    "Bedrock 1.26.40 is newer, so new projectile types may show as unexplained"} in record.messages
 
 
 def test_unreadable_source_database_skips_the_comparison(fake_jar: Path, bedrock: Path, tmp_path: Path) -> None:
@@ -446,7 +455,7 @@ def test_cli_prints_entity_changes_before_the_checks(
         "    kept: 0",
         "    lost, named: 0",
         "    lost, tamed: 0",
-        "    lost elsewhere: 3",
+        "    lost, unexplained: 3",
         "      cow ×3",
         "    new in Java: 1",
         "      item_frame",

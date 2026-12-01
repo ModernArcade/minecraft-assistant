@@ -127,7 +127,8 @@ def test_compare_sorts_every_entity() -> None:
         ],
         "lost_tamed": [{"type": "minecraft:cat", "unbuilt": False, "dimension": OVERWORLD, "x": 30, "y": 64, "z": 30}],
         "lost_unbuilt": {"minecraft:sheep": 1},
-        "lost_other": {"minecraft:arrow": 1, "minecraft:pig": 1},
+        "lost_acceptable": {"minecraft:arrow": 1},
+        "lost_unexplained": {"minecraft:pig": 1},
         "added": {"minecraft:item_frame": 1, "minecraft:pig": 1},
     }
 
@@ -137,7 +138,7 @@ def test_compare_prefers_the_same_type_then_named_mobs() -> None:
     output = [mob("minecraft:cow", 0.2, 0), mob("minecraft:sheep", 0.9, 0), mob("minecraft:wolf", 10.1, 0)]
     changes = entities.compare(source, output).to_json()
     assert (changes["kept"], changes["changed_type"]) == (3, [])
-    assert changes["lost_named"] == [] and changes["lost_other"] == {"minecraft:wolf": 1}
+    assert changes["lost_named"] == [] and changes["lost_unexplained"] == {"minecraft:wolf": 1}
 
 
 def test_a_type_change_needs_the_same_spot() -> None:
@@ -146,7 +147,7 @@ def test_a_type_change_needs_the_same_spot() -> None:
     output = [mob("minecraft:item_frame", 1, 0), mob("minecraft:oak_boat", 20.4, 0)]
     changes = entities.compare(source, output).to_json()
     assert changes["changed_type"] == [{"from": "minecraft:boat", "to": "minecraft:oak_boat", "count": 1}]
-    assert (changes["lost_other"], changes["added"]) == ({"minecraft:villager_v2": 1}, {"minecraft:item_frame": 1})
+    assert (changes["lost_unexplained"], changes["added"]) == ({"minecraft:villager_v2": 1}, {"minecraft:item_frame": 1})
 
 
 def test_compare_never_matches_across_dimensions_or_unknown_positions() -> None:
@@ -155,7 +156,7 @@ def test_compare_never_matches_across_dimensions_or_unknown_positions() -> None:
         [mob("minecraft:piglin", 0, 0), Entity("minecraft:cow", OVERWORLD, None)],
     ).to_json()
     assert changes["kept"] == 0
-    assert changes["lost_other"] == {"minecraft:cow": 1, "minecraft:piglin": 1}
+    assert changes["lost_unexplained"] == {"minecraft:cow": 1, "minecraft:piglin": 1}
 
 
 def test_report_lists_named_and_tamed_mobs_first() -> None:
@@ -168,11 +169,12 @@ def test_report_lists_named_and_tamed_mobs_first() -> None:
             mob("minecraft:cow", 40, 40, unbuilt=True),
             mob("minecraft:arrow", 50, 50),
             mob("minecraft:arrow", 51, 51),
+            mob("minecraft:item", 60, 60),
         ],
         [mob("minecraft:trader_llama", 0, 0), mob("minecraft:item_frame", 5, 5)],
     ).to_json()
     assert entities.report(changes) == [
-        "Entities: 7 → 2",
+        "Entities: 8 → 2",
         "  kept: 1",
         "    changed type: llama → trader_llama",
         "  lost, named: 2",
@@ -181,8 +183,10 @@ def test_report_lists_named_and_tamed_mobs_first() -> None:
         "  lost, tamed: 1",
         "    cat [-310 64 88]",
         "  lost in chunks Bedrock hasn't built: 1, none named or tamed",
-        "  lost elsewhere: 2",
+        "  lost, acceptable: 2",
         "    arrow ×2",
+        "  lost, unexplained: 1",
+        "    item",
         "  new in Java: 1",
         "    item_frame",
     ]
@@ -239,7 +243,7 @@ def test_cli_passes_when_no_named_or_tamed_mob_is_lost(capsys: pytest.CaptureFix
     code, out, err = invoke(capsys, "world", "entities", "compare", str(world), str(world), "--json")
     assert (code, err) == (EXIT_OK, "")
     assert json.loads(out) == {"kept": 1, "changed_type": [], "lost_named": [], "lost_tamed": [],
-                               "lost_unbuilt": {}, "lost_other": {}, "added": {}}
+                               "lost_unbuilt": {}, "lost_acceptable": {}, "lost_unexplained": {}, "added": {}}
     code, _, err = invoke(capsys, "world", "entities", "compare", str(world), str(world))
     assert (code, err.splitlines()[0]) == (EXIT_OK, "No named or tamed mobs were lost")
 
@@ -259,3 +263,46 @@ def test_cli_refuses_what_it_cannot_read(capsys: pytest.CaptureFixture[str], tmp
     (broken / "db" / "CURRENT").unlink()
     code, _, err = invoke(capsys, "world", "entities", "compare", str(broken), str(world))
     assert (code, err.splitlines()) == (EXIT_CANNOT_RUN, ["The world database can't be read", f"  {broken}: no CURRENT file"])
+
+
+def test_named_or_tamed_entities_are_never_acceptable_losses() -> None:
+    changes = entities.compare(
+        [mob("minecraft:leash_knot", 0, 0), mob("minecraft:leash_knot", 9, 9, name="Knotty"), mob("minecraft:xp_orb", 20, 20, tamed=True)],
+        [],
+        acceptable={"minecraft:leash_knot": "stored on the mob", "minecraft:xp_orb": "tiny value"},
+    ).to_json()
+    assert changes["lost_acceptable"] == {"minecraft:leash_knot": 1}
+    assert [e["name"] for e in changes["lost_named"]] == ["Knotty"]
+    assert [e["type"] for e in changes["lost_tamed"]] == ["minecraft:xp_orb"]
+
+
+def test_the_acceptable_loss_list_is_well_formed() -> None:
+    listed = entities.acceptable_losses()
+    assert set(listed.entities.values()) <= entities.GROUPS
+    assert all(identifier.startswith("minecraft:") for identifier in listed.entities)
+    assert "minecraft:item" not in listed.entities, "dropped items can be someone's death drops"
+    assert "minecraft:thrown_trident" not in listed.entities, "a trident in the ground can be a player's"
+    assert {"minecraft:xp_orb", "minecraft:experience_orb"} <= listed.entities.keys(), "both editions' names"
+    assert (listed.date, listed.java, listed.bedrock) == ("2026-12-01", "1.21.11", "1.26.30")
+
+
+def test_a_newer_world_says_the_list_may_be_out_of_date() -> None:
+    assert entities.stale_note(("bedrock", "1.26.30"), ("java", "1.21.1")) is None
+    assert entities.stale_note(("bedrock", None), ("java", "26.1-pre-1")) is None
+    assert entities.stale_note(("bedrock", "1.26.40"), ("java", "1.21.11")) == (
+        "the list of acceptable losses was checked against Java 1.21.11 and Bedrock 1.26.30; "
+        "Bedrock 1.26.40 is newer, so new projectile types may show as unexplained"
+    )
+    assert entities.stale_note(("bedrock", "1.26.40"), ("java", "26.1")).endswith(  # type: ignore[union-attr]
+        "Bedrock 1.26.40 and Java 26.1 are newer, so new projectile types may show as unexplained"
+    )
+
+
+def test_cli_notes_a_world_newer_than_the_list(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    world = make_java_world(tmp_path / "j", version="26.1", data_version=4500)
+    code, _, err = invoke(capsys, "world", "entities", "compare", str(world), str(world))
+    assert code == EXIT_OK
+    assert err.splitlines()[-1] == (
+        "    note: the list of acceptable losses was checked against Java 1.21.11 and Bedrock 1.26.30; "
+        "Java 26.1 is newer, so new projectile types may show as unexplained"
+    )

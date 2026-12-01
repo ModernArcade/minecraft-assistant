@@ -1143,7 +1143,8 @@ Bedrock and Java name some entities differently (`minecraft:villager_v2`, `minec
                    "dimension": "minecraft:overworld", "x": 120, "y": 64, "z": -40 }],
   "lost_tamed": [{ "type": "minecraft:cat", "unbuilt": true, "dimension": "minecraft:the_nether", "x": -40, "y": 70, "z": 212 }],
   "lost_unbuilt": { "minecraft:villager_v2": 3, "minecraft:drowned": 4 },
-  "lost_other": { "minecraft:nautilus": 2, "minecraft:arrow": 4 },
+  "lost_acceptable": { "minecraft:arrow": 4, "minecraft:leash_knot": 2 },
+  "lost_unexplained": { "minecraft:nautilus": 2, "minecraft:item": 1 },
   "added": { "minecraft:item_frame": 31, "minecraft:glow_item_frame": 6 }
 }
 ```
@@ -1154,10 +1155,33 @@ Bedrock and Java name some entities differently (`minecraft:villager_v2`, `minec
 - `lost_tamed`: unmatched entities that are tamed but not named.
 - `unbuilt`, on each named or tamed loss: whether it was in a chunk Bedrock hasn't built. Converters skip those chunks, so this explains the loss. Always `false` for a Java source.
 - `lost_unbuilt`: other losses from chunks Bedrock hasn't built, which generate fresh mobs. Counted by type.
-- `lost_other`: every other unnamed, untamed loss, counted by type.
+- `lost_acceptable`: other losses whose type is on the [acceptable-loss list](#acceptable-losses), counted by type.
+- `lost_unexplained`: every other unnamed, untamed loss, counted by type.
 - `added`: unmatched output entities, counted by type. Item frames appear here because Bedrock stores them as blocks.
 
 The terminal report lists named mobs, then tamed ones, up to 10 each, with positions as `[x y z]`, the dimension added when it isn't the Overworld, and `(chunk not built)` after a loss from such a chunk; the other groups are counted by type, 10 types at most. Losing a named or tamed mob is a warning on `world convert`, and makes `world entities compare` exit 1.
+
+#### Acceptable losses
+
+`src/minecraft_assistant/data/acceptable-losses.yaml` lists entity types a conversion can lose without anyone missing them: projectiles and fireballs in flight, short-lived effects, leash knots (Java keeps the leash on the mob), and experience orbs. Named or tamed entities are never acceptable losses, whatever their type. Dropped items and thrown tridents are left off on purpose: they can be a player's.
+
+```yaml
+checked:
+  date: 2026-12-01
+  java: "1.21.11"
+  bedrock: "1.26.30"
+entities:
+  minecraft:arrow: projectile
+  minecraft:xp_orb: tiny value          # Bedrock name
+  minecraft:experience_orb: tiny value  # Java name
+  minecraft:leash_knot: stored on the mob
+```
+
+- `checked.java` and `checked.bedrock`: the newest versions whose entity types were reviewed. When either world compared is newer, the comparison adds a note that new projectile types may show as unexplained: a line in the `world entities compare` report, and a warning on `world convert`.
+- `checked.date`: when that review was done.
+- `entities`: each id, under its Bedrock or Java name, and its group: `projectile`, `fireball`, `effect`, `stored on the mob`, or `tiny value`. The group is for reviewers; the report doesn't show it.
+
+This is a short list of Minecraft ids, kept under the directive's soft rule rather than ADR-0017's default: it changes about once a year, and an out-of-date list fails safe, since a new type is reported as unexplained.
 
 ### Bedrock counts
 
@@ -1238,7 +1262,8 @@ A conversion record is evidence about one conversion. `world convert` makes a ve
   },
   "entity_changes": {
     "kept": 16, "changed_type": [], "lost_named": [], "lost_tamed": [],
-    "lost_unbuilt": {}, "lost_other": { "minecraft:villager_v2": 41, "minecraft:cow": 12 },
+    "lost_unbuilt": {}, "lost_acceptable": {},
+    "lost_unexplained": { "minecraft:villager_v2": 41, "minecraft:cow": 12 },
     "added": { "minecraft:item_frame": 12 }
   },
   "tool": {
