@@ -47,9 +47,21 @@ instances/<instance name>/
     mods/  config/  logs/
 ```
 
-Right-clicking an instance and choosing **Folder** opens
-`instances/<instance name>/`. `saves/` appears after the instance is
-launched once; it can also be created by hand.
+So an instance's worlds are in:
+
+| System | Saves folder |
+|---|---|
+| macOS | `~/Library/Application Support/PrismLauncher/instances/<instance>/minecraft/saves` |
+| Windows | `%APPDATA%\PrismLauncher\instances\<instance>\minecraft\saves` |
+| Linux | `~/.local/share/PrismLauncher/instances/<instance>/minecraft/saves` |
+| Linux, Flatpak | `~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/instances/<instance>/minecraft/saves` |
+
+On macOS, Finder hides `~/Library`: press **Cmd + Shift + G** in Finder and
+paste the path. On Windows, paste the path into File Explorer's address bar.
+Since Prism 12.0, instances can also live in other folders chosen in its
+settings, so when a path doesn't exist, right-click the instance and choose
+**Folder**: it opens `instances/<instance>/` wherever it is. `saves/` appears
+after the instance is launched once; it can also be created by hand.
 
 ## Opening a world
 
