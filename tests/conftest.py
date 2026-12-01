@@ -15,6 +15,7 @@ def isolate_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None
     monkeypatch.delenv(worlds.ENV_VAR, raising=False)
     monkeypatch.delenv("MINECRAFT_STORAGE", raising=False)
     monkeypatch.setenv("MINECRAFT_ASSISTANT_CONFIG", str(tmp_path / "no-config.yaml"))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
     if os.environ.get("MINECRAFT_ASSISTANT_LIVE_TESTS") != "1":
         monkeypatch.setenv("MINECRAFT_ASSISTANT_CACHE", str(tmp_path / "cache"))
     monkeypatch.chdir(tmp_path)

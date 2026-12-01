@@ -26,6 +26,19 @@
   "additionalProperties": false,
   "description": "~/.config/minecraft-assistant/config.yaml. Every setting is optional.",
   "properties": {
+    "conversions_dir": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Where converted worlds go without --output; defaults to conversions/ in the tool's data folder",
+      "title": "Conversions Dir"
+    },
     "minecraft_eula": {
       "anyOf": [
         {
@@ -84,6 +97,19 @@
       "default": null,
       "description": "Disposable work kept until you delete it; defaults to scratch/ in the tool's cache",
       "title": "Scratch Dir"
+    },
+    "snapshots_dir": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Where snapshots go; defaults to snapshots/ in the tool's data folder",
+      "title": "Snapshots Dir"
     },
     "storage": {
       "anyOf": [

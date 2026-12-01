@@ -198,7 +198,7 @@ rebuild. Rebuild only when you change the pinned commit.
 The assistant's commands provide the safety net. Give `b2j` only a working
 copy, mounted writable, because it opens the world's database:
 
-1. Snapshot the source: `minecraft-assistant world snapshot <bedrock-world> --output <dir>`.
+1. Snapshot the source: `minecraft-assistant world snapshot <bedrock-world>`.
 2. Copy it: `minecraft-assistant world copy <bedrock-world> --output <work>/source`.
 3. Convert the copy into a new, empty folder:
 

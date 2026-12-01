@@ -66,7 +66,8 @@ Protected areas need a recorded world: `minecraft-assistant world add <path> --i
    To see it on a map, open the world in MCA Selector and use Selection →
    Import selection with the dimension's `.csv` from the plan folder.
 4. Apply it to a copy:
-   `minecraft-assistant world trim apply <path> --plan <plan-folder> --output <new-folder> --snapshot-dir <dir>`.
+   `minecraft-assistant world trim apply <path> --plan <plan-folder> --output <new-folder>`.
+   It takes a verified snapshot first, into `snapshots_dir`.
    Add `--id <id>` to record the trimmed world, linked to the original.
 5. All five checks must pass. A failed check means the trimmed copy must not
    be used.
@@ -74,7 +75,7 @@ Protected areas need a recorded world: `minecraft-assistant world add <path> --i
 ## Desktop mode, done by hand in MCA Selector
 
 1. Stop the server, then
-   `minecraft-assistant world snapshot <path> --output <dir>` and
+   `minecraft-assistant world snapshot <path>` and
    `minecraft-assistant world copy <path> --output <copy>`.
 2. In MCA Selector: File → Open World, choose **the copy**, and pick the
    dimension.

@@ -51,6 +51,12 @@ class Settings(BaseModel):
     scratch_dir: str | None = Field(
         default=None, description="Disposable work kept until you delete it; defaults to scratch/ in the tool's cache"
     )
+    snapshots_dir: str | None = Field(
+        default=None, description="Where snapshots go; defaults to snapshots/ in the tool's data folder"
+    )
+    conversions_dir: str | None = Field(
+        default=None, description="Where converted worlds go without --output; defaults to conversions/ in the tool's data folder"
+    )
     trim: TrimSettings = Field(default_factory=TrimSettings)
 
     def path(self, value: str | None) -> Path | None:
@@ -69,6 +75,12 @@ def config_path(env: Mapping[str, str]) -> Path:
         return Path(env[CONFIG_ENV_VAR]).expanduser()
     base = env.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
     return Path(base) / "minecraft-assistant" / "config.yaml"
+
+
+def data_dir(env: Mapping[str, str]) -> Path:
+    """Data the user keeps, such as snapshots: $XDG_DATA_HOME/minecraft-assistant."""
+    base = env.get("XDG_DATA_HOME") or str(Path.home() / ".local" / "share")
+    return Path(base) / "minecraft-assistant"
 
 
 def load(env: Mapping[str, str] | None = None) -> Settings:

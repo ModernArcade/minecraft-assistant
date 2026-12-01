@@ -294,11 +294,20 @@ def test_cli_plan_refuses_keeping_nothing(capsys: pytest.CaptureFixture[str], mo
     assert err.splitlines()[:2] == ["Trim plan refused", "  this plan would keep nothing"]
 
 
-def test_cli_apply_requires_a_snapshot(capsys: pytest.CaptureFixture[str], wired: Path, world: Path, tmp_path: Path) -> None:
+def test_cli_apply_snapshots_into_the_default_folder(capsys: pytest.CaptureFixture[str], wired: Path, world: Path, tmp_path: Path) -> None:
     capsys.readouterr()
     cli(capsys, "world", "trim", "plan", str(world), "--output", str(tmp_path / "plan"))
     code, _, err = cli(capsys, "world", "trim", "apply", str(world), "--plan", str(tmp_path / "plan"), "--output", str(tmp_path / "o"), "--accept-eula")
-    assert code == EXIT_CANNOT_RUN and err.startswith("A verified snapshot of the world is required")
+    assert code == EXIT_OK, err
+    assert list((tmp_path / "data" / "minecraft-assistant" / "snapshots").glob("*.tar.gz"))
+
+
+def test_cli_apply_refuses_two_snapshot_sources(capsys: pytest.CaptureFixture[str], world: Path, tmp_path: Path) -> None:
+    (tmp_path / "p").mkdir()
+    (tmp_path / "p" / trim.PLAN_FILE).write_text("{}")
+    code, _, err = cli(capsys, "world", "trim", "apply", str(world), "--plan", str(tmp_path / "p"), "--output", str(tmp_path / "o"),
+                       "--accept-eula", "--snapshot", str(tmp_path / "a.tar.gz"), "--snapshot-dir", str(tmp_path / "s"))
+    assert (code, err.splitlines()[0]) == (EXIT_CANNOT_RUN, "Give --snapshot or --snapshot-dir, not both")
 
 
 def test_cli_apply_needs_a_plan(capsys: pytest.CaptureFixture[str], world: Path, tmp_path: Path) -> None:

@@ -375,10 +375,30 @@ def invoke(capsys: pytest.CaptureFixture[str], *args: str) -> tuple[int, str, st
     return code, out, err
 
 
-def test_cli_requires_a_snapshot(capsys: pytest.CaptureFixture[str], bedrock: Path, tmp_path: Path) -> None:
-    code, _, err = invoke(capsys, "world", "convert", str(bedrock), "--output", str(tmp_path / "o"), "--minecraft", "1.21.1", "--accept-eula")
-    assert code == EXIT_CANNOT_RUN
-    assert err.splitlines()[0] == "A verified snapshot of the source is required"
+def test_cli_refuses_two_snapshot_sources(capsys: pytest.CaptureFixture[str], bedrock: Path, snap: Path, tmp_path: Path) -> None:
+    code, out, err = invoke(
+        capsys, "world", "convert", str(bedrock), "--minecraft", "1.21.1", "--accept-eula",
+        "--snapshot", str(snap), "--snapshot-dir", str(tmp_path / "s"),
+    )
+    assert (code, out, err.splitlines()) == (
+        EXIT_CANNOT_RUN, "",
+        ["Give --snapshot or --snapshot-dir, not both", "  --snapshot uses an existing snapshot; --snapshot-dir makes a new one"],
+    )
+
+
+def test_cli_defaults_to_the_snapshots_and_conversions_folders(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, fake_jar: Path, bedrock: Path, tmp_path: Path
+) -> None:
+    monkeypatch.setattr("minecraft_assistant.cli.world.require_docker", lambda: None)
+    real_convert = convert.convert
+    monkeypatch.setattr(
+        convert, "convert", lambda *a, **k: real_convert(*a, **{**k, "runner": FakeChunker(), "load_test": passing_load_test})
+    )
+    code, _, err = invoke(capsys, "world", "convert", str(bedrock), "--minecraft", "1.21.1", "--accept-eula")
+    assert code == EXIT_OK, err
+    data = tmp_path / "data" / "minecraft-assistant"
+    assert f"  output    {data / 'conversions' / 'family-bedrock-java-1.21.1'}" in err.splitlines()
+    assert [p.parent for p in data.glob("snapshots/*.tar.gz")] == [data / "snapshots"]
 
 
 @pytest.mark.parametrize("version", ["26.4-pre-2", "25w14a", "1.21-rc1"])

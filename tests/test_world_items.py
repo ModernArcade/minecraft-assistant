@@ -246,14 +246,14 @@ def test_cli_check_lists_unknown_items_and_how_to_fix(capsys: pytest.CaptureFixt
     ]
     assert lines[-2:] == [
         "Fix them in a copy, after a snapshot, with:",
-        f"  minecraft-assistant world items fix {world} --output <dir> --snapshot-dir <dir>",
+        f"  minecraft-assistant world items fix {world} --output <dir>",
     ]
 
 
 def test_cli_check_quotes_a_path_with_spaces(capsys: pytest.CaptureFixture[str], tmp_path: Path, fake_registry: None) -> None:
     world = items_world(tmp_path / "my world")
     _, _, err = invoke(capsys, "world", "items", "check", str(world))
-    assert err.splitlines()[-1] == f"  minecraft-assistant world items fix '{world}' --output <dir> --snapshot-dir <dir>"
+    assert err.splitlines()[-1] == f"  minecraft-assistant world items fix '{world}' --output <dir>"
 
 
 def test_cli_check_json(capsys: pytest.CaptureFixture[str], tmp_path: Path, fake_registry: None) -> None:
@@ -279,14 +279,16 @@ def test_cli_check_explains_a_missing_registry(capsys: pytest.CaptureFixture[str
     assert (code, err.splitlines()) == (EXIT_CANNOT_RUN, ["Can't get the list of known items", "  Mojang lists no Minecraft 9.9"])
 
 
-def test_cli_fix_requires_a_snapshot(capsys: pytest.CaptureFixture[str], tmp_path: Path, fake_registry: None) -> None:
+def test_cli_fix_snapshots_into_the_default_folder(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, fake_registry: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
     world = items_world(tmp_path / "w")
+    monkeypatch.setattr("minecraft_assistant.cli.world.require_docker", lambda: None)
+    monkeypatch.setattr(loadtest, "run", lambda world, report, version, **kwargs: passing_load_test(world, report))
     code, _, err = invoke(capsys, "world", "items", "fix", str(world), "--output", str(tmp_path / "o"), "--accept-eula")
-    assert code == EXIT_CANNOT_RUN
-    assert err.splitlines()[:2] == [
-        "A verified snapshot of the world is required",
-        "  a fix only starts once the world as it is now is safely archived",
-    ]
+    assert code == EXIT_OK, err
+    snapshots = tmp_path / "data" / "minecraft-assistant" / "snapshots"
+    assert f"  snapshot  {next(snapshots.glob('*.tar.gz'))}" in err.splitlines()
 
 
 def test_cli_fix_with_nothing_to_fix(capsys: pytest.CaptureFixture[str], tmp_path: Path, fake_registry: None) -> None:

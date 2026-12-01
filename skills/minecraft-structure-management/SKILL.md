@@ -81,7 +81,7 @@ its **Upstream** links for WorldEdit releases newer than its **Checked** date
    - `minecraft-assistant world add <work-folder-b> --id <id> --parent <destination-id>`.
 7. The user decides when to swap the edited copy in for the real world.
    Suggest they keep a snapshot of the original:
-   `minecraft-assistant world snapshot <destination> --output <dir>`.
+   `minecraft-assistant world snapshot <destination>`.
 
 ## Afterwards
 

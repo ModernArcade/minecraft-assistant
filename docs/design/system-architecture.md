@@ -557,6 +557,8 @@ minecraft_eula: accepted              # instead of --accept-eula on every comman
 minecraft_player: you                 # made operator on workbench servers; flag --op
 schematics_dir: ~/minecraft/schematics  # shared WorldEdit schematics; default structures/ in the worlds repository
 scratch_dir: ~/scratch/minecraft-assistant  # disposable work kept until you delete it; default scratch/ in the tool's cache
+snapshots_dir: /Volumes/backup/snapshots     # flag --snapshot-dir, or --output on world snapshot; default snapshots/ in the tool's data folder
+conversions_dir: ~/minecraft/worlds/converted  # world convert without --output; default conversions/ in the tool's data folder
 
 trim:
   min_inhabited_minutes: 5            # keep chunks players spent at least this long near; 0 turns the rule off
@@ -566,6 +568,8 @@ trim:
 Every setting is optional. Unknown settings are rejected, so a typo can't pass silently. Everything has a default except the storage root, which is needed only to record a world's location, and EULA acceptance, which only the user can give.
 
 `tmp_dir` holds files a command deletes before it finishes. `scratch_dir` holds disposable work the user keeps until they delete it, such as test conversions, workbench copies made to try things out, and test schematics. It defaults to `scratch/` in the tool's cache (`$XDG_CACHE_HOME/minecraft-assistant`, or `MINECRAFT_ASSISTANT_CACHE`), and skills put such work there instead of asking where it goes.
+
+`snapshots_dir` and `conversions_dir` hold things the user needs to keep, so they default to the tool's data folder, `$XDG_DATA_HOME/minecraft-assistant` (normally `~/.local/share/minecraft-assistant`): not the cache, which may be cleared, and not the settings folder, which is meant for small files. Commands that take a snapshot first (`world convert`, `world trim apply`, `world items fix`) snapshot into `snapshots_dir` unless given `--snapshot-dir` or an existing `--snapshot`; giving both is refused. `world convert` without `--output` writes to `<conversions_dir>/<source folder>-java-<version>`. Recording with `--id` still needs the output inside the storage root.
 
 `minecraft-assistant config show` lists every setting the file accepts, resolved as commands resolve it (without flags, since it has none), and where each value comes from. The output was signed off by the owner (ADR-0016).
 

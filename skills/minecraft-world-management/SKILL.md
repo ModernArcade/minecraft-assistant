@@ -48,14 +48,14 @@ date, read what changed and tell the user how it affects these steps
 | Need | Command |
 |---|---|
 | What is this world? | `minecraft-assistant world inspect <path>` |
-| Archive it with checksums | `minecraft-assistant world snapshot <path> --output <dir>` |
+| Archive it with checksums | `minecraft-assistant world snapshot <path>` |
 | Check an archive | `minecraft-assistant world verify <archive>` |
 | Working copy | `minecraft-assistant world copy <path> --output <dir>` |
 | Does it load? | `minecraft-assistant world test <path>` |
 | Record it in the worlds repository | `minecraft-assistant world add <path> --id <id>` |
-| Bedrock → Java | `minecraft-assistant world convert <path> --output <dir> --minecraft <version> --snapshot-dir <dir>` |
+| Bedrock → Java | `minecraft-assistant world convert <path> --minecraft <version>` |
 | Items Java would delete | `minecraft-assistant world items check <path>` |
-| Replace the obvious ones, in a copy | `minecraft-assistant world items fix <path> --output <dir> --snapshot-dir <dir>` |
+| Replace the obvious ones, in a copy | `minecraft-assistant world items fix <path> --output <dir>` |
 | What's stored around a spot (holes, odd chunks) | `minecraft-assistant world chunks <path> --at <x> <z>` |
 | Settings, and where each comes from | `minecraft-assistant config show` |
 | Which mobs survived a conversion | `minecraft-assistant world entities compare <source> <converted>` |
@@ -96,9 +96,14 @@ Add `--json` when you need to read results programmatically.
      a good reason to choose older; `world convert` then warns that newer
      blocks, items, and biomes will be replaced or dropped. Make sure the user
      understands that before continuing.
-6. **Convert** with `--snapshot-dir`, so a verified archive of the original is
-   made first. Use `--id` to record the result, linked to its source, when
-   the source is recorded.
+6. **Convert.** A verified snapshot of the original is taken first, into
+   `snapshots_dir`; the converted world goes into `conversions_dir` unless
+   you give `--output` (`config show` lists both). The first time, tell the
+   user where snapshots go, and suggest pointing `snapshots_dir` at another
+   disk or a backed-up folder: a snapshot on the world's own disk doesn't
+   survive that disk failing. Use `--id` to record the result, linked to its
+   source, when the source is recorded; recording needs `--output` inside the
+   storage folder.
 7. **Read the result.** All six checks must pass. A failed check means the
    world must not be used; show the user the messages.
    - `empty chunks removed` counts the holes Chunker left, which were removed

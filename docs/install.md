@@ -37,7 +37,11 @@ storage: ~/minecraft/worlds           # the folder holding your world files
 minecraft_player: YourMinecraftName   # made operator on workbench servers
 minecraft_eula: accepted              # you accept https://aka.ms/MinecraftEULA
 scratch_dir: ~/scratch/minecraft-assistant  # where test runs and other disposable work go
+snapshots_dir: /Volumes/backup/minecraft-snapshots  # default ~/.local/share/minecraft-assistant/snapshots
+conversions_dir: ~/minecraft/worlds/converted       # default ~/.local/share/minecraft-assistant/conversions
 ```
+
+Snapshots go to `~/.local/share/minecraft-assistant/snapshots` unless you set `snapshots_dir`. Point it at another disk or a backed-up folder if you can: a snapshot on the same disk as your worlds won't survive that disk failing.
 
 Command-line flags always win over environment variables, which win over this file. See every setting, and where its value comes from, with `minecraft-assistant config show`.
 
@@ -72,9 +76,9 @@ Every operation works on copies; your worlds are only ever read. Run any command
 | You want to | Command |
 |---|---|
 | See what's in a world | `minecraft-assistant world inspect <path>` |
-| Back a world up, with checksums | `minecraft-assistant world snapshot <path> --output <dir>` |
+| Back a world up, with checksums | `minecraft-assistant world snapshot <path>` |
 | Check a world still loads | `minecraft-assistant world test <path>` |
-| Convert a Bedrock world to Java | `minecraft-assistant world convert <path> --output <dir> --minecraft <version> --snapshot-dir <dir>` |
+| Convert a Bedrock world to Java | `minecraft-assistant world convert <path> --minecraft <version>` |
 | Find items Java would delete, and fix them | `minecraft-assistant world items check <path>` |
 | Trim a Java world | `minecraft-assistant world trim plan <path> --output <dir>` |
 | Copy a building between Java worlds | `minecraft-assistant world workbench start <path> --output <dir>` |

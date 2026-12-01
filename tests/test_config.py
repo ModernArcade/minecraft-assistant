@@ -22,7 +22,9 @@ def test_defaults_when_there_is_no_file(capsys: pytest.CaptureFixture[str], tmp_
     code, out, err = invoke(capsys, "config", "show")
     assert (code, err) == (EXIT_OK, "")
     scratch = str(tmp_path / "cache" / "scratch")
-    width = len(scratch)
+    data = tmp_path / "data" / "minecraft-assistant"
+    snapshots, conversions = str(data / "snapshots"), str(data / "conversions")
+    width = len(conversions)
     system_tmp = "the system's temporary folder"
     assert out.splitlines() == [
         f"config file  {tmp_path / 'no-config.yaml'}  (not found: defaults apply)",
@@ -31,6 +33,8 @@ def test_defaults_when_there_is_no_file(capsys: pytest.CaptureFixture[str], tmp_
         "storage                     not set",
         f"tmp_dir                     {system_tmp.ljust(width)}  default",
         f"scratch_dir                 {scratch.ljust(width)}  default",
+        f"snapshots_dir               {snapshots.ljust(width)}  default",
+        f"conversions_dir             {conversions.ljust(width)}  default",
         "minecraft_eula              not set",
         "minecraft_player            not set",
         f"schematics_dir              {'structures/ in the worlds repository'.ljust(width)}  default",
@@ -59,6 +63,8 @@ def test_json_names_where_each_value_comes_from(
             "storage": {"value": None, "source": "unset"},
             "tmp_dir": {"value": None, "source": "default", "note": "the system's temporary folder"},
             "scratch_dir": {"value": str((tmp_path / "home" / "scratch").resolve()), "source": "file"},
+            "snapshots_dir": {"value": str(tmp_path / "data" / "minecraft-assistant" / "snapshots"), "source": "default"},
+            "conversions_dir": {"value": str(tmp_path / "data" / "minecraft-assistant" / "conversions"), "source": "default"},
             "minecraft_eula": {"value": "accepted", "source": "file"},
             "minecraft_player": {"value": None, "source": "unset"},
             "schematics_dir": {"value": None, "source": "default", "note": "structures/ in the worlds repository"},

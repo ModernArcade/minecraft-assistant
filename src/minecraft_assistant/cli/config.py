@@ -91,6 +91,8 @@ def resolve(config: settings_file.Settings, env: Mapping[str, str]) -> list[Reso
     for name, configured, default, note in (
         ("tmp_dir", config.tmp_dir, None, "the system's temporary folder"),
         ("scratch_dir", config.scratch_dir, str((tools.cache_dir() / "scratch").resolve()), None),
+        ("snapshots_dir", config.snapshots_dir, str((settings_file.data_dir(env) / "snapshots").resolve()), None),
+        ("conversions_dir", config.conversions_dir, str((settings_file.data_dir(env) / "conversions").resolve()), None),
     ):
         if configured:
             found.append(Resolved(name, _path(configured), "file"))

@@ -23,6 +23,7 @@ from minecraft_assistant.cli.output import (
     say,
 )
 from minecraft_assistant.cli.worlds import locate_or_refuse
+from minecraft_assistant import settings as settings_file
 from minecraft_assistant.paths import OutputNotEmpty, prepare_output_dir
 from minecraft_assistant import worlds as worlds_repo
 from minecraft_assistant.containers import (
@@ -99,15 +100,16 @@ SNAPSHOT_HELP = """
 Archive a world with checksums, then verify the archive
 
 USAGE
-  minecraft-assistant world snapshot <path> --output <dir> [flags]
+  minecraft-assistant world snapshot <path> [flags]
 
 FLAGS
   --output <dir>  Write the archive and its manifest into this folder
+                  (default: snapshots_dir in the settings file, then the tool's data folder)
   --json          Print the result as JSON
   -h, --help      Show help for this command
 
 EXAMPLES
-  $ minecraft-assistant world snapshot ~/worlds/family-survival --output ~/snapshots
+  $ minecraft-assistant world snapshot ~/worlds/family-survival
   $ minecraft-assistant world snapshot ~/worlds/family-survival --output ~/snapshots --json
 
 NOTES
@@ -227,15 +229,16 @@ CONVERT_HELP = """
 Convert a Bedrock world to Java, then check it loads
 
 USAGE
-  minecraft-assistant world convert <path> --output <dir> --minecraft <version> --accept-eula [flags]
+  minecraft-assistant world convert <path> --minecraft <version> [flags]
 
 FLAGS
   --output <dir>         Write the Java world into this new or empty folder
+                         (default: <source>-java-<version> in conversions_dir)
   --minecraft <version>  Convert to this Java version, such as 1.21.1
   --accept-eula          Accept the Minecraft EULA for the load test's disposable server
                          (or set minecraft_eula: accepted in the settings file)
   --snapshot <archive>   Use this verified snapshot of the world as it is now
-  --snapshot-dir <dir>   Snapshot the world into this folder first
+  --snapshot-dir <dir>   Snapshot the world into this folder first (default: snapshots_dir)
   --id <id>              Record the converted world under this id, linked to its source
   --name <name>          Give the recorded world a display name
   --storage <path>       Use this storage root instead of MINECRAFT_STORAGE or the settings file
@@ -246,7 +249,7 @@ FLAGS
   -h, --help             Show help for this command
 
 EXAMPLES
-  $ minecraft-assistant world convert ~/worlds/family-bedrock --output ~/worlds/family-java --minecraft 1.21.1 --snapshot-dir ~/snapshots --accept-eula
+  $ minecraft-assistant world convert ~/worlds/family-bedrock --minecraft 1.21.1
   $ minecraft-assistant world convert ~/worlds/family-bedrock --output ~/worlds/family-java --minecraft 1.21.1 --snapshot ~/snapshots/family-bedrock-20261130T120000Z.tar.gz --accept-eula
   $ minecraft-assistant world convert ~/worlds/family-bedrock --output ~/worlds/family-java --minecraft 1.21.1 --snapshot-dir ~/snapshots --accept-eula --id family-java
 
@@ -255,8 +258,10 @@ NOTES
   minecarts) or structure data (villages, strongholds). Only item frames and
   paintings survive. To keep mobs, convert by hand with another tool; see the
   world-management skill.
-  Stop the Bedrock server first. The world is only read: Chunker converts a
-  verified working copy, which needs as much free space as the world.
+  Stop the Bedrock server first. The world is only read: a verified snapshot
+  is taken first, then Chunker converts a working copy, which needs as much
+  free space as the world. Recording with --id needs --output inside the
+  storage folder, unless conversions_dir is inside it.
   Chunker is downloaded once, checked against a pinned checksum, and cached.
   Chunker writes some chunks with nothing in them, which show as holes to the
   void. They are removed from the Overworld and Nether of the output, so
@@ -356,7 +361,7 @@ FLAGS
   --plan <dir>           Use the plan in this folder
   --output <dir>         Write the trimmed world into this new or empty folder
   --snapshot <archive>   Use this verified snapshot of the world as it is now
-  --snapshot-dir <dir>   Snapshot the world into this folder first
+  --snapshot-dir <dir>   Snapshot the world into this folder first (default: snapshots_dir)
   --id <id>              Record the trimmed world under this id, linked to its source
   --name <name>          Give the recorded world a display name
   --accept-eula          Accept the Minecraft EULA for the load test's disposable server
@@ -369,7 +374,7 @@ FLAGS
   -h, --help             Show help for this command
 
 EXAMPLES
-  $ minecraft-assistant world trim apply ~/worlds/family-java --plan ~/trims/family-java --output ~/worlds/family-java-trimmed --snapshot-dir ~/snapshots
+  $ minecraft-assistant world trim apply ~/worlds/family-java --plan ~/trims/family-java --output ~/worlds/family-java-trimmed
   $ minecraft-assistant world trim apply ~/worlds/family-java --plan ~/trims/family-java --output ~/worlds/family-java-trimmed --snapshot-dir ~/snapshots --id family-java-trimmed
 
 NOTES
@@ -601,11 +606,12 @@ def overlap_refusal(error: snapshot.OverlappingPaths) -> Refusal:
 
 @group.command("snapshot", help_page=SNAPSHOT_HELP)
 @click.argument("path", metavar="<path>", type=click.Path(path_type=Path))
-@click.option("--output", "output", required=True, metavar="<dir>", type=click.Path(path_type=Path))
+@click.option("--output", "output", metavar="<dir>", type=click.Path(path_type=Path))
 @json_option
 @click.pass_context
-def snapshot_command(ctx: click.Context, path: Path, output: Path, as_json: bool) -> None:
+def snapshot_command(ctx: click.Context, path: Path, output: Path | None, as_json: bool) -> None:
     report = world_or_refuse(path)
+    output = snapshots_folder(output, current_settings())
     try:
         made = snapshot.create(
             path,
@@ -905,7 +911,7 @@ def matching_record(
 
 @group.command("convert", help_page=CONVERT_HELP)
 @click.argument("path", metavar="<path>", type=click.Path(path_type=Path))
-@click.option("--output", "output", required=True, metavar="<dir>", type=click.Path(path_type=Path))
+@click.option("--output", "output", metavar="<dir>", type=click.Path(path_type=Path))
 @click.option("--minecraft", "minecraft_version", required=True, metavar="<version>")
 @click.option("--accept-eula", is_flag=True)
 @click.option("--snapshot", "snapshot_archive", metavar="<archive>", type=click.Path(path_type=Path))
@@ -921,7 +927,7 @@ def matching_record(
 def convert_command(
     ctx: click.Context,
     path: Path,
-    output: Path,
+    output: Path | None,
     minecraft_version: str,
     accept_eula: bool,
     snapshot_archive: Path | None,
@@ -943,22 +949,18 @@ def convert_command(
         )
     config = current_settings()
     if not (accept_eula or config.minecraft_eula == "accepted"):
-        raise eula_refusal(
-            [f"{ctx.command_path} {path} --output {output} --minecraft {minecraft_version} --accept-eula"]
-        )
+        raise eula_refusal([f"{ctx.command_path} {path} --minecraft {minecraft_version} --accept-eula"])
+    if output is None:
+        conversions = config.path(config.conversions_dir) or settings_file.data_dir(os.environ) / "conversions"
+        output = conversions / f"{path.resolve().name}-java-{minecraft_version}"
     tmp_dir = tmp_dir or config.path(config.tmp_dir)
     try:
         convert.output_format(minecraft_version)
     except loadtest.UnsupportedVersion as error:
         raise Refusal("Not a Java release version", [str(error)], code=EXIT_CANNOT_RUN) from error
-    if (snapshot_archive is None) == (snapshot_dir is None):
-        raise Refusal(
-            "A verified snapshot of the source is required",
-            ["conversion only starts once the world as it is now is safely archived"],
-            lead_in="Snapshot it first with",
-            commands=[f"{ctx.command_path} {path} --output {output} --minecraft {minecraft_version} --accept-eula --snapshot-dir <dir>"],
-            code=EXIT_CANNOT_RUN,
-        )
+    one_snapshot_source(snapshot_archive, snapshot_dir)
+    if snapshot_archive is None:
+        snapshot_dir = snapshots_folder(snapshot_dir, config)
     if report_file and report_file.exists():
         raise Refusal(
             "Report file already exists",
@@ -1099,8 +1101,8 @@ def convert_command(
         lines += [f"    {m['level']}: {m['text']}" for m in record.messages[:10]]
         if record.fixable_items:
             lines.append(
-                f"fix items with: minecraft-assistant world items fix {shlex.quote(str(target))} --output <dir> --snapshot-dir <dir>"
-                " (take a snapshot first; the command requires one)"
+                f"fix items with: minecraft-assistant world items fix {shlex.quote(str(target))} --output <dir>"
+                " (it takes a verified snapshot first)"
             )
         lines.append(f"output    {target}")
         lines.append(f"snapshot  {snapshot_archive.resolve()}")
@@ -1111,6 +1113,20 @@ def convert_command(
         say(heading, lines)
     if record.result != "passed":
         ctx.exit(EXIT_FAILED)
+
+
+def snapshots_folder(flag: Path | None, config: settings_file.Settings) -> Path:
+    """--snapshot-dir, then the snapshots_dir setting, then snapshots/ in the data folder."""
+    return flag or config.path(config.snapshots_dir) or settings_file.data_dir(os.environ) / "snapshots"
+
+
+def one_snapshot_source(snapshot_archive: Path | None, snapshot_dir: Path | None) -> None:
+    if snapshot_archive is not None and snapshot_dir is not None:
+        raise Refusal(
+            "Give --snapshot or --snapshot-dir, not both",
+            ["--snapshot uses an existing snapshot; --snapshot-dir makes a new one"],
+            code=EXIT_CANNOT_RUN,
+        )
 
 
 def parse_xz(value: str, flag: str) -> tuple[int, int]:
@@ -1342,7 +1358,7 @@ def trim_plan_command(
             "Trim planned; nothing has been deleted",
             rows,
             lead_in="Apply it to a copy with",
-            commands=[f"minecraft-assistant world trim apply {path} --plan {folder} --output <dir> --snapshot-dir <dir>"],
+            commands=[f"minecraft-assistant world trim apply {path} --plan {folder} --output <dir>"],
         ),
         err=True,
     )
@@ -1385,14 +1401,9 @@ def trim_apply_command(
         raise eula_refusal([f"{ctx.command_path} {path} --plan {plan_folder} --output {output} --accept-eula"])
     if not (plan_folder / trim.PLAN_FILE).is_file():
         raise Refusal("No trim plan found", [f"looked for {plan_folder / trim.PLAN_FILE}"], code=EXIT_CANNOT_RUN)
-    if (snapshot_archive is None) == (snapshot_dir is None):
-        raise Refusal(
-            "A verified snapshot of the world is required",
-            ["a trim only starts once the world as it is now is safely archived"],
-            lead_in="Snapshot it first with",
-            commands=[f"{ctx.command_path} {path} --plan {plan_folder} --output {output} --snapshot-dir <dir>"],
-            code=EXIT_CANNOT_RUN,
-        )
+    one_snapshot_source(snapshot_archive, snapshot_dir)
+    if snapshot_archive is None:
+        snapshot_dir = snapshots_folder(snapshot_dir, config)
     if report_file and report_file.exists():
         raise Refusal("Report file already exists", [str(report_file.resolve())], condition="Records are never overwritten. Choose a new file name.", code=EXIT_CANNOT_RUN)
     record, record_dir = find_record(path, worlds_path, storage)
@@ -1678,11 +1689,11 @@ ITEMS_FIX_HELP = """
 Replace the obvious ones in a verified copy of the world
 
 USAGE
-  minecraft-assistant world items fix <path> --output <dir> --snapshot-dir <dir> [flags]
+  minecraft-assistant world items fix <path> --output <dir> [flags]
 
 FLAGS
   --output <dir>         Write the fixed world into this new or empty folder
-  --snapshot-dir <dir>   Snapshot the world into this folder first (required)
+  --snapshot-dir <dir>   Snapshot the world into this folder first (default: snapshots_dir)
   --id <id>              Record the fixed world under this id, linked to its source
   --name <name>          Give the recorded world a display name
   --accept-eula          Accept the Minecraft EULA for the load test's disposable server
@@ -1737,7 +1748,7 @@ def items_check_command(ctx: click.Context, path: Path, minecraft_version: str |
     if as_json:
         emit_json(items.check_report(report.path, version, known, found))
     elif found.unknown:
-        commands = [f"minecraft-assistant world items fix {shlex.quote(str(path))} --output <dir> --snapshot-dir <dir>"] if found.fixable else []
+        commands = [f"minecraft-assistant world items fix {shlex.quote(str(path))} --output <dir>"] if found.fixable else []
         click.echo(
             block(
                 f"Unknown items in {report.name or report.path.name}",
@@ -1784,15 +1795,8 @@ def items_fix_command(
     report = java_world_or_refuse(path)
     config = current_settings()
     if not (accept_eula or config.minecraft_eula == "accepted"):
-        raise eula_refusal([f"{ctx.command_path} {path} --output {output} --snapshot-dir <dir> --accept-eula"])
-    if snapshot_dir is None:
-        raise Refusal(
-            "A verified snapshot of the world is required",
-            ["a fix only starts once the world as it is now is safely archived"],
-            lead_in="Snapshot it first with",
-            commands=[f"{ctx.command_path} {path} --output {output} --snapshot-dir <dir>"],
-            code=EXIT_CANNOT_RUN,
-        )
+        raise eula_refusal([f"{ctx.command_path} {path} --output {output} --accept-eula"])
+    snapshot_dir = snapshots_folder(snapshot_dir, config)
     if report_file and report_file.exists():
         raise Refusal("Report file already exists", [str(report_file.resolve())], condition="Records are never overwritten. Choose a new file name.", code=EXIT_CANNOT_RUN)
     version = report.version or ""
