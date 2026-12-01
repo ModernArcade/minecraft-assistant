@@ -4,7 +4,7 @@
 
 A management toolkit, knowledge base, and set of agent skills for managing Minecraft environments. It builds on established Minecraft tools such as packwiz, Prism Launcher, `itzg/minecraft-server`, Chunker, MCA Selector, and WorldEdit.
 
-The assistant holds the intelligence and the tooling. Your own world records, structures, and settings live in a separate **[worlds repository](https://github.com/ModernArcade/minecraft-worlds-starter)** that you own.
+The assistant holds the intelligence and the tooling. Your own world records, structures, and settings live in a separate [worlds repository](https://github.com/ModernArcade/minecraft-worlds-starter) that you own.
 
 ## What you can do
 
@@ -19,7 +19,7 @@ Every job works on a copy of your world and ends with a check on a real Minecraf
 - [x] Undo any change: your original is never touched.
 - [x] Find out [what's wrong](knowledge/debugging-in-game.md) with a world before anything is lost.
 
-### On the horizon
+#### On the horizon
 
 - [ ] Find, setup, and maintain mods
 - [ ] Effortlessly distribute auto-updating modpacks for your worlds
