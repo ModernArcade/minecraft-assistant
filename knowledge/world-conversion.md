@@ -100,6 +100,18 @@ worlds:
   pets kept an owner, named mobs kept their names, and armor stands kept
   their items.
   Whether a pet's owner maps to that player's Java account was not checked.
+- Almost every mob survived, matched one by one with `world entities
+  compare`: 98% to 99% of each world's entities. A mob riding a boat or
+  minecart is stored inside the vehicle in Java, and survives there. What
+  was lost:
+  - mobs in chunks Bedrock hasn't built, which generate fresh mobs anyway;
+  - projectiles and fireballs in flight, thrown tridents included, and leash
+    knots, because Java keeps the leash on the mob;
+  - mobs Java 1.21.10 doesn't have yet, such as the nautilus;
+- **Llamas that came from a wandering trader become trader llamas.** Bedrock
+  keeps them as ordinary llamas; je2be writes them as `trader_llama` and
+  drops their tamed state. Those tied to fences can come loose. The
+  comparison shows these as `llama → trader_llama`.
 - **je2be can silently skip chunks.** In the 1.19-era test world it left out
   most of the End with no message. Java regenerates skipped areas, but
   anything built there is lost. If the dragon was killed, the regenerated
@@ -196,6 +208,7 @@ Chunker conversion of the same world:
    chunk count for each dimension. je2be may have slightly fewer chunks,
    which are normally empty edge chunks. A large gap in any dimension means
    je2be skipped real terrain there.
-3. Check the entity counts in je2be's result show the mobs that mattered.
+3. Compare the mobs: `minecraft-assistant world entities compare <bedrock-world> <java-world>`.
+   It lists every named and tamed mob that was lost, and what changed type.
 4. If a dimension is short and its contents matter, keep the Chunker
    conversion, or ask the person to walk the area in game before deciding.

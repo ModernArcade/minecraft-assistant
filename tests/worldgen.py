@@ -237,3 +237,20 @@ def bedrock_chunk_with_entities(ids: Sequence[str], x: int = 0, z: int = 0) -> l
         for n, (uid, identifier) in enumerate(zip(uids, ids, strict=True))
     ]
     return records
+
+
+def bedrock_actors(
+    tags: Sequence[Mapping[str, object]], x: int = 0, z: int = 0, *, dimension: int = 0, built: bool = True, first: int = 5000
+) -> list[Record]:
+    """Records for one chunk whose entities, given as NBT tags, are listed in its digp record.
+    ``first`` numbers the entity ids and sequence numbers; give each chunk its own."""
+    chunk = struct.pack("<ii", x, z) + (struct.pack("<i", dimension) if dimension else b"")
+    uids = [struct.pack("<q", first + n) for n in range(len(tags))]
+    records: list[Record] = [(b"digp" + chunk, first, b"".join(uids))]
+    if built:
+        records.append((chunk + b"\x2c", first + 1, b"\x28"))
+    records += [
+        (b"actorprefix" + uid, first + 2 + n, nbt_bytes(dict(tag), little_endian=True))
+        for n, (uid, tag) in enumerate(zip(uids, tags, strict=True))
+    ]
+    return records

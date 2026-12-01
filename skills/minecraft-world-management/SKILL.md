@@ -50,6 +50,7 @@ date, read what changed and tell the user how it affects these steps
 | Items Java would delete | `minecraft-assistant world items check <path>` |
 | Replace the obvious ones, in a copy | `minecraft-assistant world items fix <path> --output <dir> --snapshot-dir <dir> --accept-eula` |
 | What's stored around a spot (holes, odd chunks) | `minecraft-assistant world chunks <path> --at <x> <z>` |
+| Which mobs survived a conversion | `minecraft-assistant world entities compare <source> <converted>` |
 
 Add `--json` when you need to read results programmatically.
 
@@ -65,13 +66,13 @@ Add `--json` when you need to read results programmatically.
    Only item frames and paintings survive. Block contents survive: chests and
    their items, signs, banners. `world inspect` counts the world's mobs by
    type: show the user the ones that matter, such as villagers and pets, and
-   ask which they care about. `world convert` prints the same counts before
-   and after, so the loss is visible.
+   ask which they care about. `world convert` compares the mobs before and
+   after, so the loss is visible.
 3. **If mobs matter,** offer to convert with Chunker, then rebuild the
    important mobs by hand. Mention je2be only when the world is from
    Bedrock 1.21 or earlier and Java 1.21.10 or newer is acceptable, and
    follow [converting by hand with je2be](../../knowledge/world-conversion.md#converting-by-hand-with-je2be-when-mobs-matter),
-   including its checks.
+   including its checks, and compare its mobs as in step 7.
 4. **Prepare.**
    - Stop the Bedrock server.
    - Have players move inventory and ender-chest items into ordinary chests.
@@ -100,11 +101,31 @@ Add `--json` when you need to read results programmatically.
      ([torch loss](../../knowledge/world-conversion.md#problems-both-converters-share)).
      When they are fixable, offer `world items fix` on the converted world.
      Strongly recommend the snapshot it requires, and let the user decide.
-8. **Review in game.** A load test proves the world opens; it doesn't prove
-   the builds are right. Ask the user to visit the important builds they
-   noted, and check chests and signs. Help them
-   [open a copy in Prism Launcher](../../knowledge/prism-launcher.md) if
-   they don't have a way to play Java. If they report something wrong, follow
+   - The entity comparison is printed before the checks. Read it with the
+     user, most important first:
+     1. **Named mobs lost:** each one, with where it was. These matter most.
+     2. **Tamed mobs lost.**
+     3. **Changed type:** expected renames (`villager_v2 → villager`,
+        `boat → oak_boat`) are harmless. Anything else is worth explaining,
+        such as `llama → trader_llama`
+        ([je2be's results](../../knowledge/world-conversion.md#tested-results)).
+     4. **Unnamed losses**, counted by type. Losses in chunks Bedrock hasn't
+        built are harmless: those chunks generate fresh mobs.
+
+     A converted world from elsewhere, such as je2be's, is compared with
+     `world entities compare <source> <converted>`.
+   - **Before calling a loss a converter's bug, check whether the game would
+     have removed it anyway:** projectiles and fireballs in flight, leash
+     knots (Java keeps the leash on the mob), mobs in chunks Bedrock hasn't
+     built, a wandering trader's llamas, and mobs the target Java version
+     doesn't have. Say which losses are which.
+8. **Review the result without playing, first.** Answer questions about the
+   world from its files: `world entities compare`, `world items check` and
+   `world chunks` cover mobs, items and holes. Ask the user to play only as a
+   last resort, when those can't answer the question, and say what to look
+   at. If they want to look anyway, help them
+   [open a copy in Prism Launcher](../../knowledge/prism-launcher.md). If they
+   report something wrong, follow
    [debugging what someone sees in game](../../knowledge/debugging-in-game.md).
 
 ## After any operation

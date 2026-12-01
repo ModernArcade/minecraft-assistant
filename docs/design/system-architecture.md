@@ -1128,6 +1128,36 @@ Minecraft deletes an item it doesn't know when it loads the chunk or player hold
 - Bedrock chunks have `records` (record types and how many) and `finalized`. Java chunks have `status` and `sections_with_blocks` instead, counting sections whose palette holds anything but air.
 - `block_entities` and `entities`: counts by id. For Java, entities include riders, which Java stores inside their vehicle. For Bedrock, entities are the ones the chunk lists.
 
+### Entity comparison
+
+`world entities compare <source> <converted>` shows which entities survived a conversion, for Java and Bedrock worlds on either side. It only reads. `world convert` runs the same comparison on its own output, after empty chunks are removed, and stores it as `entity_changes` in the [conversion record](#conversion-record).
+
+Bedrock and Java name some entities differently (`minecraft:villager_v2`, `minecraft:villager`), so entities are matched by dimension and position, not by id, and no table of names is kept. Each source entity is matched first to an entity of the same id within 2 blocks, then to an entity of any id within 0.5 blocks: converters keep a renamed entity where it was, and a wider gap pairs neighbours, such as a villager and the item frame beside it. Named mobs are matched first, then tamed ones. Riders count as entities of their own. Beyond ids, only positions, custom names, tamed state and riders are read: fields stable for years ([ADR-0017](../decisions/ADR-0017-lean-on-tools-not-readers.md)). Bedrock entities are the ones Bedrock loads, as in [Bedrock counts](#bedrock-counts). Java worlds saved before 1.17 are refused.
+
+```json
+// world entities compare --json, and entity_changes in the conversion record
+{
+  "kept": 1206,
+  "changed_type": [{ "from": "minecraft:llama", "to": "minecraft:trader_llama", "count": 5 }],
+  "lost_named": [{ "name": "Biscuit", "type": "minecraft:wolf", "tamed": true,
+                   "dimension": "minecraft:overworld", "x": 120, "y": 64, "z": -40 }],
+  "lost_tamed": [{ "type": "minecraft:cat", "dimension": "minecraft:overworld", "x": -310, "y": 70, "z": 88 }],
+  "lost_unbuilt": { "minecraft:villager_v2": 3, "minecraft:drowned": 4 },
+  "lost_other": { "minecraft:nautilus": 2, "minecraft:arrow": 4 },
+  "added": { "minecraft:item_frame": 31, "minecraft:glow_item_frame": 6 }
+}
+```
+
+- `kept`: source entities matched in the output.
+- `changed_type`: matches whose id differs, counted per pair. Expected renames such as `villager_v2 → villager` are listed too, so nothing is hidden.
+- `lost_named`: every unmatched source entity with a custom name, wherever it was. Positions are block coordinates, rounded down, and `null` when the entity has none.
+- `lost_tamed`: unmatched entities that are tamed but not named.
+- `lost_unbuilt`: other losses from chunks Bedrock hasn't built, which generate fresh mobs. Counted by type.
+- `lost_other`: every other unnamed, untamed loss, counted by type.
+- `added`: unmatched output entities, counted by type. Item frames appear here because Bedrock stores them as blocks.
+
+The terminal report lists named mobs, then tamed ones, up to 10 each, with positions as `[x y z]` and the dimension added when it isn't the Overworld; the other groups are counted by type, 10 types at most. Losing a named or tamed mob is a warning on `world convert`, and makes `world entities compare` exit 1.
+
 ### Bedrock counts
 
 `world inspect` on a Bedrock world reads its database ([ADR-0020](../decisions/ADR-0020-bedrock-database-reader.md)) and fills the same `dimensions` and `entity_totals` as for Java. `region_files` is `null`, because Bedrock has none.
@@ -1205,6 +1235,11 @@ A conversion record is evidence about one conversion. `world convert` makes a ve
     "content_sha256": "9f2c…",
     "entities": { "minecraft:item_frame": 12, "minecraft:painting": 4 }
   },
+  "entity_changes": {
+    "kept": 16, "changed_type": [], "lost_named": [], "lost_tamed": [],
+    "lost_unbuilt": {}, "lost_other": { "minecraft:villager_v2": 41, "minecraft:cow": 12 },
+    "added": { "minecraft:item_frame": 12 }
+  },
   "tool": {
     "name": "chunker",
     "version": "1.21.0",
@@ -1230,7 +1265,8 @@ A conversion record is evidence about one conversion. `world convert` makes a ve
 }
 ```
 
-- `source.entities` and `output.entities` count entities by type. Each is present only when counting is possible. A Bedrock source is counted on the working copy before Chunker opens it, as in [Bedrock counts](#bedrock-counts); if its database can't be read, `source.entities` is absent and a warning says why. Ids are compared exactly, without mapping Bedrock names to Java ones (`minecraft:villager_v2` stays as it is). When both are present, the report prints the total before and after and the 10 types that changed most; the full difference is what the two fields show, and is not stored separately.
+- `source.entities` and `output.entities` count entities by type. Each is present only when counting is possible. A Bedrock source is read on the working copy before Chunker opens it, as in [Bedrock counts](#bedrock-counts); if its database can't be read, `source.entities` and `entity_changes` are absent and a warning says why. Ids are counted exactly, without mapping Bedrock names to Java ones (`minecraft:villager_v2` stays as it is).
+- `entity_changes` is the [entity comparison](#entity-comparison) of the source with the output, after empty chunks are removed. The report prints it before the checks. A lost named or tamed mob adds a warning to the `converted` check.
 - Chunker's known losses (mobs, structure data) are printed before converting. They aren't stored in each record.
 - `snapshot_sha256` is the archive checksum of the verified snapshot to restore from.
 - Timestamps are UTC, in ISO 8601, to the second.

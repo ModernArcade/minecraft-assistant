@@ -32,7 +32,7 @@ from minecraft_assistant.containers import (
     require_docker,
 )
 from minecraft_assistant import containers, modrinth, tools
-from minecraft_assistant.world import bedrock_db, chunks, content, convert, items, loadtest, records, selection, snapshot, trim, workbench
+from minecraft_assistant.world import bedrock_db, chunks, content, convert, entities, items, loadtest, records, selection, snapshot, trim, workbench
 from minecraft_assistant.world.inspection import NotAWorld, WorldReport, detect_edition, inspect
 
 GROUP_HELP = """
@@ -54,6 +54,7 @@ COMMANDS
   workbench   Open a world copy on a disposable WorldEdit server to copy structures
   items       Find items a Java world holds that its version doesn't know, and fix them
   chunks      Show what is stored in each chunk around a spot, with a map
+  entities    Compare a world's entities with a converted copy's, to see what was lost
 
 FLAGS
   -h, --help  Show help for a command
@@ -1089,8 +1090,8 @@ def convert_command(
         )
         width = max(len(c.name) for c in record.checks)
         lines = []
-        if "entities" in record.source and "entities" in record.output:
-            lines += [*convert.entity_changes(record.source["entities"], record.output["entities"]), ""]
+        if record.entity_changes is not None:
+            lines += [*entities.report(record.entity_changes), ""]
         lines += [
             f"{MARKS[c.result]} {c.name.ljust(width)}  {c.detail or ''}".rstrip()
             for c in record.checks
@@ -1955,3 +1956,88 @@ def chunks_command(
         lines += ["", f"… {len(odd) - 10} more stored with no blocks or unreadable, see --json"]
     label = area.dimension.removeprefix("minecraft:").replace("the_", "").capitalize()
     say(f"Chunks within {radius} of chunk {center[0]}, {center[1]} in the {label}", lines)
+
+
+ENTITIES_HELP = """
+Compare a world's entities with a converted copy's, to see what was lost
+
+USAGE
+  minecraft-assistant world entities <command> [flags]
+
+COMMANDS
+  compare  Match entities by position and list the named and tamed mobs that were lost
+
+FLAGS
+  -h, --help  Show help for a command
+
+EXAMPLES
+  $ minecraft-assistant world entities compare ~/worlds/family-bedrock ~/worlds/family-java
+"""
+
+ENTITIES_COMPARE_HELP = """
+Match entities by position and list the named and tamed mobs that were lost
+
+USAGE
+  minecraft-assistant world entities compare <source> <converted> [flags]
+
+FLAGS
+  --json      Print the comparison as JSON
+  -h, --help  Show help for this command
+
+EXAMPLES
+  $ minecraft-assistant world entities compare ~/worlds/family-bedrock ~/worlds/family-java
+  $ minecraft-assistant world entities compare ~/worlds/family-bedrock ~/worlds/family-java --json
+
+NOTES
+  Use it after converting by hand, for example with je2be; world convert runs
+  the same comparison itself. Entities are matched by dimension and position,
+  within 2 blocks, so a renamed type (villager_v2 to villager) shows as a type
+  change, not a loss. Named mobs are listed first, then tamed ones. Losses in
+  chunks Bedrock hasn't built are harmless: those chunks generate fresh mobs.
+  Works on Java and Bedrock worlds, and only reads them. Read copies of worlds
+  a game or server has open.
+
+EXIT CODES
+  0 no named or tamed mobs lost   1 named or tamed mobs lost   2 could not run
+"""
+
+
+@group.group("entities", cls=HelpGroup, help_page=ENTITIES_HELP)
+def entities_group() -> None:
+    pass
+
+
+def world_entities_or_refuse(path: Path) -> tuple[str, list[entities.Entity]]:
+    try:
+        edition = detect_edition(path.resolve())
+    except NotAWorld as error:
+        raise Refusal(
+            "Not a Minecraft world",
+            [f"{error.path} {error.reason}"],
+            condition="A world folder contains level.dat, plus region/ for Java or db/ for Bedrock.",
+            code=EXIT_CANNOT_RUN,
+        ) from error
+    try:
+        return edition, entities.read(path.resolve(), edition)
+    except bedrock_db.UnreadableDatabase as error:
+        raise Refusal("The world database can't be read", [f"{path}: {error}"], code=EXIT_CANNOT_RUN) from error
+    except entities.CannotCompare as error:
+        raise Refusal("Can't read this world's entities", [f"{path}: {error}"], code=EXIT_CANNOT_RUN) from error
+
+
+@entities_group.command("compare", help_page=ENTITIES_COMPARE_HELP)
+@click.argument("source", metavar="<source>", type=click.Path(path_type=Path))
+@click.argument("converted", metavar="<converted>", type=click.Path(path_type=Path))
+@json_option
+@click.pass_context
+def entities_compare_command(ctx: click.Context, source: Path, converted: Path, as_json: bool) -> None:
+    _, before = world_entities_or_refuse(source)
+    edition, after = world_entities_or_refuse(converted)
+    changes = entities.compare(before, after).to_json()
+    lost = entities.lost_precious(changes)
+    if as_json:
+        emit_json(changes)
+    else:
+        say(lost[0].upper() + lost[1:] if lost else "No named or tamed mobs were lost", entities.report(changes, edition))
+    if lost:
+        ctx.exit(EXIT_FAILED)

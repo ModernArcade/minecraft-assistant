@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from minecraft_assistant import containers, tools
-from minecraft_assistant.world import bedrock, bedrock_db, items, java, loadtest, snapshot
+from minecraft_assistant.world import bedrock_db, entities, items, java, loadtest, snapshot
 from minecraft_assistant.world.evidence import Record
 from minecraft_assistant.world.inspection import NotAWorld, WorldReport, inspect
 
@@ -63,6 +63,7 @@ class ConversionRecord(Record):
     source: dict[str, Any] = field(default_factory=dict)
     output: dict[str, Any] = field(default_factory=dict)
     tool: dict[str, Any] = field(default_factory=dict)
+    entity_changes: dict[str, Any] | None = None
     fixable_items: bool = False  # reported, not stored: `world items fix` can replace some
 
     def to_json(self) -> dict[str, Any]:
@@ -70,6 +71,7 @@ class ConversionRecord(Record):
             **self.header("world-conversion"),
             "source": self.source,
             "output": self.output,
+            **({"entity_changes": self.entity_changes} if self.entity_changes is not None else {}),
             "tool": self.tool,
             **self.tail(),
         }
@@ -119,38 +121,28 @@ def source_fields(report: WorldReport, content_sha256: str) -> dict[str, Any]:
     return fields
 
 
-def count_source_entities(working_copy: Path, record: ConversionRecord) -> None:
-    """Count the source's entities before Chunker opens the copy, which it may write to."""
+def read_source_entities(working_copy: Path, record: ConversionRecord) -> list[entities.Entity] | None:
+    """Read the source's entities before Chunker opens the copy, which it may write to."""
     try:
-        counts = bedrock.count(working_copy)
+        found = entities.bedrock_entities(working_copy)
     except bedrock_db.UnreadableDatabase as error:
         record.message("warning", "minecraft-assistant", f"source entities not counted: {error}", check="converted")
-        return
-    totals: Counter[str] = Counter()
-    for by_id in counts.entities.values():
-        totals.update(by_id)
+        return None
+    totals = Counter(entity.id for entity in found)
     record.source["entities"] = dict(sorted(totals.items(), key=lambda item: (-item[1], item[0])))
+    return found
 
 
-def entity_changes(source: dict[str, int], output: dict[str, int], limit: int = 10) -> list[str]:
-    """Report lines: total before and after, then the biggest changes by type."""
-    before, after = sum(source.values()), sum(output.values())
-    difference = after - before
-    trend = f"{-difference:,} fewer" if difference < 0 else f"{difference:,} more" if difference else "no change"
-    lines = [f"Entities: {before:,} → {after:,} ({trend})"]
-    changed = [
-        (name, source.get(name, 0), output.get(name, 0))
-        for name in source.keys() | output.keys()
-        if source.get(name, 0) != output.get(name, 0)
-    ]
-    changed.sort(key=lambda item: (-abs(item[2] - item[1]), item[0]))
-    if changed:
-        width = max(len(name) for name, _, _ in changed[:limit])
-        numbers = max(len(f"{b:,}") for _, b, _ in changed[:limit])
-        lines += [f"  {name.ljust(width)}  {b:>{numbers},} → {a:,}" for name, b, a in changed[:limit]]
-    if len(changed) > limit:
-        lines.append(f"  … {len(changed) - limit} more types, see --json")
-    return lines
+def compare_entities(source: list[entities.Entity], output: Path, record: ConversionRecord) -> None:
+    try:
+        changes = entities.compare(source, entities.java_entities(output)).to_json()
+    except entities.CannotCompare as error:
+        record.message("warning", "minecraft-assistant", f"entities not compared: {error}", check="converted")
+        return
+    record.entity_changes = changes
+    lost = entities.lost_precious(changes)
+    if lost:
+        record.message("warning", "minecraft-assistant", f"{lost} in the conversion", check="converted")
 
 
 def empty_chunks_detail(removed: dict[str, int]) -> str:
@@ -229,7 +221,7 @@ def convert(
     try:
         working_copy = work / "source"
         snapshot.copy(source, working_copy)
-        count_source_entities(working_copy, record)
+        source_entities = read_source_entities(working_copy, record)
         done = runner(chunker_args(working_copy, output, jar, fmt))
     finally:
         shutil.rmtree(work, ignore_errors=True)
@@ -286,6 +278,8 @@ def convert(
     if any(removed.values()):
         record.output["content_sha256"] = snapshot.fingerprint_folder(output)
     record.check("empty-chunks-removed").record("passed", empty_chunks_detail(removed))
+    if source_entities is not None:
+        compare_entities(source_entities, output, record)
 
     check = record.check("items-known")
     check.name = f"every item is known to Java {minecraft_version}"

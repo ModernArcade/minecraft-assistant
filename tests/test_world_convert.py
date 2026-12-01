@@ -10,8 +10,8 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from pynbt import TAG_Compound, TAG_Int, TAG_List, TAG_String
-from worldgen import bedrock_chunk_with_entities, make_bedrock_world, make_java_world, nbt_bytes, write_region
+from pynbt import TAG_Byte, TAG_Compound, TAG_Float, TAG_Int, TAG_List, TAG_String
+from worldgen import bedrock_actors, bedrock_chunk_with_entities, make_bedrock_world, make_java_world, nbt_bytes, write_region
 
 from minecraft_assistant import containers, tools
 from minecraft_assistant.cli import run as cli
@@ -112,12 +112,18 @@ def test_conversion_passes_and_fills_the_signed_off_record(fake_jar: Path, bedro
     record = run_convert(bedrock, snap, out, FakeChunker())
     payload = record.to_json()
     assert payload["result"] == "passed"
-    assert list(payload) == ["format", "kind", "assistant_version", "result", "source", "output", "tool", "checks", "messages"]
+    assert list(payload) == [
+        "format", "kind", "assistant_version", "result", "source", "output", "entity_changes", "tool", "checks", "messages"
+    ]
     assert list(payload["source"]) == [
         "edition", "version", "last_played", "last_modified", "content_sha256", "snapshot_sha256", "entities"
     ]
     assert list(payload["output"]) == ["edition", "version", "data_version", "content_sha256", "entities"]
     assert payload["output"]["entities"] == {"minecraft:item_frame": 1}
+    assert payload["entity_changes"] == {
+        "kept": 0, "changed_type": [], "lost_named": [], "lost_tamed": [],
+        "lost_unbuilt": {}, "lost_other": {}, "added": {"minecraft:item_frame": 1},
+    }
     assert payload["tool"]["output_format"] == "JAVA_1_21_1"
     assert payload["source"]["content_sha256"] == snapshot.fingerprint_folder(bedrock)
 
@@ -184,22 +190,25 @@ def test_unreadable_source_database_is_a_warning(fake_jar: Path, bedrock: Path, 
     assert record.result == "passed"
 
 
-def test_entity_changes_show_the_biggest_changes_first() -> None:
-    source = {"minecraft:villager_v2": 216, "minecraft:cow": 40, "minecraft:painting": 23}
-    output = {"minecraft:item_frame": 224, "minecraft:painting": 23}
-    assert convert.entity_changes(source, output) == [
-        "Entities: 279 → 247 (32 fewer)",
-        "  minecraft:item_frame     0 → 224",
-        "  minecraft:villager_v2  216 → 0",
-        "  minecraft:cow           40 → 0",
+def test_lost_named_and_tamed_mobs_are_a_warning(fake_jar: Path, tmp_path: Path) -> None:
+    wolf = {"identifier": TAG_String("minecraft:wolf"), "Pos": TAG_List(TAG_Float, [120.5, 64.0, -39.5]),
+            "CustomName": TAG_String("Biscuit"), "IsTamed": TAG_Byte(1)}
+    bedrock = make_bedrock_world(tmp_path / "storage" / "b", tables=[bedrock_actors([wolf])])
+    snap = snapshot.create(bedrock, tmp_path / "snaps").archive
+    record = run_convert(bedrock, snap, tmp_path / "out", FakeChunker())
+    assert record.entity_changes is not None
+    assert record.entity_changes["lost_named"] == [
+        {"name": "Biscuit", "type": "minecraft:wolf", "tamed": True, "dimension": "minecraft:overworld", "x": 120, "y": 64, "z": -40}
     ]
-    many = {f"minecraft:mob_{n:02}": n + 1 for n in range(12)}
-    lines = convert.entity_changes(many, {})
-    assert lines[0] == "Entities: 78 → 0 (78 fewer)"
-    assert lines[1] == "  minecraft:mob_11  12 → 0"
-    assert lines[-1] == "  … 2 more types, see --json"
-    assert len(lines) == 12
-    assert convert.entity_changes({"a": 1}, {"a": 1}) == ["Entities: 1 → 1 (no change)"]
+    assert {"level": "warning", "source": "minecraft-assistant", "check": "converted",
+            "text": "1 named mob was lost in the conversion"} in record.messages
+    assert record.result == "passed"
+
+
+def test_unreadable_source_database_skips_the_comparison(fake_jar: Path, bedrock: Path, tmp_path: Path) -> None:
+    (bedrock / "db" / "CURRENT").unlink()
+    snap = snapshot.create(bedrock, tmp_path / "snaps2").archive
+    assert "entity_changes" not in run_convert(bedrock, snap, tmp_path / "out", FakeChunker()).to_json()
 
 
 def test_unknown_items_are_a_warning(fake_jar: Path, bedrock: Path, snap: Path, tmp_path: Path) -> None:
@@ -431,12 +440,17 @@ def test_cli_prints_entity_changes_before_the_checks(
     )
     assert code == EXIT_OK, err
     lines = err.splitlines()
-    start = lines.index("  Entities: 3 → 1 (2 fewer)")
-    assert lines[start + 1 : start + 5] == [
-        "    minecraft:cow         3 → 0",
-        "    minecraft:item_frame  0 → 1",
+    start = lines.index("  Entities: 3 → 1")
+    assert lines[start + 1 : start + 10] == [
+        "    kept: 0",
+        "    lost, named: 0",
+        "    lost, tamed: 0",
+        "    lost elsewhere: 3",
+        "      cow ×3",
+        "    new in Java: 1",
+        "      item_frame",
         "",
-        "  [x] source snapshot verified  " + lines[start + 4].split("verified  ")[1],
+        "  [x] source snapshot verified  " + lines[start + 9].split("verified  ")[1],
     ]
 
 
