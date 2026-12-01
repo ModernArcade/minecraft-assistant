@@ -16,13 +16,14 @@ Every job works on a copy of your world and ends with a check on a real Minecraf
 - [x] [Trim worlds](knowledge/world-trimming.md) - keeping your builds safe.
 - [x] Check any world loads cleanly.
 - [x] [Move builds](knowledge/structure-copying.md) between worlds, and save them to share.
-- [x] Backups you can trust.
+- [x] Undo any change: your original is never touched.
 - [x] Find out [what's wrong](knowledge/debugging-in-game.md) with a world beforehand
 
 ### On the horizon
 
 - [ ] Find, setup, and maintain mods
 - [ ] Effortlessly distribute auto-updating modpacks for your worlds
+- [ ] Upgrade mods and Minecraft, and roll back in one step.
 - [ ] [Repair broken worlds](docs/roadmap.md#knowledge-and-design-backlog).
 - [ ] [Manage all your servers](docs/roadmap.md#next-server-management) and modpacks in one place.
 

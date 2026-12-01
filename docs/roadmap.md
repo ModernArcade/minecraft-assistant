@@ -176,7 +176,8 @@ The previous MVP plan ([ADR-0004](decisions/archived/ADR-0004-thin-mvp.md), supe
 | Starter worlds repository | `ModernArcade/minecraft-worlds-starter`, a GitHub template people start their own worlds repository from, with example packs, structures, and recommended worlds ([ADR-0021](decisions/ADR-0021-starter-worlds-repository.md)). Created on 2026-12-01 as a placeholder; content is added as each kind is supported: structures after M5, packs after S2. |
 | Backup prerequisites | Require a verified recovery point from the consumer's backup tooling before destructive operations. |
 | Troubleshooting | Log and crash-report analysis skill and commands. |
-| Upgrade planning | Minecraft and loader version bumps, with a dependency re-scan and a startup test. |
+| Upgrade planning | Minecraft, loader, and mod upgrades, with a dependency re-scan and a startup test. Every upgrade takes a verified snapshot of the world and records the server's previous lock first, so it can be rolled back. |
+| Restore and roll back | Restore a world from a verified snapshot, and roll a server back to its previous lock, in one step each. Undoing a change today means unpacking a snapshot by hand. |
 | Profiles | Shared defaults across server definitions, once duplication is demonstrated. |
 
 ### Later extensions
