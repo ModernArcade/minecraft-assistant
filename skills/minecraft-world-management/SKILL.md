@@ -107,15 +107,17 @@ Add `--json` when you need to read results programmatically.
      2. **Tamed mobs lost.** In either list, a loss marked `(chunk not built)`
         was in a chunk Bedrock hadn't built yet, which converters skip. Say
         so: that explains it.
-     3. **Changed type:** expected renames (`villager_v2 → villager`,
+     3. **Leashes:** a mob that lost its leash in the conversion is free to
+        wander off. A lost leash knot on its own is fine.
+     4. **Changed type:** expected renames (`villager_v2 → villager`,
         `boat → oak_boat`) are harmless. Anything else is worth explaining,
         such as `llama → trader_llama`
         ([je2be's results](../../knowledge/world-conversion.md#tested-results)).
-     4. **Unnamed losses**, counted by type. Losses in chunks Bedrock hasn't
+     5. **Unnamed losses**, counted by type. Losses in chunks Bedrock hasn't
         built are harmless: those chunks generate fresh mobs. "Acceptable"
         losses are types nobody misses, such as arrows in flight. Look into
         the "unexplained" ones.
-     5. **A note that the list of acceptable losses is older than the world**
+     6. **A note that the list of acceptable losses is older than the world**
         means new projectile types may show as unexplained. Check the
         Minecraft changelog for new projectiles or effects among them, and
         tell the user which are probably harmless. When working in this

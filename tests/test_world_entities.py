@@ -7,7 +7,7 @@ import struct
 from pathlib import Path
 
 import pytest
-from pynbt import TAG_Byte, TAG_Compound, TAG_Double, TAG_Float, TAG_Int_Array, TAG_List, TAG_String
+from pynbt import TAG_Byte, TAG_Compound, TAG_Double, TAG_Float, TAG_Int, TAG_Int_Array, TAG_List, TAG_Long, TAG_String
 from worldgen import bedrock_actors, make_bedrock_world, make_java_world, nbt_bytes, write_region
 
 from minecraft_assistant.cli import run as cli
@@ -121,6 +121,7 @@ def test_compare_sorts_every_entity() -> None:
     assert entities.compare(source, output).to_json() == {
         "kept": 2,
         "changed_type": [{"from": "minecraft:villager_v2", "to": "minecraft:villager", "count": 1}],
+        "leashes": {"kept": 0, "lost": 0},
         "lost_named": [
             {"name": "Biscuit", "type": "minecraft:wolf", "tamed": True, "unbuilt": False, "dimension": OVERWORLD, "x": 120, "y": 64, "z": -40},
             {"name": "Pebble", "type": "minecraft:zombie", "tamed": False, "unbuilt": True, "dimension": OVERWORLD, "x": 60, "y": 64, "z": 60},
@@ -242,7 +243,7 @@ def test_cli_passes_when_no_named_or_tamed_mob_is_lost(capsys: pytest.CaptureFix
     world = java_with(tmp_path / "j", [java_mob("minecraft:cow", (8, 64, 8))])
     code, out, err = invoke(capsys, "world", "entities", "compare", str(world), str(world), "--json")
     assert (code, err) == (EXIT_OK, "")
-    assert json.loads(out) == {"kept": 1, "changed_type": [], "lost_named": [], "lost_tamed": [],
+    assert json.loads(out) == {"kept": 1, "changed_type": [], "leashes": {"kept": 0, "lost": 0}, "lost_named": [], "lost_tamed": [],
                                "lost_unbuilt": {}, "lost_acceptable": {}, "lost_unexplained": {}, "added": {}}
     code, _, err = invoke(capsys, "world", "entities", "compare", str(world), str(world))
     assert (code, err.splitlines()[0]) == (EXIT_OK, "No named or tamed mobs were lost")
@@ -305,4 +306,46 @@ def test_cli_notes_a_world_newer_than_the_list(capsys: pytest.CaptureFixture[str
     assert err.splitlines()[-1] == (
         "    note: the list of acceptable losses was checked against Java 1.21.11 and Bedrock 1.26.30; "
         "Java 26.1 is newer, so new projectile types may show as unexplained"
+    )
+
+
+def test_leashed_mobs_must_keep_their_leash() -> None:
+    source = [mob("minecraft:llama", 0, 0, leashed=True), mob("minecraft:horse", 10, 0, leashed=True),
+              mob("minecraft:cow", 20, 0, leashed=True), mob("minecraft:leash_knot", 0.5, 0)]
+    output = [mob("minecraft:llama", 0, 0, leashed=True), mob("minecraft:horse", 10, 0)]
+    changes = entities.compare(source, output).to_json()
+    assert changes["leashes"] == {"kept": 1, "lost": 1}, "a mob lost entirely isn't counted here"
+    assert changes["lost_acceptable"] == {"minecraft:leash_knot": 1}
+    assert "    leashed: 1 kept their leash, 1 lost it" in entities.report(changes)
+    assert entities.lost_precious(changes) == "1 leashed mob lost its leash"
+    named = entities.compare([mob("minecraft:wolf", 0, 0, name="Biscuit"), *source[:2], mob("minecraft:pig", 30, 0, leashed=True)],
+                             [output[1], mob("minecraft:pig", 30, 0)]).to_json()
+    assert entities.lost_precious(named) == "1 named mob was lost, and 2 leashed mobs lost their leashes"
+
+
+def test_leashes_are_read_from_both_editions(tmp_path: Path) -> None:
+    tied = {**bedrock_mob("minecraft:llama", (0, 64, 0)), "LeasherID": TAG_Long(-4294967291)}
+    free = {**bedrock_mob("minecraft:cow", (4, 64, 4)), "LeasherID": TAG_Long(-1)}
+    bedrock_world = make_bedrock_world(tmp_path / "b", tables=[bedrock_actors([tied, free])])
+    assert sorted((e.id, e.leashed) for e in entities.bedrock_entities(bedrock_world)) == [
+        ("minecraft:cow", False), ("minecraft:llama", True)
+    ]
+    java_world = java_with(tmp_path / "j", [
+        java_mob("minecraft:llama", (0, 64, 0), leash=TAG_Int_Array([0, 64, 1])),
+        java_mob("minecraft:horse", (2, 64, 0), Leash=TAG_Compound({"X": TAG_Int(0), "Y": TAG_Int(64), "Z": TAG_Int(1)})),
+        java_mob("minecraft:cow", (4, 64, 4)),
+    ])
+    assert [(e.id, e.leashed) for e in entities.java_entities(java_world)] == [
+        ("minecraft:llama", True), ("minecraft:horse", True), ("minecraft:cow", False)
+    ]
+
+
+def test_cli_fails_when_a_leash_is_lost(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    tied = {**bedrock_mob("minecraft:llama", (0, 64, 0)), "LeasherID": TAG_Long(77)}
+    source = make_bedrock_world(tmp_path / "b", tables=[bedrock_actors([tied])])
+    converted = java_with(tmp_path / "j", [java_mob("minecraft:llama", (0, 64, 0))])
+    code, _, err = invoke(capsys, "world", "entities", "compare", str(source), str(converted))
+    assert (code, err.splitlines()[:4]) == (
+        EXIT_FAILED,
+        ["1 leashed mob lost its leash", "  Entities: 1 → 1", "    kept: 1", "      leashed: 0 kept their leash, 1 lost it"],
     )

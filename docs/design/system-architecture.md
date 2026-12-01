@@ -1132,13 +1132,14 @@ Minecraft deletes an item it doesn't know when it loads the chunk or player hold
 
 `world entities compare <source> <converted>` shows which entities survived a conversion, for Java and Bedrock worlds on either side. It only reads. `world convert` runs the same comparison on its own output, after empty chunks are removed, and stores it as `entity_changes` in the [conversion record](#conversion-record).
 
-Bedrock and Java name some entities differently (`minecraft:villager_v2`, `minecraft:villager`), so entities are matched by dimension and position, not by id, and no table of names is kept. Each source entity is matched first to an entity of the same id within 2 blocks, then to an entity of any id within 0.5 blocks: converters keep a renamed entity where it was, and a wider gap pairs neighbours, such as a villager and the item frame beside it. Named mobs are matched first, then tamed ones. Riders count as entities of their own. Beyond ids, only positions, custom names, tamed state and riders are read: fields stable for years ([ADR-0017](../decisions/ADR-0017-lean-on-tools-not-readers.md)). Bedrock entities are the ones Bedrock loads, as in [Bedrock counts](#bedrock-counts). Java worlds saved before 1.17 are refused.
+Bedrock and Java name some entities differently (`minecraft:villager_v2`, `minecraft:villager`), so entities are matched by dimension and position, not by id, and no table of names is kept. Each source entity is matched first to an entity of the same id within 2 blocks, then to an entity of any id within 0.5 blocks: converters keep a renamed entity where it was, and a wider gap pairs neighbours, such as a villager and the item frame beside it. Named mobs are matched first, then tamed ones. Riders count as entities of their own. Beyond ids, only positions, custom names, tamed state, leashes and riders are read: fields stable for years ([ADR-0017](../decisions/ADR-0017-lean-on-tools-not-readers.md)). Bedrock entities are the ones Bedrock loads, as in [Bedrock counts](#bedrock-counts). Java worlds saved before 1.17 are refused.
 
 ```json
 // world entities compare --json, and entity_changes in the conversion record
 {
   "kept": 1206,
   "changed_type": [{ "from": "minecraft:llama", "to": "minecraft:trader_llama", "count": 5 }],
+  "leashes": { "kept": 30, "lost": 0 },
   "lost_named": [{ "name": "Biscuit", "type": "minecraft:wolf", "tamed": true, "unbuilt": false,
                    "dimension": "minecraft:overworld", "x": 120, "y": 64, "z": -40 }],
   "lost_tamed": [{ "type": "minecraft:cat", "unbuilt": true, "dimension": "minecraft:the_nether", "x": -40, "y": 70, "z": 212 }],
@@ -1151,6 +1152,7 @@ Bedrock and Java name some entities differently (`minecraft:villager_v2`, `minec
 
 - `kept`: source entities matched in the output.
 - `changed_type`: matches whose id differs, counted per pair. Expected renames such as `villager_v2 → villager` are listed too, so nothing is hidden.
+- `leashes`: among source mobs that were kept and leashed, how many are still leashed in the output and how many lost their leash. Java keeps a leash on the mob rather than in its knot, so a lost leash knot is an acceptable loss, but a mob without its leash is free to wander. A leash that breaks later, while the world runs, isn't seen.
 - `lost_named`: every unmatched source entity with a custom name, wherever it was. Positions are block coordinates, rounded down, and `null` when the entity has none.
 - `lost_tamed`: unmatched entities that are tamed but not named.
 - `unbuilt`, on each named or tamed loss: whether it was in a chunk Bedrock hasn't built. Converters skip those chunks, so this explains the loss. Always `false` for a Java source.
@@ -1159,7 +1161,7 @@ Bedrock and Java name some entities differently (`minecraft:villager_v2`, `minec
 - `lost_unexplained`: every other unnamed, untamed loss, counted by type.
 - `added`: unmatched output entities, counted by type. Item frames appear here because Bedrock stores them as blocks.
 
-The terminal report lists named mobs, then tamed ones, up to 10 each, with positions as `[x y z]`, the dimension added when it isn't the Overworld, and `(chunk not built)` after a loss from such a chunk; the other groups are counted by type, 10 types at most. Losing a named or tamed mob is a warning on `world convert`, and makes `world entities compare` exit 1.
+The terminal report lists named mobs, then tamed ones, up to 10 each, with positions as `[x y z]`, the dimension added when it isn't the Overworld, and `(chunk not built)` after a loss from such a chunk; the other groups are counted by type, 10 types at most. The leash count is shown under `kept` when any kept mob was leashed. Losing a named or tamed mob, or a mob losing its leash, is a warning on `world convert`, and makes `world entities compare` exit 1.
 
 #### Acceptable losses
 
@@ -1261,7 +1263,7 @@ A conversion record is evidence about one conversion. `world convert` makes a ve
     "entities": { "minecraft:item_frame": 12, "minecraft:painting": 4 }
   },
   "entity_changes": {
-    "kept": 16, "changed_type": [], "lost_named": [], "lost_tamed": [],
+    "kept": 16, "changed_type": [], "leashes": { "kept": 0, "lost": 0 }, "lost_named": [], "lost_tamed": [],
     "lost_unbuilt": {}, "lost_acceptable": {},
     "lost_unexplained": { "minecraft:villager_v2": 41, "minecraft:cow": 12 },
     "added": { "minecraft:item_frame": 12 }

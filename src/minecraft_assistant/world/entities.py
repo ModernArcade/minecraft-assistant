@@ -12,8 +12,12 @@ short and fails safe, since a type missing from it is reported as
 unexplained; it records the versions it was checked against, so a newer
 world says it may be out of date.
 
-Only ids, positions, custom names, tamed state and riders are read; those
-fields have been stable for years (ADR-0017). The report format is
+For mobs that were kept, the comparison also checks that a leashed mob is
+still leashed: Java keeps the leash on the mob, so a lost leash knot is
+fine, but a mob that lost its leash is free to wander.
+
+Only ids, positions, custom names, tamed state, leashes and riders are read;
+those fields have been stable for years (ADR-0017). The report format is
 documented in the architecture and was signed off by the owner (ADR-0016).
 """
 
@@ -54,6 +58,7 @@ class Entity:
     name: str | None = None
     tamed: bool = False
     unbuilt: bool = False  # in a chunk Bedrock hasn't built
+    leashed: bool = False
 
 
 @dataclass(frozen=True)
@@ -99,6 +104,8 @@ def stale_note(*worlds: tuple[str, str | None]) -> str | None:
 class Changes:
     kept: int = 0
     changed_type: Counter[tuple[str, str]] = field(default_factory=Counter)
+    leashes_kept: int = 0
+    leashes_lost: int = 0
     lost_named: list[Entity] = field(default_factory=list)
     lost_tamed: list[Entity] = field(default_factory=list)
     lost_unbuilt: Counter[str] = field(default_factory=Counter)
@@ -113,6 +120,7 @@ class Changes:
                 {"from": a, "to": b, "count": n}
                 for (a, b), n in sorted(self.changed_type.items(), key=lambda item: (-item[1], item[0]))
             ],
+            "leashes": {"kept": self.leashes_kept, "lost": self.leashes_lost},
             "lost_named": [
                 {"name": e.name, "type": e.id, "tamed": e.tamed, "unbuilt": e.unbuilt, "dimension": e.dimension, **_xyz(e)}
                 for e in sorted(self.lost_named, key=lambda e: (e.name or "", e.id))
@@ -174,6 +182,7 @@ def _bedrock_entity(tag: dict[str, Any], where: tuple[int, int, int], built: boo
         name=name if isinstance(name, str) and name else None,
         tamed=tag.get("IsTamed") == 1,
         unbuilt=not built,
+        leashed=isinstance(tag.get("LeasherID"), int) and tag["LeasherID"] != -1,
     )
 
 
@@ -200,6 +209,7 @@ def _java_entity(tag: Any, dimension: str, found: list[Entity]) -> None:
             position=(position[0], position[1], position[2]) if len(position) >= 3 else None,
             name=_java_name(tag["CustomName"]) if "CustomName" in tag else None,
             tamed=bool("Tame" in tag and tag["Tame"].value) or "Owner" in tag or "OwnerUUID" in tag,
+            leashed="leash" in tag or "Leash" in tag,  # renamed in 1.21
         )
     )
     for rider in _list(tag, "Passengers"):
@@ -265,6 +275,11 @@ def compare(
             other = output[matched[n]]
             if other.id != entity.id:
                 changes.changed_type[(entity.id, other.id)] += 1
+            if entity.leashed:
+                if other.leashed:
+                    changes.leashes_kept += 1
+                else:
+                    changes.leashes_lost += 1
         elif entity.name:
             changes.lost_named.append(entity)
         elif entity.tamed:
@@ -295,13 +310,16 @@ def _by_count(counts: Counter[str]) -> dict[str, int]:
 
 
 def lost_precious(changes: dict[str, Any]) -> str | None:
-    """'2 named and 1 tamed mob were lost', or None when none were."""
-    named, tamed = len(changes["lost_named"]), len(changes["lost_tamed"])
-    if not named and not tamed:
-        return None
-    parts = [f"{named} named" if named else "", f"{tamed} tamed" if tamed else ""]
-    total = named + tamed
-    return f"{' and '.join(p for p in parts if p)} mob{'s' if total > 1 else ''} {'were' if total > 1 else 'was'} lost"
+    """'2 named and 1 tamed mobs were lost, and 1 leashed mob lost its leash', or None."""
+    named, tamed, leashes = len(changes["lost_named"]), len(changes["lost_tamed"]), changes["leashes"]["lost"]
+    sentences = []
+    if named or tamed:
+        parts = [f"{named} named" if named else "", f"{tamed} tamed" if tamed else ""]
+        total = named + tamed
+        sentences.append(f"{' and '.join(p for p in parts if p)} mob{'s' if total > 1 else ''} {'were' if total > 1 else 'was'} lost")
+    if leashes:
+        sentences.append(f"{leashes} leashed mob{'s' if leashes > 1 else ''} lost {'their leashes' if leashes > 1 else 'its leash'}")
+    return ", and ".join(sentences) or None
 
 
 def report(changes: dict[str, Any], output_edition: str = "java", limit: int = LIMIT, note: str | None = None) -> list[str]:
@@ -316,6 +334,9 @@ def report(changes: dict[str, Any], output_edition: str = "java", limit: int = L
     if changes["changed_type"]:
         pairs = [f"{_short(c['from'])} → {_short(c['to'])}{_times(c['count'])}" for c in changes["changed_type"]]
         lines.append("    changed type: " + _joined(pairs, limit))
+    leashes = changes["leashes"]
+    if leashes["kept"] or leashes["lost"]:
+        lines.append(f"    leashed: {leashes['kept']:,} kept their leash, {leashes['lost']:,} lost it")
     lines.append(f"  lost, named: {len(lost_named):,}")
     for entity in lost_named[:limit]:
         details = _short(entity["type"]) + (", tamed" if entity["tamed"] else "")

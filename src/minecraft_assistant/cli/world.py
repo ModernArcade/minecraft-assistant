@@ -1992,13 +1992,15 @@ NOTES
   Use it after converting by hand, for example with je2be; world convert runs
   the same comparison itself. Entities are matched by dimension and position,
   within 2 blocks, so a renamed type (villager_v2 to villager) shows as a type
-  change, not a loss. Named mobs are listed first, then tamed ones. Losses in
-  chunks Bedrock hasn't built are harmless: those chunks generate fresh mobs.
+  change, not a loss. Named mobs are listed first, then tamed ones, then
+  whether leashed mobs kept their leash. Losses in chunks Bedrock hasn't built
+  are harmless: those chunks generate fresh mobs, and so are the acceptable
+  losses, such as arrows in flight.
   Works on Java and Bedrock worlds, and only reads them. Read copies of worlds
   a game or server has open.
 
 EXIT CODES
-  0 no named or tamed mobs lost   1 named or tamed mobs lost   2 could not run
+  0 no named or tamed mobs or leashes lost   1 some were lost   2 could not run
 """
 
 

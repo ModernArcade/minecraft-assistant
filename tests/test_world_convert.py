@@ -121,7 +121,7 @@ def test_conversion_passes_and_fills_the_signed_off_record(fake_jar: Path, bedro
     assert list(payload["output"]) == ["edition", "version", "data_version", "content_sha256", "entities"]
     assert payload["output"]["entities"] == {"minecraft:item_frame": 1}
     assert payload["entity_changes"] == {
-        "kept": 0, "changed_type": [], "lost_named": [], "lost_tamed": [],
+        "kept": 0, "changed_type": [], "leashes": {"kept": 0, "lost": 0}, "lost_named": [], "lost_tamed": [],
         "lost_unbuilt": {}, "lost_acceptable": {}, "lost_unexplained": {}, "added": {"minecraft:item_frame": 1},
     }
     assert payload["tool"]["output_format"] == "JAVA_1_21_1"
