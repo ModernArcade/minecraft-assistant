@@ -191,7 +191,8 @@ Building our own is a judgment call, not a prohibition. A small tool of our own 
 - the task is simple;
 - what it handles is stable and likely to stay that way;
 - it will need little maintenance or testing;
-- the alternative is a bulky tool or dependency for a lightweight or basic job.
+- the alternative is a bulky tool or dependency for a lightweight or basic job;
+- interfacing with the other tool could be expensive to maintain over time.
 
 Weigh the code we would own against what the existing tool would cost: its size, setup, licence, and platform support. State which way the decision went and why. [ADR-0017](../decisions/ADR-0017-lean-on-tools-not-readers.md) applies this to Minecraft file formats.
 
