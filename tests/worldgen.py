@@ -117,3 +117,103 @@ def make_bedrock_world(root: Path, *, name: str = "Bedrock World", version: Sequ
     )
     (root / "level.dat").write_bytes(struct.pack("<ii", 10, len(payload)) + payload)
     return root
+
+
+Record = tuple[bytes, int, bytes | None]  # key, sequence number, value (None deletes)
+
+
+def _varint(n: int) -> bytes:
+    out = bytearray()
+    while n >= 0x80:
+        out.append(n & 0x7F | 0x80)
+        n >>= 7
+    return bytes(out + bytes([n]))
+
+
+def _prefixed(data: bytes) -> bytes:
+    return _varint(len(data)) + data
+
+
+def _table_block(entries: Sequence[tuple[bytes, bytes]], compression: int) -> bytes:
+    body = b"".join(_varint(0) + _varint(len(k)) + _varint(len(v)) + k + v for k, v in entries)
+    body += struct.pack("<II", 0, 1)  # one restart point, at 0
+    if compression == 2:
+        body = zlib.compress(body)
+    elif compression == 4:
+        packer = zlib.compressobj(wbits=-15)
+        body = packer.compress(body) + packer.flush()
+    return body
+
+
+def write_table(path: Path, records: Sequence[Record], compression: int = 4) -> None:
+    """Write a LevelDB table (.ldb): one data block, an index, and a footer."""
+    ordered = sorted(records, key=lambda r: (r[0], -r[1]))
+    entries = [(k + struct.pack("<Q", s << 8 | (0 if v is None else 1)), v or b"") for k, s, v in ordered]
+    out = bytearray()
+
+    def add(entries: Sequence[tuple[bytes, bytes]]) -> bytes:
+        block = _table_block(entries, compression)
+        handle = _varint(len(out)) + _varint(len(block))
+        out.extend(block + bytes([compression]) + b"\0\0\0\0")  # checksums aren't verified
+        return handle
+
+    data_handle = add(entries)
+    meta_handle = add([])
+    index_handle = add([(entries[-1][0], data_handle)])
+    footer = meta_handle + index_handle
+    out.extend(footer + b"\0" * (40 - len(footer)) + struct.pack("<Q", 0xDB4775248B80FB57))
+    path.write_bytes(bytes(out))
+
+
+def write_log(path: Path, payloads: Sequence[bytes]) -> None:
+    """Write LevelDB log records, split across 32 KiB blocks as LevelDB does."""
+    out = bytearray()
+    for payload in payloads:
+        first = True
+        while True:
+            left = 32768 - len(out) % 32768
+            if left < 7:
+                out.extend(b"\0" * left)
+                left = 32768
+            chunk, payload = payload[: left - 7], payload[left - 7 :]
+            kind = (1 if not payload else 2) if first else (4 if not payload else 3)
+            out.extend(b"\0\0\0\0" + struct.pack("<HB", len(chunk), kind) + chunk)
+            first = False
+            if not payload:
+                break
+    path.write_bytes(bytes(out))
+
+
+def write_batch(records: Sequence[Record]) -> bytes:
+    """A LevelDB write batch; records must have consecutive sequence numbers."""
+    body = b"".join(
+        (b"\0" + _prefixed(k)) if v is None else (b"\1" + _prefixed(k) + _prefixed(v)) for k, _, v in records
+    )
+    return struct.pack("<QI", records[0][1], len(records)) + body
+
+
+def write_leveldb(
+    db: Path,
+    *,
+    tables: Sequence[Sequence[Record]] = (),
+    log: Sequence[Sequence[Record]] = (),
+    stale_table: Sequence[Record] = (),
+    old_log: Sequence[Sequence[Record]] = (),
+    compression: int = 4,
+) -> Path:
+    """Write a LevelDB database as Bedrock does. Tables are 000005.ldb onward,
+    listed in the MANIFEST; the live log is 000020.log. ``stale_table`` and
+    ``old_log`` are left behind but not live, as after a compaction."""
+    db.mkdir(parents=True, exist_ok=True)
+    edit = bytes([1]) + _prefixed(b"leveldb.BytewiseComparator") + bytes([2]) + _varint(20)
+    for number, records in enumerate(tables, start=5):
+        write_table(db / f"{number:06d}.ldb", records, compression)
+        edit += bytes([7]) + _varint(0) + _varint(number) + _varint(0) + _prefixed(b"a") + _prefixed(b"z")
+    if stale_table:
+        write_table(db / "000003.ldb", stale_table, compression)
+    write_log(db / "MANIFEST-000002", [edit])
+    (db / "CURRENT").write_text("MANIFEST-000002\n")
+    write_log(db / "000020.log", [write_batch(batch) for batch in log])
+    if old_log:
+        write_log(db / "000004.log", [write_batch(batch) for batch in old_log])
+    return db

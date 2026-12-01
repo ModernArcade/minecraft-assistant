@@ -1149,7 +1149,7 @@ A conversion record is evidence about one conversion. `world convert` makes a ve
 }
 ```
 
-- `source.entities` and `output.entities` count entities by type. Each is present only when counting is possible. Bedrock sources aren't counted yet ([ADR-0017](../decisions/ADR-0017-lean-on-tools-not-readers.md)), so `source.entities` is absent for them. When both are present, the difference is what the conversion dropped. It is printed, not stored.
+- `source.entities` and `output.entities` count entities by type. Each is present only when counting is possible. Bedrock sources aren't counted yet, so `source.entities` is absent for them; the database reader that would count them exists ([ADR-0020](../decisions/ADR-0020-bedrock-database-reader.md)), the counting does not. When both are present, the difference is what the conversion dropped. It is printed, not stored.
 - Chunker's known losses (mobs, structure data) are printed before converting. They aren't stored in each record.
 - `snapshot_sha256` is the archive checksum of the verified snapshot to restore from.
 - Timestamps are UTC, in ISO 8601, to the second.

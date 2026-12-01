@@ -70,9 +70,9 @@ Current readers and their justification:
 | Java `level.dat` and Anvil region files (chunk presence, entity ids) | Container format stable since 2012; reads only presence and `id` |
 | Bedrock `level.dat` header and metadata | Small, stable header plus a few named fields |
 
-Deferred: Bedrock world-database (LevelDB) reading for entity and
-block-entity counts. An external tool will be sought first
-([roadmap](../roadmap.md)).
+Bedrock world-database (LevelDB) reading was deferred here until an
+external tool had been sought. It was decided in
+[ADR-0020](ADR-0020-bedrock-database-reader.md).
 
 This was the owner's explicit choice.
 

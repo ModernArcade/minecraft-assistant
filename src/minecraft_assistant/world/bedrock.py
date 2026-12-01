@@ -1,9 +1,8 @@
 """Bedrock Edition worlds: level.dat only.
 
 Bedrock's level.dat is an 8-byte header (storage version, payload length),
-then little-endian NBT. Chunk and entity data live in a LevelDB database
-using Mojang's compression, which no permissively licensed Python library
-reads; counting them is deferred (see the roadmap).
+then little-endian NBT. Chunk and entity data live in the world's LevelDB
+database, which bedrock_db reads.
 """
 
 from __future__ import annotations

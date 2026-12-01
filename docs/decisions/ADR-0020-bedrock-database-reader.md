@@ -2,7 +2,7 @@
 type: decision
 title: Read Bedrock world databases with a small read-only reader of our own
 decided: 2026-12-01
-stage: draft
+stage: provisional
 reopen_trigger: Mojang changes the database's file or compression format, the reader needs repeated fixes, or an open-source library that installs everywhere covers it
 ---
 
@@ -42,8 +42,8 @@ We will write a read-only Bedrock database reader in Python, limited to:
    key.
 2. **Record keys:** chunk position, dimension and record type, so a tool can
    list which records a chunk has.
-3. **Little-endian NBT values:** decoded generically, for records stored as
-   NBT, such as block entities, entities and `level.dat`.
+3. **Little-endian NBT values:** decoded with pynbt, already a dependency,
+   for records stored as NBT, such as block entities and entities.
 
 It will not interpret sub-chunk block storage, block states, items or
 biomes; those stay with established tools. It opens files for reading only.
@@ -59,8 +59,8 @@ comparing a source world with its conversion, and test fixtures.
 - **Stable:** the LevelDB file format has been unchanged for about a decade.
   Mojang's additions are compression types. The chunk key layout changed
   once, in 1.18.30.
-- **Small and focused:** about 150 lines for the container and keys, plus a
-  generic NBT decoder. A reader of this kind was written and used to confirm
+- **Small and focused:** under 300 lines, mostly the storage format; NBT
+  decoding is pynbt's. A reader of this kind was written and used to confirm
   the empty-chunk cause.
 - **Low maintenance:** what changes every release (block and item formats) is
   outside its scope. Automated tests cover it; no manual testing is needed.
