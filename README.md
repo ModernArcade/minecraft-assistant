@@ -18,8 +18,13 @@ Every job works on a copy of your world and ends with a check on a real Minecraf
 - [x] [Move builds](knowledge/structure-copying.md) between worlds, and save them to share.
 - [x] Back up worlds you can trust.
 - [x] Find out what's wrong: [holes in the ground](knowledge/debugging-in-game.md), and items Java would delete.
-- [ ] Repair broken worlds.
-- [ ] Manage all your servers and modpacks in one place.
+
+### On the horizon
+
+- [ ] [Repair broken worlds](docs/roadmap.md#knowledge-and-design-backlog).
+- [ ] [Manage all your servers](docs/roadmap.md#next-server-management) and modpacks in one place.
+
+See the [roadmap](docs/roadmap.md) for what's planned.
 
 ## Get started
 
