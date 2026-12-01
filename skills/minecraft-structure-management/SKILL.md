@@ -26,7 +26,8 @@ its **Upstream** links for WorldEdit releases newer than its **Checked** date
   with `--accept-eula` or in the settings file.
 - The workbench needs the user's Minecraft username, given with `--op` or as
   `minecraft_player` in the settings file, and a normal Java client at the
-  same version as the world.
+  same version as the world. Suggest the optional WorldEdit CUI client mod
+  (Fabric). It outlines the selection in game, which makes checking it easy.
 
 ## Copying a building
 
@@ -36,8 +37,12 @@ its **Upstream** links for WorldEdit releases newer than its **Checked** date
 2. Guide them in game:
    - stand at a spot that will be easy to match in the destination, such as
      the front door, because pastes are placed relative to where they stand;
-   - `//pos1` at one corner and `//pos2` at the opposite corner, covering
-     the build from its lowest to its highest block;
+   - `//wand` for a wooden axe, then **left-click** one corner block (pos1)
+     and **right-click** the opposite corner block (pos2), covering the build
+     from its lowest to its highest block. `//hpos1` and `//hpos2` select the
+     block being looked at, for far corners. `//expand vert` covers the full
+     height when unsure about foundations. Chat reports the selection size
+     after each click;
    - `//copy`, or `//copy -e` to include armor stands, item frames and
      villagers;
    - `//schem save <name>`.

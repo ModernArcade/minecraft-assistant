@@ -8,7 +8,12 @@ WorldEdit doesn't move things between worlds directly. It goes through a
 
 ## How WorldEdit copies
 
-- `//pos1` and `//pos2` mark opposite corners of the area. `//copy` copies it
+- **Selecting:** `//wand` gives a wooden axe. Left-click a block to set
+  pos1 and right-click to set pos2. `//hpos1` and `//hpos2` use the block
+  you're looking at; `//pos1` and `//pos2` use the block you stand on.
+  `//expand vert` extends the selection to the world's full height. The
+  optional client mod WorldEdit CUI outlines the selection in game.
+- `//copy` copies the selected area
   to your clipboard on that server: blocks with their orientation, chest
   contents, sign text and banner patterns. `//copy -e` also copies entities
   such as armor stands, item frames and villagers.
