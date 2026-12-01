@@ -131,3 +131,72 @@ def test_cli_refusals(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> Non
     (tmp_path / "notes.schem").write_text("x")
     code, _, err = invoke(capsys, "structure", "scrub", str(tmp_path / "notes.schem"), "--output", str(tmp_path / "out"))
     assert (code, err.splitlines()) == (EXIT_CANNOT_RUN, ["Not a schematic this can scrub", f"  {tmp_path / 'notes.schem'}: not a gzip-compressed schematic"])
+
+
+def sized(path: Path, layers: list[list[str]], width: int, length: int, offset: list[int]) -> Path:
+    """A Sponge v3 schematic from layers of block names, bottom first, x fastest then z."""
+    names = sorted({n for layer in layers for n in layer})
+    data = bytes(names.index(n) for layer in layers for n in layer)
+    blocks = TAG_Compound({"Palette": TAG_Compound({n: TAG_Int(i) for i, n in enumerate(names)}), "Data": TAG_Byte_Array(data)})
+    schematic = TAG_Compound({
+        "Version": TAG_Int(3), "DataVersion": TAG_Int(3955),
+        "Width": TAG_Short(width), "Height": TAG_Short(len(layers)), "Length": TAG_Short(length),
+        "Offset": TAG_Int_Array(offset), "Blocks": blocks,
+    })
+    return write(path, NBTFile(value={"Schematic": schematic}))
+
+
+GROUND = ["minecraft:grass_block"] * 6
+STATUE = ["minecraft:air", "minecraft:stone", "minecraft:air", "minecraft:stone", "minecraft:air", "minecraft:air"]
+
+
+@pytest.mark.parametrize(("corner", "ground", "offset"), [
+    ("north-west", 1, [0, -1, 0]),
+    ("north-east", 1, [-2, -1, 0]),
+    ("south-west", 0, [0, 0, -1]),
+    ("south-east", 2, [-2, -2, -1]),
+])
+def test_the_anchor_moves_to_the_chosen_corner(tmp_path: Path, corner: str, ground: int, offset: list[int]) -> None:
+    source = sized(tmp_path / "statue.schem", [GROUND, GROUND, STATUE], width=3, length=2, offset=[1, -2, 3])
+    original = source.read_bytes()
+    result = structures.anchor(source, tmp_path / "out", corner, ground)
+    assert result.to_json() == {
+        "source": str(source), "output": str(tmp_path / "out" / "statue.schem"), "format": "sponge-3",
+        "corner": corner, "ground_layers": ground,
+        "offset": {"before": [1, -2, 3], "after": offset},
+        "bottom_layer": {"filled": 6, "of": 6},
+    }
+    assert list(read(result.output)["Schematic"]["Offset"].value) == offset
+    assert source.read_bytes() == original
+
+
+def test_the_bottom_layer_count_sees_only_air(tmp_path: Path) -> None:
+    source = sized(tmp_path / "s.schem", [STATUE, GROUND], width=3, length=2, offset=[0, 0, 0])
+    assert (structures.anchor(source, tmp_path / "out", "north-west", 0).filled, 6) == (2, 6)
+
+
+def test_anchoring_refuses_what_it_cant_do(tmp_path: Path) -> None:
+    with pytest.raises(structures.NotAStructure, match="only WorldEdit's current format"):
+        structures.anchor(sponge2(tmp_path / "old.schem", [0, 0, 0]), tmp_path / "out", "north-west", 0)
+    tall = sized(tmp_path / "t.schem", [GROUND, STATUE], width=3, length=2, offset=[0, 0, 0])
+    with pytest.raises(structures.NotAStructure, match="2 blocks tall, so it can't have 2 layers of ground"):
+        structures.anchor(tall, tmp_path / "out", "north-west", 2)
+
+
+def test_cli_anchor_report_and_warning(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    source = sized(tmp_path / "statue.schem", [GROUND, STATUE], width=3, length=2, offset=[1, -2, 3])
+    code, out, err = invoke(capsys, "structure", "anchor", str(source), "--output", str(tmp_path / "a"), "--corner", "north-west", "--ground", "1")
+    assert (code, out, err.splitlines()) == (EXIT_OK, "", [
+        "Anchor moved: stand on the north-west corner block, then paste",
+        f"  from    {source}",
+        f"  to      {tmp_path / 'a' / 'statue.schem'}",
+        "  corner  north-west, 1 ground layer",
+        "  bottom  6 of 6 blocks filled",
+    ])
+    code, _, err = invoke(capsys, "structure", "anchor", str(source), "--output", str(tmp_path / "b"), "--corner", "south-east", "--ground", "0")
+    assert (code, err.splitlines()[0], err.splitlines()[-1]) == (
+        EXIT_OK, "Anchor moved: stand at the south-east corner, then paste",
+        "  warning: the bottom layer is full; if it's ground, use --ground 1 or more",
+    )
+    code, _, err = invoke(capsys, "structure", "anchor", str(source), "--output", str(tmp_path / "a"), "--corner", "north-west", "--ground", "1")
+    assert (code, err.splitlines()[0]) == (EXIT_CANNOT_RUN, "The anchored copy already exists")

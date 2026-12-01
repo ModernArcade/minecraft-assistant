@@ -9,4 +9,5 @@ WorldEdit, in short (type these in chat):
   //schem save <name>  save it to the shared schematics folder
   //schem load <name>  load one, then //paste -a to paste it without its air
   //undo               undo the last change
+Pasted a block off? minecraft-assistant structure anchor moves the paste spot to a corner.
 Optional: the WorldEdit CUI client mod draws your selection in game.

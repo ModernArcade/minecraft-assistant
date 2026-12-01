@@ -1318,6 +1318,26 @@ server, including the workbench, sets it.
 - `format`: `sponge-1`, `sponge-2`, or `sponge-3`.
 - `removed`: which of `origin`, `date`, `author`, and `name` were present and removed; empty when the file was already scrubbed.
 
+### Structure anchoring
+
+`structure anchor <schematic> --output <dir> --corner <corner> --ground <layers>` writes a copy whose anchor, where you stand to paste, is a corner of the build. The anchor is what the format calls `Offset` and WorldEdit the clipboard's origin; `//copy` sets it wherever the player happens to stand. With `--ground` layers of ground at the bottom, the player stands on that corner's ground block and the build's ground replaces theirs (`Offset` y is minus the layers); with none, they stand at the corner and the build sits on the ground (`Offset` y is 0). North is -z, west is -x. Only Sponge v3 is anchored, because older versions store the anchor in two fields whose combination isn't certain. The report counts the bottom layer's non-air blocks and warns when `--ground 0` meets a full bottom layer. The output was signed off by the owner (ADR-0016).
+
+```json
+// structure anchor --json
+{
+  "source": "/Users/you/minecraft-worlds/structures/statue-frog.schem",
+  "output": "/Users/you/anchored/statue-frog.schem",
+  "format": "sponge-3",
+  "corner": "north-west",
+  "ground_layers": 1,
+  "offset": { "before": [2, -2, -3], "after": [0, -1, 0] },
+  "bottom_layer": { "filled": 25, "of": 25 }
+}
+```
+
+- `offset`: the stored anchor, before and after. It is relative to the build, so it reveals nothing about the world.
+- `bottom_layer`: how many blocks of the bottom layer aren't air, out of how many.
+
 A structure copy has no record of its own. The edit is made by hand in game,
 and `world test` and `world add --parent` cover checking and recording the
 result.

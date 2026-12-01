@@ -78,6 +78,16 @@ By default it's `structures/` in the worlds repository, so schematics are
 kept and versioned. A copy from world A to world B is two workbench sessions,
 one on each world. The original worlds are never opened.
 
+## Where a paste lands
+
+`//copy` remembers where you stood, relative to the build: the anchor. Every
+paste puts the build back with the same relative position from where you
+stand then, so a copy made while standing one block up pastes one block low.
+`minecraft-assistant structure anchor` writes a copy anchored at a corner
+you choose. If the build includes ground layers, you stand on that corner's
+ground block and the build's ground replaces yours; if it doesn't, you stand
+at the corner and the build sits on the ground.
+
 ## Sharing a structure
 
 A schematic saved with `//schem save` holds more than the build: WorldEdit

@@ -107,6 +107,16 @@ its **Upstream** links for WorldEdit releases newer than its **Checked** date
 
 - Schematics stay in the shared folder (`structures/` in the worlds
   repository by default), so they can be pasted again later.
+- **Offer to anchor a saved structure at a corner**, so it pastes where the
+  user expects. Ask two things: which corner they'd like to stand on
+  (north-west, north-east, south-west, or south-east; F3 shows which way they
+  face), and whether the build includes ground under it, and how many
+  layers. `structure anchor` reports how full the bottom layer is: a full one
+  is usually ground, so ask about it, and if it warns, take that up with the
+  user. Then `minecraft-assistant structure anchor <schematic> --output <folder> --corner <corner> --ground <layers>`.
+  With ground, they stand on the corner's ground block to paste, using plain
+  `//paste` so the build's ground replaces theirs; without, they stand at the
+  corner.
 - **To share a structure, always scrub it first; never share an original.**
   `minecraft-assistant structure scrub <schematic> --output <folder>` writes
   a copy without where and when it was saved, into the folder it's going to.
