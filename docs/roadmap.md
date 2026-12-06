@@ -157,7 +157,7 @@ The previous MVP plan ([ADR-0004](decisions/archived/ADR-0004-thin-mvp.md), supe
 
 | # | Milestone | Summary |
 |---|---|---|
-| S1 | Server definition → Compose | `server.yaml` → `compose.yaml`, with config and datapack mounts. Golden tests against representative hand-written deployments. |
+| S1 | Server definition → Compose | `server.yaml` → `compose.yaml`, with config and datapack mounts. Golden tests against representative hand-written deployments. Being redesigned: [server management design](design/server-management.md) (blueprint, revisions, drivers). |
 | S2 | One mod list | packwiz commands. The server mod list is generated from the pack ([ADR-0008](decisions/ADR-0008-server-mods-from-packwiz.md)). Side-policy enforcement. Jar-metadata dependency scan. |
 | S3 | Client artifacts | `servers.dat` and the Prism instance archive from the same definition. |
 | S4 | Locks | Minecraft, loader, image digest, and pack index hash. The startup test is extended to check the mods that loaded. |

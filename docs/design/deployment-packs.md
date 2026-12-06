@@ -393,7 +393,7 @@ In its first form, a Deployment Pack is minimal: one server's definition, `serve
 
 ## Terminology
 
-> **Note:** The project's vocabulary is being settled in the [glossary](../glossary.md), which takes precedence where the two differ. For example, a "Deployment Pack" is being reconsidered as a *server blueprint*, and a "Deployment Instance" as a *server instance*.
+> **Note:** The project's vocabulary is being settled in the [glossary](../glossary.md), which takes precedence where the two differ. Running servers is being redesigned in [server management](server-management.md). For example, a "Deployment Pack" is being reconsidered as a *server blueprint*, and a "Deployment Instance" as a *server instance*.
 
 | Entity | Responsibility |
 |---|---|

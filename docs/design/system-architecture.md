@@ -516,7 +516,7 @@ minecraft-worlds/
 │   └── datapacks/               # datapacks mounted into several servers
 └── servers/
     └── <id>/
-        ├── server.yaml          # server definition (MVP form of a Deployment Pack)
+        ├── server.yaml          # server definition (MVP form of a Deployment Pack); being redesigned, see server-management.md
         ├── pack/                # packwiz pack — the single mod list for client and server
         ├── config/              # server-side mod configuration
         ├── datapacks/
