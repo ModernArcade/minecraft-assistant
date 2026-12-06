@@ -48,6 +48,7 @@ Not an official Minecraft product. Not approved by or associated with Mojang or 
 | Where | What |
 |---|---|
 | [docs/install.md](docs/install.md) | Installing the command and the skills, and the commands at a glance |
+| [docs/glossary.md](docs/glossary.md) | The project's vocabulary: what each term means |
 | [docs/roadmap.md](docs/roadmap.md) | What is being built, in what order, and when it counts as done |
 | [docs/decisions/](docs/decisions/README.md) | One record per decision |
 | [docs/design/](docs/design/system-architecture.md) | The architecture and component designs, kept current with the implementation |
