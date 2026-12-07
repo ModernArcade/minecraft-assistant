@@ -277,56 +277,154 @@ instance, world profile); files only the tool writes but people read may be
 YAML (revisions); append-only logs are JSONL (the history, which survives a
 crash mid-write); machine reports and command output are JSON.
 
-## Drivers
+## Drivers (*decided*)
 
 Minecraft Assistant decides what happens and in what order; a driver carries
-out each step on one kind of setup (*leaning*):
+out each step on one kind of setup. Every step is small and generic: none
+needs Minecraft knowledge, except `console`, which passes along text Minecraft
+Assistant chose.
 
-- stop and start the server;
-- take and restore a world snapshot;
-- deploy a server package;
-- send a console command (for example, to pause saving);
-- read status and logs;
-- hand over a copy of the world;
-- publish the client pack, and notify players.
+**The first drivers:**
 
-**The first three drivers:**
+- **manual**, built in and always available: walks the person through each
+  step and waits for them to say it's done;
+- **localhost**, built in, Docker on this computer: handles what it
+  reasonably can, proves each step worked, repairs what it can, and hands any
+  step it can't do to the person with an explanation;
+- **external drivers**, written by infrastructure tools or by anyone for
+  their own setup.
 
-- **manual**, always available: walks the person through each step and
-  waits for them to say it's done;
-- **localhost**, Docker on this computer: handles what it reasonably can,
-  proves each step worked, repairs what it can, and hands any step it can't
-  do to the person with an explanation (*decided*);
-- **infrastructure tool drivers**, written by those tools.
+### The steps
 
-**External drivers** (*decided*): drivers can live outside Minecraft
-Assistant, as separate programs speaking a small documented protocol, the
-way Terraform has providers and git has credential helpers. Minecraft
-Assistant defines and documents the protocol, ships the localhost driver as
-its reference driver, and provides a test suite every driver must pass. A
-driver for a private setup can then live privately, and nothing about that
-setup enters this project.
+| Step | What it does | Given | Returns |
+|---|---|---|---|
+| describe | what this driver can and can't do, and its protocol version | — | the steps it supports, and how (e.g. "snapshots: instant") |
+| list servers | which server instances this driver runs | — | their names and status |
+| status | running? anyone online? a stop scheduled? | a server instance | running or stopped, players online, anything coming up |
+| mark busy / unmark busy | ask the infrastructure tool to leave the server alone | a server instance | whether it was honored |
+| stop / start | | a server instance | done, or why not |
+| console | send a console command (pause saving, warn players) | the command | the server's reply |
+| logs | read the server's log | since when | the log lines |
+| snapshot / restore | take or restore a world snapshot | a server instance and label; or a snapshot id | the snapshot's id; or done |
+| read package | what's actually deployed now | a server instance | the Compose file as it is |
+| deploy package | put a new or updated server package in place | the Compose file (only Minecraft Assistant's lane changed) and its config | done, or why not |
+| remove deployment | take a server instance off its host (archive or delete) | a server instance, archive or delete | done; never touches the world unless explicitly asked, with confirmation |
+| export world / import world | hand over a copy of the world, or receive one | where to, or from | done, with checksums |
+| test run (optional) | run a disposable copy on the host (a filesystem clone can be instant) | the server package and a snapshot or clone | the server's log, for Minecraft Assistant to judge |
+| publish / notify | share the client pack; tell players | the file; a message | where it was published |
 
-**Choosing a driver** (*decided*): in the MVP, Minecraft Assistant asks which
-driver to use, with a flag on the command line; later this becomes
-configurable, and the skill offers to save the choice.
+**Only `describe` is required.** Anything a driver can't do falls back to the
+manual way, and Minecraft Assistant says so: "your driver can't take
+snapshots, so I'll make one from a copy; that takes a few minutes". A driver
+that only starts and stops servers still works; the procedures just ask the
+person more. Without a driver test run, Minecraft Assistant does the test run
+itself, using a copy from `export world`.
 
-**Pitfalls the design must handle:**
+### How a driver talks to Minecraft Assistant
 
-1. Failing halfway: procedures are resumable, and every driver step is safe to
-   repeat.
-2. Rollback needs configuration and data together: a revision carries both
-   (its contents and its snapshot).
-3. Two conductors: a scheduler that stops servers can collide with a change
-   in progress, so a driver can mark a server busy, which only works if the
-   infrastructure tool honors it.
-4. Uneven drivers: not every setup can snapshot instantly; drivers offer
-   fallbacks, or say honestly they can't.
-5. Reaching the data: when the world is on another machine, the driver hands
-   over a copy.
-6. Seeing what happened: drivers provide logs, not just "it's running".
-7. Power: restore and console commands need confirmation.
-8. Consistency: the driver test suite.
+A driver is **a program called once per step, with JSON in and JSON out**,
+the same shape as git credential helpers and kubectl plugins. It can be
+written in anything, even a shell script, and each step is independent and
+easy to test. Long steps print progress lines, which Minecraft Assistant
+shows.
+
+```text
+$ echo '{"server": "family-survival", "label": "before adding Create", "operation": "20261207T101500Z"}' \
+    | minecraft-assistant-driver-example snapshot
+{"ok": true, "snapshot": "family-survival@20261207T101500Z"}
+```
+
+A driver is found as a program named `minecraft-assistant-driver-<name>` on
+the PATH, or by a path in the settings file. The built-in drivers follow the
+same protocol internally. `driver list` shows the drivers found and what each
+supports; `driver check` runs a harmless `describe` to prove a driver works
+before it's used on a real server (command names illustrative).
+
+### Outcomes, safety and confirmation
+
+Every result says what kind of outcome it was:
+
+```json
+{"ok": false, "error": {"kind": "unreachable", "message": "can't reach the host", "retry": true}}
+```
+
+| Kind | Meaning | What Minecraft Assistant does |
+|---|---|---|
+| failed | tried, and it didn't work | stop or roll back, and explain |
+| not_supported | this driver can't do it | fall back to the manual way, and say so |
+| unreachable | can't reach the host right now | offer to retry, or wait |
+| busy | something else is changing this server | wait, or tell the person |
+| refused | the infrastructure tool's own rules said no | tell the person why; never work around it |
+
+- **Every step is safe to repeat.** Each call carries an operation id (the
+  revision's timestamp): repeating "snapshot" for the same operation returns
+  the snapshot already taken; "stop" on a stopped server succeeds.
+- **Resuming after a crash:** before each step, Minecraft Assistant records in
+  the history which step it's on; the deploying revision and the last recorded
+  step say where to pick up.
+- **Destructive steps** (restore, remove a deployment, delete a world):
+  Minecraft Assistant always asks the person first, then calls the step marked
+  as confirmed. A driver may still refuse; its infrastructure's rules win.
+- **Time limits** per step are configurable, like every default.
+- **Secrets never come back.** Results may be shown to people, so drivers
+  never return passwords or keys.
+
+### Choosing and configuring a driver
+
+In the MVP, Minecraft Assistant asks which driver to use, with a `--driver`
+flag; once agreed, the choice is saved in `instance.yaml`. The configuration
+order applies (flag, server instance, general settings, then the default,
+manual), and the skill offers to save choices so people aren't asked again.
+
+```yaml
+# the settings file: this machine's settings for each driver
+drivers:
+  example:
+    path: /opt/drivers/minecraft-assistant-driver-example   # only if not on the PATH
+    settings: { target: games }
+```
+
+```yaml
+# servers/family-survival/instance.yaml: this server's settings for its driver
+driver: example
+driver_settings: { priority: low }        # only the driver reads these
+```
+
+- **No secrets in either file.** The worlds repository is usually a git
+  repository, often shared; drivers get passwords and keys from their own
+  configuration or the environment.
+- **Running a driver means trusting it.** Minecraft Assistant only runs drivers
+  the person installed or named, never downloads one, and says which program
+  it's about to run the first time.
+- **Drivers state their protocol version** in `describe`, so a newer Minecraft
+  Assistant can refuse an incompatible driver clearly.
+
+### The driver test suite
+
+A test suite every driver can run (`driver test <name>`, illustrative), for
+each step the driver claims: results have the specified shapes and outcome
+kinds; claimed steps really work and unsupported ones say `not_supported`;
+repeats with the same operation id don't act twice; destructive steps without
+confirmation are refused; results contain nothing that looks like a secret;
+progress lines and time limits behave; the protocol version is stated.
+
+- It **never touches a real server**: it creates a throwaway test server
+  through the driver (a generated world, an obviously temporary name), runs
+  against it, and removes it. A driver's settings can point it at a safe
+  place for this.
+- The built-in drivers run it in the project's own tests: localhost against
+  real Docker in the live tests, manual with scripted answers standing in for
+  a person. An external driver runs it wherever it lives; its results never
+  need to leave that machine.
+- **Passing it is advisory:** Minecraft Assistant warns if a driver hasn't
+  passed, and the person decides.
+
+**Pitfalls the design handles:** failing halfway (safe repeats, resuming);
+rollback needing configuration and data together (a revision carries both);
+two conductors (mark busy, which works only if the infrastructure tool honors
+it); uneven drivers (`describe` and manual fallback); remote data (export and
+import); seeing what happened (logs); power (confirmation); consistency (the
+test suite).
 
 ## Procedures
 
@@ -458,8 +556,8 @@ person has said they're willing and able to host it. All three are offered.
 - Mods inline or in a packwiz pack; managed vs initial settings; settings
   copied straight or curated.
 - Whether a stopped server instance is still a server instance.
-- The driver protocol itself: the exact steps, what each returns, how a driver
-  is found and configured.
+- The exact JSON shapes of each driver step (to sign off before
+  implementation).
 - [ADR-0003](../decisions/ADR-0003-consumer-independence.md) as written says
   Minecraft Assistant never refers to any particular deployment system. The
   external-driver design keeps that true for its own code; whether the
