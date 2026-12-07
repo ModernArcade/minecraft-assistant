@@ -155,6 +155,10 @@ positions.
   down, players may not be able to start), and a fallback is considered.
 - R40. Tools are pinned, packwiz included, so results are the same on every
   machine.
+- R41. Servers can be built from a published modpack (Modrinth or
+  CurseForge), referenced by project and version. The pack's author owns its
+  mod list; Minecraft Assistant owns the rest of the blueprint, as for any
+  server.
 
 ## The pieces
 
@@ -817,6 +821,10 @@ fallback that starts with the last mods that worked is worth designing.
 - Where test runs happen, and its setting.
 - Generating the server's mod list from the pack, or letting the server image
   install the pack itself: to settle with the first prototype.
+- Servers from a published modpack (R41): whether people can add their own
+  mods on top, and how pack versions are compared before an upgrade. The
+  server image can install such packs itself; a CurseForge API key, where
+  needed, stays in the infrastructure tool's lane.
 - Whether a saved choice is mentioned each time it's used (suggested: a short
   line in the plan).
 - How long the old copy is kept after a move: until the person confirms, for
