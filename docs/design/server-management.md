@@ -48,8 +48,13 @@ These apply throughout, and to the skills that drive the commands.
 - **Defaults are guesses; make them configurable.** Numbers and behaviors
   chosen now (revisions kept, snapshots kept, test runs, driver choice) are
   best guesses. They are settings, so changing them later costs little.
-- **Configuration order:** a command-line flag, then the server instance's
-  own configuration, then the general settings file, then the default.
+- **Unset means ask.** A choice that matters is never made silently: if no
+  setting covers it, the skill asks. If a default is ever used instead, it
+  says so as it happens, so the person knows they can change it.
+- **When something is off, make it clear,** wherever fits the situation: the
+  command's output, the agent saying it, or the history.
+- **One change at a time** is recommended, not enforced: a move and an
+  upgrade together make failures hard to pin down.
 - **Advise, never impose, outside its own lane.** Minecraft Assistant sets
   sensible values when it creates a server package, then accepts whatever the
   infrastructure tool decides, pointing out what looks wrong or not ideal.
@@ -57,6 +62,90 @@ These apply throughout, and to the skills that drive the commands.
 - **Never assume who's playing.** "The people you'll play with" or
   "players", unless the person said otherwise.
 - **Show plans in plain words, not files.**
+
+## Requirements
+
+The requirements this design is checked against. Numbers are labels, not
+positions.
+
+**Source of truth**
+- R1. One source of truth for a server's Minecraft side: the blueprint. The
+  deployment side belongs to the infrastructure tool.
+- R2. Every value lives in one place; two at most, and only if the source of
+  truth isn't the Compose file itself.
+- R3. Docker is the default way to run a server.
+- R4. Other ways (Kubernetes, control panels, other tools) may be supported
+  later through drivers, without changing the source of truth. A driver for a
+  setup without Compose translates the server package, or falls back to
+  manual.
+
+**Staying in sync**
+- R5. Notice when the source of truth and the running setup disagree in
+  Minecraft Assistant's own lane.
+- R6. When they disagree, ask which way to apply the changes (keep them,
+  adopted as a revision, or overwrite) and recover without making a mess.
+- R7. Keeping things in sync must not become a chore that people skip.
+- R7a. Things never fall out of sync except through other tools or hand edits.
+
+**End to end, but light**
+- R8. It feels end to end: say what you want (a mod, an upgrade), and the
+  server gets changed, snapshotted, deployed and checked.
+- R9. Minecraft Assistant stays light: it doesn't become a deployment system.
+- R10. It reaches for other tools to deploy, back up and run things, states
+  its assumptions and defaults, and asks before proceeding.
+- R11. It works for many kinds of people and setups, not tied to any one
+  infrastructure tool.
+- R12. The project never learns any particular infrastructure
+  ([ADR-0003](../decisions/ADR-0003-consumer-independence.md)). It knows a
+  setup only through what a driver reports, and passes driver settings
+  through unread.
+
+**Mods**
+- R13. First: vanilla, Fabric and NeoForge, with mods from Modrinth.
+- R14. Soon after: CurseForge, for mods only available there; URLs and local
+  files too.
+- R15. Paper: not yet; worth exploring later.
+
+**Safety, players and trust**
+- R16. Logs aren't always safe to throw away. Removing a deployment keeps its
+  logs unless explicitly deleted.
+- R17. A server says which ports it needs; how they reach the network is
+  decided elsewhere. Port labels are optional.
+- R18. Never lose a world: a snapshot before any change touching the world;
+  destructive steps confirmed; the final snapshot kept when retiring.
+- R19. When something is off, make it clear: in the command's output, by the
+  agent, or in the history, whichever fits.
+- R20. Newcomers are asked, experts configure: asking is the default, saved
+  choices stop it, defaults are configurable.
+- R21. The players' side is kept in step: the client pack comes from the same
+  mod list.
+- R22. Bedrock servers are out of scope for now.
+- R23. Never restart under people's feet: if anyone's online, the person
+  chooses (warn and count down, wait until nobody's on, schedule, go ahead).
+- R24. Players can always join after a change: the client pack is published
+  in time with the restart; players are told when the address changes.
+- R25. Every change has a way back while its snapshot is kept: configuration
+  and world restored together.
+- R26. Never left half-done: an interrupted change can be resumed or rolled
+  back, and it says which state it's in.
+- R27. Copies of worlds are verified by checksums; the old copy is kept until
+  the person confirms a move.
+- R28. Changes can be tried on a disposable copy first (a test run), offered
+  whenever it's worth it.
+- R29. Say what protection actually exists: a snapshot is never called a
+  backup.
+- R30. Everything is recorded: deploys, rollbacks, test runs, adopted hand
+  edits and failures, in one history.
+- R31. No secrets in Minecraft Assistant's files or results; it runs only
+  drivers the person installed or named.
+- R32. It changes only its own lane of the server package; elsewhere it
+  advises, and the infrastructure tool's rules win when they refuse.
+- R33. It works even when a driver can do very little: missing steps fall
+  back to the person, said aloud.
+- R34. Do only what the change needs: a client-only mod changes only the
+  client pack; the image changes only when Java must.
+- R35. One change at a time: recommended, not enforced.
+- R36. Clarify intent before planning: restate the request and confirm.
 
 ## The pieces
 
@@ -71,9 +160,12 @@ instance is a copy of the blueprint.
 
 ### Server blueprint
 
-The Minecraft truth for one server. Illustrative:
+The Minecraft truth for one server, in `servers/<id>/blueprint.yaml`. The
+field list is approved; the `mods` section waits for a prototype, and the
+whole shape is signed off together before it's implemented.
 
 ```yaml
+schema_version: 1
 name: Family Survival
 description: A relaxed survival world with a few quality-of-life mods.
 
@@ -92,7 +184,7 @@ settings:
   difficulty: normal
   view-distance: 10
 
-world: family-survival            # a world profile
+world: family-survival            # a world profile's id
 
 expects:
   memory: 3G                       # worked out by Minecraft Assistant; the person has the final say
@@ -101,6 +193,22 @@ expects:
 recommends:                        # optional
   memory: 4G
 ```
+
+| Field | Meaning |
+|---|---|
+| `schema_version` | the file format's version, so later versions can read or upgrade old blueprints |
+| *(no `id`)* | the server's id is its folder name, so the two can't disagree |
+| `name` | optional display name, for people; never drives logic |
+| `description` | optional free text, for people and the agent; never drives logic |
+| `minecraft.edition` | `java` only for now; explicit because Bedrock servers may come later |
+| `minecraft.version` | the exact Minecraft version, quoted so YAML doesn't read it as a number |
+| `minecraft.mod_loader` | `type` (`fabric`, `neoforge`) and exact `version`; left out for vanilla |
+| `mods` | each mod's source and identifiers, and `side` (`server`, `client`, `both`): whether it goes on the server, in the client pack, or both |
+| `settings` | `server.properties` values, by their own names |
+| `world` | the id of the world profile it plays |
+| `expects` | what the server counts on: `memory`, and `ports` (number, `tcp` or `udp`, optional label) |
+| `recommends` | optional suggestions, the same fields as `expects` |
+| *(beside it)* | `config/` for mod config files, and `mods/` for local jars |
 
 - **Mods say where they came from** (*decided*): Modrinth (project and
   version), CurseForge (project and file id), a URL with its checksum, or a
@@ -113,15 +221,22 @@ recommends:                        # optional
 - **Never in a blueprint:** hosts, outside ports, actual memory allocated,
   schedules, backups, secrets, which driver. The Java version is not stored
   either: it follows from the Minecraft version.
-- **Open, to settle by prototyping:** mods inline, or a packwiz pack beside
-  the blueprint (packwiz already records all four sources with checksums, and
-  powers auto-updating clients); whether settings distinguish *managed*
-  (enforced) from *initial* (applied once at creation); whether settings are
-  copied straight into `server.properties` or curated.
+- **Settings are copied straight** (*decided*): keys are `server.properties`
+  names, passed through unchanged. A curated list would have to be maintained
+  every Minecraft release
+  ([ADR-0017](../decisions/ADR-0017-lean-on-tools-not-readers.md)); the
+  assistant can still check values it knows matter.
+- **Every setting is managed, for now** (*decided*): the blueprint wins on
+  every deploy. A hand edit is drift, so it's noticed and the person is asked
+  whether to keep it. Settings applied only once at creation may come later
+  if real use shows a need.
+- **Open, to settle by prototyping:** mods listed in the blueprint, or a
+  packwiz pack beside it (packwiz already records all four sources with
+  checksums, and powers auto-updating clients).
 - Some settings live in the world, not the server: game rules and the
   in-game difficulty are world truth.
 
-### Server package: create, hand over, stay in lane (*leaning*)
+### Server package: create, hand over, stay in lane
 
 Minecraft Assistant creates a complete, runnable Compose file from the
 blueprint. From then on, the infrastructure tool owns it and is assumed to
@@ -134,7 +249,7 @@ as it found it.
 | Minecraft settings in `environment`: server type, Minecraft version, mod loader build, mod list, `server.properties` values | outside ports |
 | the config mount | networks, labels, restart policy, secrets |
 | its `x-minecraft-assistant` block | memory and CPU |
-| the image, only when the Java version must change | where the world lives on the host |
+| the image, only when the Java version must change | where `/data` lives on the host |
 
 ```yaml
 services:
@@ -150,15 +265,32 @@ services:
       MEMORY: 3G
     volumes:
       - ./config:/config:ro
-      - ./world:/data/world
+      - ./data:/data
     ports:
       - "25565:25565"
     restart: unless-stopped
     stop_grace_period: 90s
-x-minecraft-assistant:
-  expects: { memory: 3G }
-  recommends: { memory: 4G }
+    x-minecraft-assistant:
+      server: family-survival
+      expects: { memory: 3G, persistent: [/data] }
+      recommends: { memory: 4G }
 ```
+
+- **Which service is Minecraft Assistant's** (*decided*): the one carrying
+  the `x-minecraft-assistant` block, whatever it's called. The block sits
+  inside the service, so a file with several services, or a renamed service,
+  is never a problem.
+- **All of `/data` must persist** (*decided*), not just the world: the server
+  also keeps operators, the allowlist, bans and logs there. Where it lives is
+  the infrastructure tool's lane, so the block says it's expected, and
+  Minecraft Assistant warns if it isn't.
+- **Built on `itzg/minecraft-server`** (*decided*): the lane's environment
+  variables belong to that image, an established tool
+  ([ADR-0017](../decisions/ADR-0017-lean-on-tools-not-readers.md)). If another
+  image is in use, Minecraft Assistant says so and advises, rather than
+  guessing.
+- **The EULA** is written as accepted only when the person has accepted it
+  (the `minecraft_eula` setting); otherwise they're asked first.
 
 - **No new language.** Compose is an open specification; it already has
   words for volumes, environment, ports, health checks and stop grace. Only
@@ -229,11 +361,23 @@ servers/family-survival/
   again by version and checksum. Local mod jars are kept beside the
   blueprint.
 - **Retention:** revisions kept, default 10; world snapshots kept separately,
-  default the last 3. Both are settings. A revision whose snapshot has
+  default the last 3. Both are settings, for the whole machine for now. A revision whose snapshot has
   expired still records what changed and can restore configuration that
   doesn't affect the world (settings, memory, a client-only mod), but can't
   undo a world change.
 - **The change summary** is free text, for display only.
+- **Kept snapshots** (*decided*): a world snapshot can be marked kept, and
+  retention skips it. The final snapshot taken when retiring a server is kept
+  automatically.
+- **History events** (*decided*, exact fields to sign off): test run,
+  deploying, deployed, superseded, failed, rolled back, hand edit adopted,
+  moved, paused, archived, deleted, and the step a change has reached, so an
+  interrupted change can be resumed.
+- **Safe to write** (*decided*): each event is one complete line, flushed to
+  disk before the step it describes starts; an unfinished last line is
+  ignored, with a warning. In a git worlds repository, `history.jsonl` is
+  marked `merge=union` in `.gitattributes`, so lines added on two machines
+  merge instead of conflicting; their timestamps keep the order.
 
 Illustrative contents:
 
@@ -276,6 +420,39 @@ driver_settings: {}        # read only by the driver
 instance, world profile); files only the tool writes but people read may be
 YAML (revisions); append-only logs are JSONL (the history, which survives a
 crash mid-write); machine reports and command output are JSON.
+
+## Configuration
+
+Settings live in two places (*decided*):
+
+| File | Holds |
+|---|---|
+| the settings file (`~/.config/minecraft-assistant/config.yaml`) | this machine: folders, EULA acceptance, installed drivers and their machine settings, general defaults |
+| `servers/<id>/instance.yaml` | this one server: its driver, its driver settings, its own choices |
+
+**Order** (*decided*): a command-line flag, then an environment variable, then
+the server's `instance.yaml`, then the settings file, then the default. This
+extends [ADR-0018](../decisions/ADR-0018-settings-precedence.md), which a new
+decision will replace.
+
+| Setting | Values | When unset | Where |
+|---|---|---|---|
+| `driver` | a driver's name | ask | settings file or `instance.yaml` |
+| `test_run` | `ask`, `always`, `never` | ask | settings file or `instance.yaml` |
+| `test_run_on` | `localhost`, `host` | ask | settings file or `instance.yaml` |
+| `revisions_kept` | a number | 10 | settings file only, for now |
+| `snapshots_kept` | a number | 3 | settings file only, for now |
+| step time limits | per driver step | a sensible limit per step | settings file or `instance.yaml` |
+| `drivers.<name>` | path and machine settings | — | settings file |
+| `driver_settings` | read only by the driver | — | `instance.yaml` |
+
+- **Unset means ask** (*decided*) for choices that matter; after asking, the
+  skill offers to save the answer, for this server or for all of them.
+- **Safety rules aren't settings, for now** (*decided*): a world snapshot
+  before any change touching the world, confirmation before destructive steps,
+  and keeping the final snapshot when retiring. The person can decline at the
+  confirmation, but can't switch the question off. This may be revisited.
+- **No secrets** in either file, and free text never drives logic.
 
 ## Drivers (*decided*)
 
@@ -374,8 +551,8 @@ Every result says what kind of outcome it was:
 
 In the MVP, Minecraft Assistant asks which driver to use, with a `--driver`
 flag; once agreed, the choice is saved in `instance.yaml`. The configuration
-order applies (flag, server instance, general settings, then the default,
-manual), and the skill offers to save choices so people aren't asked again.
+order applies (see [Configuration](#configuration)); with nothing set, it
+asks, and the skill offers to save the choice so people aren't asked again.
 
 ```yaml
 # the settings file: this machine's settings for each driver
@@ -513,6 +690,52 @@ On one computer, everything lives in the data folder
 (`~/.local/share/minecraft-assistant/`) by default; it's out of sight on
 purpose, and the skill shows people where their world is when they need it.
 
+### Retiring a server
+
+1. Clarify intent: **pause** (stop it, keep everything ready to start again),
+   **archive** (stop it, keep the world safe, remove it from the host), or
+   **delete** (remove it and its world). Archiving is recommended; deleting
+   can't be undone.
+2. Situation check: anyone playing, when it was last played.
+3. A final world snapshot, kept until someone removes it, and offered as a
+   backup somewhere else. Nothing is removed if this fails.
+4. Stop, and remove the deployment (archive or delete). Its logs are kept
+   unless explicitly deleted.
+5. Record it in the history. The blueprint, revisions and history stay in the
+   worlds repository: they're small, and they're the way back.
+6. Notify players, optionally.
+7. The world: kept, still described by its world profile, or deleted only on
+   an explicit, confirmed request.
+
+An archived server comes back by deploying its last revision again, with the
+world from its final snapshot. The world outlives the server: it can be played
+again, converted or trimmed later.
+
+### Moving a server to another host
+
+1. Clarify intent; a move is only a move, not also an upgrade.
+2. Situation check on both sides: the old and new drivers, whether each host
+   can be reached, space on the new host.
+3. A test run on the new host, with a copy of the world. If it fails, the old
+   server is untouched.
+4. Players online: the usual choices.
+5. Pause saving, take a world snapshot, stop the old server.
+6. Copy the world across and verify it by checksums. If that fails, restart
+   the old server; nothing is lost.
+7. Make the server package for the new host: Minecraft Assistant's lane from
+   the blueprint; the infrastructure tool's lane decided fresh, with Minecraft
+   Assistant advising from `expects`.
+8. Start and check: the same world, the right mods, no errors. If it fails,
+   start the old server again.
+9. Tell players the address changed, and update the client side where it
+   carries the address.
+10. Record a new revision (the driver changed) and a "moved" event.
+11. Keep the old copy, stopped, until the person confirms the move is good;
+    then retire it as above.
+
+Moving needs two drivers at once: the old one hands the world over, the new
+one receives it, or the manual driver has the person copy it.
+
 ### With an infrastructure tool
 
 The same procedures, with the infrastructure tool's driver doing each step
@@ -554,8 +777,13 @@ person has said they're willing and able to host it. All three are offered.
 
 - Names: "server blueprint" is a working name.
 - Where test runs happen, and its setting.
-- Mods inline or in a packwiz pack; managed vs initial settings; settings
-  copied straight or curated.
+- Mods listed in the blueprint, or a packwiz pack beside it: to settle with
+  the first prototype.
+- Whether a saved choice is mentioned each time it's used (suggested: a short
+  line in the plan).
+- How long the old copy is kept after a move: until the person confirms, for
+  now; perhaps a setting later.
 - Whether a stopped server instance is still a server instance.
-- The exact JSON shapes of each driver step (to sign off before
-  implementation).
+- The exact shapes, to sign off before implementation: the blueprint (with
+  `mods`), `instance.yaml`, revisions, history events, and each driver step's
+  JSON.
