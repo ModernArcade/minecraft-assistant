@@ -5,6 +5,8 @@
 **Status:** Proposed — Ready for Implementation  
 **Delivery scope:** [roadmap.md](../roadmap.md) · **Decisions:** [decisions/](../decisions/README.md)
 
+> **Note:** Running servers is being redesigned in [server management](server-management.md), which takes precedence where the two differ.
+
 ---
 
 ## Executive Summary
@@ -1287,7 +1289,7 @@ references/
 
 Production deployment and privileged server operations require independent authorization.
 
-The assistant writes generated artifacts only to a caller-supplied output path and holds no knowledge of a particular host, scheduler or control panel ([ADR-0003](../decisions/ADR-0003-consumer-independence.md)). Deploying and operating a server happen in the consumer, which supplies environment-specific values.
+The assistant writes generated artifacts only to a caller-supplied output path and holds no knowledge of a particular host, scheduler or control panel ([ADR-0003](../decisions/ADR-0003-consumer-independence.md)). Deploying and operating a server are carried out by a driver ([server management: drivers](server-management.md#drivers-decided)); environment-specific values stay with the infrastructure tool.
 
 ## Minecraft Client Management
 
@@ -2971,7 +2973,7 @@ Expected outputs:
 - Validation report.
 - Instance deployment plan.
 
-The assistant renders artifacts to a caller-supplied output path. The deployment steps run in the consumer ([ADR-0003](../decisions/ADR-0003-consumer-independence.md)).
+The assistant renders artifacts to a caller-supplied output path. The deployment steps are carried out by a driver ([server management: drivers](server-management.md#drivers-decided); [ADR-0003](../decisions/ADR-0003-consumer-independence.md)).
 
 ## Convert and Trim a World
 

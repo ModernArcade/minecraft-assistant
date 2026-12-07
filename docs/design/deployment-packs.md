@@ -2552,7 +2552,7 @@ The system should distinguish planning from execution.
 
 [roadmap.md](../roadmap.md) decides which modes are built when.
 
-The assistant's part of Deploy, Upgrade, Rollback, and Remove ends at a plan and rendered artifacts. Applying them to a host is done by the consumer with standard tooling ([ADR-0003](../decisions/ADR-0003-consumer-independence.md); [architecture: Deployment Artifacts Remain Independent](system-architecture.md#deployment-artifacts-remain-independent)).
+The assistant's part of Deploy, Upgrade, Rollback, and Remove ends at a plan and rendered artifacts. Applying them to a host is carried out by a driver ([server management: drivers](server-management.md#drivers-decided); [ADR-0003](../decisions/ADR-0003-consumer-independence.md); [architecture: Deployment Artifacts Remain Independent](system-architecture.md#deployment-artifacts-remain-independent)).
 
 ## Deployment Plan
 
@@ -2593,7 +2593,7 @@ Before applying a production deployment:
 - Review destructive changes.
 - Record the approved deployment plan.
 
-Production execution should consume a validated plan. The plan records these checks; the consumer applies it ([ADR-0003](../decisions/ADR-0003-consumer-independence.md)).
+Production execution should consume a validated plan. The plan records these checks; a driver applies it ([server management: drivers](server-management.md#drivers-decided); [ADR-0003](../decisions/ADR-0003-consumer-independence.md)).
 
 ## Manual Deployment Support
 
@@ -3248,7 +3248,7 @@ minecraft-assistant instance plan \
 
 ### Execution
 
-Applying a plan to a host (deploy, upgrade, rollback) is done by the consumer with standard tooling, not by the assistant ([ADR-0003](../decisions/ADR-0003-consumer-independence.md)).
+Applying a plan to a host (deploy, upgrade, rollback) is carried out by a driver; the assistant decides the order and checks the result ([server management: drivers](server-management.md#drivers-decided); [ADR-0003](../decisions/ADR-0003-consumer-independence.md)).
 
 These commands are proposed interfaces, not existing implementations.
 
@@ -3825,7 +3825,7 @@ The implementation must demonstrate:
 - Identifying required client updates.
 - Producing a non-destructive upgrade plan.
 
-Applying the upgrade to a host is the consumer's responsibility ([ADR-0003](../decisions/ADR-0003-consumer-independence.md)).
+Applying the upgrade to a host is carried out by a driver ([server management: drivers](server-management.md#drivers-decided); [ADR-0003](../decisions/ADR-0003-consumer-independence.md)).
 
 ---
 
@@ -3844,7 +3844,7 @@ The implementation agent must not:
 - Create unnecessary database infrastructure.
 - Require MCP for deployment functionality.
 - Embed private infrastructure assumptions in generic packs.
-- Reference, detect, or write into any particular consumer, or write generated artifacts anywhere but an explicitly supplied output path ([ADR-0003](../decisions/ADR-0003-consumer-independence.md)).
+- Reference, detect, or write into any particular infrastructure, or write files anywhere but an explicitly supplied path or the server's own folder in the worlds repository ([ADR-0003](../decisions/ADR-0003-consumer-independence.md)).
 - Silently resolve newer software during rendering.
 - Claim unsupported container capabilities.
 - Commit credentials.
@@ -3918,7 +3918,7 @@ Decisions are recorded individually in [decisions/](../decisions/README.md). The
 |---|---|
 | Repositories | `minecraft-assistant` + one worlds repository ([ADR-0002](../decisions/ADR-0002-two-repositories.md)) |
 | Pack sources | `core:` reference definitions and `worlds:` ([architecture: Deployment Pack Sources](system-architecture.md#deployment-pack-sources)) |
-| Consumers | Unknown to the assistant; explicit output paths only ([ADR-0003](../decisions/ADR-0003-consumer-independence.md)) |
+| Infrastructure | Unknown to the assistant; reached only through drivers ([ADR-0003](../decisions/ADR-0003-consumer-independence.md)) |
 | Software discovery | Hybrid Mod Management |
 | Curated software knowledge | Hybrid Mod Management |
 | Modpack definitions | packwiz |
