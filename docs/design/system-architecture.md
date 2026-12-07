@@ -2757,7 +2757,7 @@ The architectural direction below remains in force:
 | Responsibility | Architectural Decision |
 |---|---|
 | Repositories | Assistant + one worlds repository ([ADR-0002](../decisions/ADR-0002-two-repositories.md)) |
-| Consumers | Unknown to the assistant; explicit output paths only ([ADR-0003](../decisions/ADR-0003-consumer-independence.md)) |
+| Infrastructure | Unknown to the assistant; reached only through drivers ([ADR-0003](../decisions/ADR-0003-consumer-independence.md)) |
 | Overall implementation | Modular Python package and CLI, not services ([ADR-0005](../decisions/ADR-0005-python-stack.md)) |
 | Bundled Deployment Packs | Small set of reference definitions |
 | Managed modpacks | packwiz |

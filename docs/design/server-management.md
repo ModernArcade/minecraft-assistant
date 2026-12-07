@@ -292,7 +292,8 @@ Assistant chose.
   reasonably can, proves each step worked, repairs what it can, and hands any
   step it can't do to the person with an explanation;
 - **external drivers**, written by infrastructure tools or by anyone for
-  their own setup.
+  their own setup. Minecraft Assistant reaches every other setup only this
+  way ([ADR-0003](../decisions/ADR-0003-consumer-independence.md)).
 
 ### The steps
 
@@ -558,7 +559,3 @@ person has said they're willing and able to host it. All three are offered.
 - Whether a stopped server instance is still a server instance.
 - The exact JSON shapes of each driver step (to sign off before
   implementation).
-- [ADR-0003](../decisions/ADR-0003-consumer-independence.md) as written says
-  Minecraft Assistant never refers to any particular deployment system. The
-  external-driver design keeps that true for its own code; whether the
-  decision should be narrowed or restated is open.

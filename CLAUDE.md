@@ -65,9 +65,10 @@ git diff --cached | grep -n -i -E "$HOME|$USER|$(hostname -s)"
   - Never open a world in a newer Minecraft version than its own, except on a disposable copy.
   - Run destructive operations only on working copies made after a verified snapshot.
   - Tests use fixture or disposable worlds only.
-- **The assistant knows nothing about its consumers** ([ADR-0003](docs/decisions/ADR-0003-consumer-independence.md)).
-  - Write generated artifacts only to explicitly supplied output paths.
-  - No code, docs, or tests reference a particular deployment repository, host, or control panel.
+- **The assistant knows no particular infrastructure, and reaches it only through drivers** ([ADR-0003](docs/decisions/ADR-0003-consumer-independence.md)).
+  - No code, docs, or tests reference a particular deployment repository, host, scheduler, or control panel.
+  - Built-in drivers are generic only (manual, localhost); every other setup is reached through an external driver.
+  - Write files only to explicitly supplied paths, or to the server's own folder in the worlds repository.
 - **Never use `rm` when reorganizing.** Use `git mv`, so history is kept.
 - **Always run `git status` before claiming the tree is clean.** The owner edits files outside of Claude.
 

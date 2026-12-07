@@ -30,7 +30,7 @@ number it was decided under.
 | --- | --- |
 | [ADR-0001 Keep decisions in docs/decisions/](ADR-0001-decisions-in-docs.md) | provisional |
 | [ADR-0002 Split the system into an assistant repository and a worlds repository](ADR-0002-two-repositories.md) | provisional |
-| [ADR-0003 The assistant knows nothing about the systems that consume it](ADR-0003-consumer-independence.md) | provisional |
+| [ADR-0003 The assistant knows no particular infrastructure, and reaches it only through drivers](ADR-0003-consumer-independence.md) | provisional |
 | [ADR-0005 Build with Python, uv, Click and pydantic](ADR-0005-python-stack.md) | provisional |
 | [ADR-0006 The CLI is named minecraft-assistant](ADR-0006-cli-name.md) | provisional |
 | [ADR-0007 One roadmap in docs/roadmap.md; documents reference rather than repeat](ADR-0007-single-roadmap.md) | provisional |
