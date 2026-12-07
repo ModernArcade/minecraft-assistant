@@ -26,10 +26,9 @@ and protected regions. The world files themselves stay in external storage.
 
 ## Problem
 
-In a typical hand-maintained setup, a server's pieces are spread over several
-directories. The packwiz pack, the Compose file, the client instance metadata
-and the multiplayer server list are all separate. They are paired only by
-naming convention, and every change has to be mirrored across them.
+Without a shared layout, a server's pieces (its mod list, its Compose file,
+its client files) tend to end up in separate places, paired only by naming
+convention, so every change has to be mirrored across them.
 
 ## Decision
 

@@ -53,4 +53,4 @@ number it was decided under.
 
 | Record | Superseded by |
 | --- | --- |
-| [ADR-0004 The MVP is a thin vertical slice that replaces a hand-maintained packwiz + itzg setup](archived/ADR-0004-thin-mvp.md) | ADR-0013 |
+| [ADR-0004 The MVP is a thin vertical slice: one definition generates a server's Compose file and client artifacts](archived/ADR-0004-thin-mvp.md) | ADR-0013 |

@@ -16,8 +16,8 @@ The MVP covers three workflows:
 - trimming a Java world;
 - copying structures from one Java world to another Java world.
 
-It also includes the foundations those workflows need. Migrating hand-maintained
-packwiz + itzg servers becomes the next milestone group. This record supersedes
+It also includes the foundations those workflows need. Server management
+becomes the next milestone group. This record supersedes
 [ADR-0004](archived/ADR-0004-thin-mvp.md).
 
 ## Problem

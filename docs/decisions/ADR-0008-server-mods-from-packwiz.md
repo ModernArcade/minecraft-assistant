@@ -3,7 +3,7 @@ type: decision
 title: Generate the server mod list from the packwiz pack
 decided: 2026-11-30
 stage: draft
-reopen_trigger: itzg's PACKWIZ_URL is verified to handle every content type the servers use
+reopen_trigger: itzg's PACKWIZ_URL is verified to handle every content type a server uses
 ---
 
 # ADR-0008: Generate the server mod list from the packwiz pack
@@ -16,10 +16,10 @@ metafiles. Nobody maintains a server mod list by hand.
 
 ## Problem
 
-In a typical hand-maintained setup, each server's mod list is maintained twice: once
-in the packwiz client pack and once in the Compose file's `MODRINTH_PROJECTS`.
-Every version change must be mirrored by hand. Drift between the two has
-repeatedly caused "mod mismatch" join failures and crash loops.
+When a server's mod list is kept in two places, such as a packwiz client pack
+and the Compose file's `MODRINTH_PROJECTS`, every version change must be
+mirrored by hand. Drift between the two causes "mod mismatch" join failures
+and crash loops.
 
 ## Decision
 

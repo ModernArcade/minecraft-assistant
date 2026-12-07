@@ -1,13 +1,13 @@
 ---
 type: decision
-title: The MVP is a thin vertical slice that replaces a hand-maintained packwiz + itzg setup
+title: The MVP is a thin vertical slice: one definition generates a server's Compose file and client artifacts
 decided: 2026-11-30
 stage: archived
 superseded_by: ADR-0013
-reopen_trigger: the slice is complete, or migrating real servers shows a capability the slice is missing
+reopen_trigger: the slice is complete, or real use shows a capability the slice is missing
 ---
 
-# ADR-0004: The MVP is a thin vertical slice that replaces a hand-maintained packwiz + itzg setup
+# ADR-0004: The MVP is a thin vertical slice: one definition generates a server's Compose file and client artifacts
 
 ## Summary
 
@@ -38,7 +38,7 @@ designs as intended behavior, not as delivery commitments.
 **It solves a real problem first.** Removing duplicated facts from
 hand-maintained servers is a common need. The deferred capabilities are not yet needed.
 
-**Real servers are the test.** Migrating real modded servers exercises the
+**Real use is the test.** Running real modded servers exercises the
 design harder than reference examples do.
 
 ## Tradeoffs
