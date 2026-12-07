@@ -46,7 +46,7 @@ These apply throughout, and to the skills that drive the commands.
   recommendation that fits the situation. Settings let experienced people
   choose once.
 - **Defaults are guesses; make them configurable.** Numbers and behaviors
-  chosen now (revisions kept, snapshots kept, rehearsals, driver choice) are
+  chosen now (revisions kept, snapshots kept, test runs, driver choice) are
   best guesses. They are settings, so changing them later costs little.
 - **Configuration order:** a command-line flag, then the server instance's
   own configuration, then the general settings file, then the default.
@@ -66,7 +66,7 @@ blueprint  ──makes──▶  server package  ──deployed on a host──�
 ```
 
 One blueprint has exactly one server instance (*decided*). Tests are
-rehearsals on disposable copies, never second instances. A second lasting
+test runs on disposable copies, never second instances. A second lasting
 instance is a copy of the blueprint.
 
 ### Server blueprint
@@ -207,11 +207,11 @@ difference between the blueprint and the current revision.
 servers/family-survival/
 ├── blueprint.yaml
 ├── config/
-├── instance.yaml         # where and how it runs: driver, rehearsal choices, driver settings
-├── history.jsonl         # one timeline: deploys, rollbacks, rehearsals, adopted hand edits
+├── instance.yaml         # where and how it runs: driver, test run choices, driver settings
+├── history.jsonl         # one timeline: deploys, rollbacks, test runs, adopted hand edits
 └── revisions/
     └── 20261206T140944Z/
-        ├── revision.yaml # previous, driver, snapshot, lock, summary, rehearsal, made by
+        ├── revision.yaml # previous, driver, snapshot, lock, summary, test run, made by
         └── contents/     # the blueprint and config this revision was made of
             ├── blueprint.yaml
             └── config/
@@ -251,24 +251,24 @@ lock:
   mods:
     - { project: lithium, version: mc1.21.1-0.15.0, sha512: "…" }
     - { project: create-fabric, version: 6.0.4, sha512: "…" }
-rehearsal:
+test_run:
   at: 20261206T140102Z
   result: passed
   checks: { loaded: true, mods_present: true, named_mobs_lost: 0, items_lost: 0 }
 ```
 
 ```json
-{"at":"20261206T140102Z","event":"rehearsal","result":"passed","for":"add Create 6.0.4"}
+{"at":"20261206T140102Z","event":"test_run","result":"passed","for":"add Create 6.0.4"}
 {"at":"20261206T140944Z","event":"deployed","revision":"20261206T140944Z","summary":"add Create 6.0.4"}
 {"at":"20261206T140944Z","event":"superseded","revision":"20261201T201004Z"}
-{"at":"20261206T153010Z","event":"rehearsal","result":"failed","for":"add a world-generation mod","reason":"mod failed to load"}
+{"at":"20261206T153010Z","event":"test_run","result":"failed","for":"add a world-generation mod","reason":"mod failed to load"}
 ```
 
 ```yaml
 # instance.yaml
 driver: localhost
-rehearse_on: localhost
-rehearse: ask
+test_run_on: localhost
+test_run: ask
 driver_settings: {}        # read only by the driver
 ```
 
@@ -337,27 +337,29 @@ whether it can be reached now, whether it's running and anyone is playing,
 how risky the change is, and what the user may do. A baseline, not an
 exhaustive survey. Drift is one line of it.
 
-### Rehearsal
+### Test run
 
 Trying a change on a disposable copy of the world before touching the real
-server instance. The copy runs the changed server package, and the results
-are checked: it loads, the right mods loaded, nothing was lost.
+server instance. The copy runs the changed server package, the results are
+checked (it loads, the right mods loaded, nothing was lost), and the copy is
+thrown away. Also called a rehearsal; not "staging", which means a lasting
+environment.
 
 - Asked each time by default, with a recommendation that fits: valuable on a
   lived-in world, pointless on a brand-new one. Setting
-  `rehearse: ask | always | never`, default `ask` (*decided*).
+  `test_run: ask | always | never`, default `ask` (*decided*).
 - **Where it runs** (open, leaning a setting such as
-  `rehearse_on: localhost | host`): on this computer (simple, but the world
+  `test_run_on: localhost | host`): on this computer (simple, but the world
   may have to be copied off the host), or on the host beside the real server
   (a filesystem clone can be instant). If the driver can't hand over a copy,
   the manual driver asks the person for one.
-- Rehearsals have a history, passed and failed (*decided*).
+- Test runs have a history, passed and failed (*decided*).
 
 ### Upgrading Minecraft
 
 1. Plan: the mod loader and every mod for the target version; a mod with no
    version for it blocks the plan (wait, drop, or replace).
-2. Rehearse.
+2. Test run.
 3. Mark the server busy.
 4. Pause saving (`save-off`, `save-all flush`) and take a world snapshot.
 5. Stop.
@@ -377,7 +379,7 @@ snapshot together, then checks again.
    client, both), known conflicts, exact versions.
 3. Change the blueprint; make the new server package and client pack, not yet
    live.
-4. Rehearse (asked); pause saving and snapshot.
+4. Test run (asked); pause saving and snapshot.
 5. If players are online, the user chooses: warn players and count down, wait
    until nobody's online, schedule for later, or proceed now without notice.
 6. Stop, update the server package, start, watch the log.
@@ -388,7 +390,7 @@ snapshot together, then checks again.
 Things to say plainly: a mod can be removed cleanly only until people use it;
 after that, removing it deletes everything built with it, and undoing means
 restoring the snapshot and losing play since. A client-only mod changes only
-the client pack: no snapshot, restart or rehearsal. World-generation mods only
+the client pack: no snapshot, restart or test run. World-generation mods only
 affect new chunks.
 
 ### First-time setup on one computer
@@ -403,7 +405,7 @@ affect new chunks.
 3. Set up the basics once: a worlds repository, EULA acceptance, where
    snapshots go.
 4. Plan in plain words; confirm; write the blueprint and `instance.yaml`.
-5. Rehearsal: asked, with a recommendation to skip it for a new world.
+5. Test run: asked, with a recommendation to skip it for a new world.
 6. Deploy, check the mods loaded, write the first revision.
 7. Give players the client side (below), and the computer's address on the
    home network.
@@ -416,7 +418,7 @@ purpose, and the skill shows people where their world is when they need it.
 
 The same procedures, with the infrastructure tool's driver doing each step
 its own way: it knows schedules and resource budgets, can clone the world for
-a rehearsal on the host, applies the server package through its own process,
+a test run on the host, applies the server package through its own process,
 and publishes and notifies through its own channels. The infrastructure tool's
 backups are its own job; Minecraft Assistant takes its own named snapshot
 before a risky change.
@@ -452,7 +454,7 @@ person has said they're willing and able to host it. All three are offered.
 ## Open questions
 
 - Names: "server blueprint" is a working name.
-- Where rehearsals run, and its setting.
+- Where test runs happen, and its setting.
 - Mods inline or in a packwiz pack; managed vs initial settings; settings
   copied straight or curated.
 - Whether a stopped server instance is still a server instance.
