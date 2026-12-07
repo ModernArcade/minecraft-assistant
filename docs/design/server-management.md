@@ -222,6 +222,13 @@ recommends:                        # optional
   mod's source (Modrinth, CurseForge, a URL), exact file, hash and side, and
   other tools read it: the auto-updating client, `.mrpack` export, and the
   server image. Server-only mods are in the pack as `side = "server"`.
+- **The blueprint holds the Minecraft version and mod loader** (*decided*),
+  for every kind of server: vanilla, modded, built from a published modpack,
+  and Bedrock later. The pack's `pack.toml` `[versions]` is generated from
+  the blueprint before every packwiz command and build, and never edited by
+  hand; a change made there with packwiz directly is drift. Upgrading
+  Minecraft changes the blueprint, then packwiz's own migration moves the
+  mods along.
 - **Nothing derivable is copied by hand** (*decided*): the server's mod list,
   the client files and the server list are generated from the pack and the
   blueprint, never kept alongside them.
@@ -808,9 +815,6 @@ fallback that starts with the last mods that worked is worth designing.
 
 - Names: "server blueprint" is a working name.
 - Where test runs happen, and its setting.
-- The Minecraft version and mod loader appear in both `blueprint.yaml` and the
-  pack's `pack.toml`: which one holds them when a pack exists, so they're
-  stored once.
 - Generating the server's mod list from the pack, or letting the server image
   install the pack itself: to settle with the first prototype.
 - Whether a saved choice is mentioned each time it's used (suggested: a short
