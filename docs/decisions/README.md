@@ -48,6 +48,10 @@ number it was decided under.
 | [ADR-0019 Knowledge pages are dated and name their upstream sources; skills check upstream for newer changes](ADR-0019-dated-knowledge.md) | provisional |
 | [ADR-0020 Read Bedrock world databases with a small read-only reader of our own](ADR-0020-bedrock-database-reader.md) | provisional |
 | [ADR-0021 Shared example content lives in a starter worlds repository, minecraft-worlds-starter](ADR-0021-starter-worlds-repository.md) | provisional |
+| [ADR-0022 Minecraft Assistant owns a server's Minecraft truth; it creates the Compose file, hands it over, and stays in its lane](ADR-0022-minecraft-truth-and-lanes.md) | draft |
+| [ADR-0023 Drivers carry out each step; a driver is a program called once per step, with JSON in and out](ADR-0023-drivers.md) | draft |
+| [ADR-0024 Each deploy freezes a timestamped revision, and one append-only history records everything](ADR-0024-revisions-and-history.md) | draft |
+| [ADR-0025 Settings come from flags, then environment, then the server's instance.yaml, then the settings file; unset choices are asked](ADR-0025-settings-order-with-instances.md) | draft |
 
 ## Archived
 
