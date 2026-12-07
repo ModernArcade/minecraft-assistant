@@ -146,6 +146,15 @@ positions.
   client pack; the image changes only when Java must.
 - R35. One change at a time: recommended, not enforced.
 - R36. Clarify intent before planning: restate the request and confirm.
+- R37. Everything that can be derived is generated from one source, never
+  copied by hand: the server's mod list, the client files, the server list.
+- R38. Test runs check what a boot doesn't: a brand-new chunk generates
+  cleanly, and a dependency and conflict scan of the actual mod jars gives a
+  real pass or fail.
+- R39. The auto-updating client's risk is said plainly (if the pack host is
+  down, players may not be able to start), and a fallback is considered.
+- R40. Tools are pinned, packwiz included, so results are the same on every
+  machine.
 
 ## The pieces
 
@@ -174,11 +183,7 @@ minecraft:
   version: "1.21.1"
   mod_loader: { type: fabric, version: "0.16.14" }
 
-mods:
-  - { source: modrinth,   project: lithium, version: mc1.21.1-0.15.0, side: server }
-  - { source: curseforge, project: 238222, file: 5678901, side: both }
-  - { source: url,   url: https://example.com/mod.jar, sha256: "…", side: both }
-  - { source: local, file: mods/our-mod.jar, sha256: "…", side: both }
+pack: pack/                       # the mod list: a packwiz pack beside the blueprint
 
 settings:
   difficulty: normal
@@ -203,16 +208,23 @@ recommends:                        # optional
 | `minecraft.edition` | `java` only for now; explicit because Bedrock servers may come later |
 | `minecraft.version` | the exact Minecraft version, quoted so YAML doesn't read it as a number |
 | `minecraft.mod_loader` | `type` (`fabric`, `neoforge`) and exact `version`; left out for vanilla |
-| `mods` | each mod's source and identifiers, and `side` (`server`, `client`, `both`): whether it goes on the server, in the client pack, or both |
+| `pack` | the folder holding the server's packwiz pack: its mod list; left out for a vanilla server with no mods |
 | `settings` | `server.properties` values, by their own names |
 | `world` | the id of the world profile it plays |
 | `expects` | what the server counts on: `memory`, and `ports` (number, `tcp` or `udp`, optional label) |
 | `recommends` | optional suggestions, the same fields as `expects` |
-| *(beside it)* | `config/` for mod config files, and `mods/` for local jars |
+| *(beside it)* | `config/` for mod config files, and `pack/`, the packwiz pack |
 
-- **Mods say where they came from** (*decided*): Modrinth (project and
-  version), CurseForge (project and file id), a URL with its checksum, or a
-  local file beside the blueprint with its checksum.
+- **The mod list is a packwiz pack** (*decided*) beside the blueprint, in
+  `pack/`. The blueprint is still the source of truth: the source of truth is
+  the server's folder, and the pack is the format of its mod list, as
+  Compose is the format of the server package. packwiz already records each
+  mod's source (Modrinth, CurseForge, a URL), exact file, hash and side, and
+  other tools read it: the auto-updating client, `.mrpack` export, and the
+  server image. Server-only mods are in the pack as `side = "server"`.
+- **Nothing derivable is copied by hand** (*decided*): the server's mod list,
+  the client files and the server list are generated from the pack and the
+  blueprint, never kept alongside them.
 - **`expects` and `recommends`** (*decided*): `expects` is what the server
   counts on; `recommends` is optional. Neither is an order: the
   infrastructure tool takes them into account.
@@ -338,14 +350,16 @@ difference between the blueprint and the current revision.
 ```text
 servers/family-survival/
 ├── blueprint.yaml
+├── pack/                 # the mod list: a packwiz pack
 ├── config/
 ├── instance.yaml         # where and how it runs: driver, test run choices, driver settings
 ├── history.jsonl         # one timeline: deploys, rollbacks, test runs, adopted hand edits
 └── revisions/
     └── 20261206T140944Z/
         ├── revision.yaml # previous, driver, snapshot, lock, summary, test run, made by
-        └── contents/     # the blueprint and config this revision was made of
+        └── contents/     # the blueprint, pack and config this revision was made of
             ├── blueprint.yaml
+            ├── pack/
             └── config/
 ```
 
@@ -358,8 +372,8 @@ servers/family-survival/
 - **Not stored:** the Compose file (regenerated from the blueprint and the
   lock; the revision records which Minecraft Assistant version made it),
   world files (the snapshot holds them), and mod jars that can be downloaded
-  again by version and checksum. Local mod jars are kept beside the
-  blueprint.
+  again by version and checksum. Mod files that aren't published anywhere are
+  kept in the pack.
 - **Retention:** revisions kept, default 10; world snapshots kept separately,
   default the last 3. Both are settings, for the whole machine for now. A revision whose snapshot has
   expired still records what changed and can restore configuration that
@@ -630,6 +644,13 @@ environment.
   (a filesystem clone can be instant). If the driver can't hand over a copy,
   the manual driver asks the person for one.
 - Test runs have a history, passed and failed (*decided*).
+- **Checks beyond "it started"** (*decided*): the world loads and the expected
+  mods loaded; nothing was lost (the entity comparison); a brand-new chunk,
+  far from anything generated, generates without errors, since some
+  world-generation problems appear only there; and a scan of the actual mod
+  jars' declared dependencies and conflicts, across the whole pack in both
+  directions, which catches client-only conflicts a clean server start
+  misses. Each check gives a real pass or fail.
 
 ### Upgrading Minecraft
 
@@ -651,8 +672,12 @@ snapshot together, then checks again.
 ### Adding a mod
 
 1. Clarify intent, then the situation check.
-2. Plan: the mod and its required dependencies, each one's side (server,
-   client, both), known conflicts, exact versions.
+2. Plan: check a build exists for the exact Minecraft version and mod loader;
+   the mod and its required dependencies, read from the jars themselves; each
+   one's side (default `both`: libraries tagged server-only can still crash
+   clients); conflicts across the whole pack; exact, pinned versions. Sources,
+   in order: Modrinth, the mod's own releases, then CurseForge where the mod
+   allows distribution.
 3. Change the blueprint; make the new server package and client pack, not yet
    live.
 4. Test run (asked); pause saving and snapshot.
@@ -772,18 +797,27 @@ however they like; it assumes no channel.
 
 The auto-updating instance is preferred whenever hosting is available and the
 person has said they're willing and able to host it. All three are offered.
+All three are made from the pack.
+
+**Say the auto-updating instance's risk plainly** (*decided*): it fetches the
+mod list before each start, so if the host is down, players may not be able
+to start the game at all, and not every launcher can run that step. A
+fallback that starts with the last mods that worked is worth designing.
 
 ## Open questions
 
 - Names: "server blueprint" is a working name.
 - Where test runs happen, and its setting.
-- Mods listed in the blueprint, or a packwiz pack beside it: to settle with
-  the first prototype.
+- The Minecraft version and mod loader appear in both `blueprint.yaml` and the
+  pack's `pack.toml`: which one holds them when a pack exists, so they're
+  stored once.
+- Generating the server's mod list from the pack, or letting the server image
+  install the pack itself: to settle with the first prototype.
 - Whether a saved choice is mentioned each time it's used (suggested: a short
   line in the plan).
 - How long the old copy is kept after a move: until the person confirms, for
   now; perhaps a setting later.
 - Whether a stopped server instance is still a server instance.
 - The exact shapes, to sign off before implementation: the blueprint (with
-  `mods`), `instance.yaml`, revisions, history events, and each driver step's
+  `pack`), `instance.yaml`, revisions, history events, and each driver step's
   JSON.

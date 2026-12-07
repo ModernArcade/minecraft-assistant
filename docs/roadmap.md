@@ -158,7 +158,7 @@ Each server is defined once in the worlds repository, as a server blueprint, and
 | # | Milestone | Summary |
 |---|---|---|
 | S1 | Blueprint → Compose, with revisions | A server blueprint makes the server package (`compose.yaml` and config); each deploy freezes a revision and appends to the history. The manual and localhost drivers. |
-| S2 | One mod list | Whether mods are listed in the blueprint or in a packwiz pack is settled by the first prototype ([ADR-0008](decisions/ADR-0008-server-mods-from-packwiz.md), draft). Side-policy enforcement. Jar-metadata dependency scan. |
+| S2 | One mod list | The mod list is a packwiz pack beside the blueprint; the server's list and the client files are generated from it ([ADR-0008](decisions/ADR-0008-server-mods-from-packwiz.md), draft). Side-policy enforcement. Jar-metadata dependency and conflict scan. |
 | S3 | Client artifacts | `servers.dat` and the client pack from the same blueprint: `.mrpack` by default, the Prism instance archive, and the auto-updating Prism instance when it can be hosted. |
 | S4 | Locks | Recorded in each revision: Minecraft, mod loader, image digest, and each mod's version and checksum. The test run checks the mods that loaded. |
 | S5 | Skills, knowledge, and catalog | `minecraft-research`, `minecraft-mod-management` (absorbs modpack management), `minecraft-catalog-management`. Catalog seed. Modrinth search. |
@@ -260,7 +260,7 @@ Write an additional component design only when implementation needs more detail 
 | itzg datapack detection for generated Modrinth datapack projects | S2 | Verify against a disposable server |
 | Pinning the packwiz binary version | S2 | Pin; detect a missing binary and print install guidance |
 | Server management names (blueprint, client pack) | S1 | Working names; see the [glossary](glossary.md) |
-| The exact shapes: blueprint (with `mods`), `instance.yaml`, revisions, history events, driver step JSON | S1 | Sign off before implementation ([ADR-0016](decisions/ADR-0016-owner-signs-off-data-structures.md)) |
+| The exact shapes: blueprint (with `pack`), `instance.yaml`, revisions, history events, driver step JSON | S1 | Sign off before implementation ([ADR-0016](decisions/ADR-0016-owner-signs-off-data-structures.md)) |
 
 Decided items are recorded in [decisions/](decisions/README.md); this table holds only what is still open.
 
