@@ -153,16 +153,32 @@ Two supported modes: a guided desktop workflow you run yourself, and a command-l
 
 ### Next: server management
 
-Each server is defined once in the worlds repository, as a server blueprint, and everything needed to run and join it comes from that blueprint. The design is in [server management](design/server-management.md); the build order is still being settled.
+Each server is defined once in the worlds repository, as a server blueprint, and everything needed to run and join it comes from that blueprint. The design is in [server management](design/server-management.md).
 
 | # | Milestone | Summary |
 |---|---|---|
-| S1 | Blueprint → Compose, with revisions | A server blueprint makes the server package (`compose.yaml` and config); each deploy freezes a revision and appends to the history. The manual and localhost drivers. |
+| S0 | Prototype | Settles how the server gets its mods from the pack: a generated mod list, or the server image installing the pack itself. |
+| S1 | Blueprint → Compose, with revisions | A server blueprint makes the server package (`compose.yaml` and config); each deploy freezes a revision and appends to the history. The localhost driver, handing any step it can't do to the person. |
 | S2 | One mod list | The mod list is a packwiz pack beside the blueprint; the server's list and the client files are generated from it ([ADR-0008](decisions/ADR-0008-server-mods-from-packwiz.md), draft). Side-policy enforcement. Jar-metadata dependency and conflict scan. |
-| S3 | Client artifacts | `servers.dat` and the client pack from the same blueprint: `.mrpack` by default, the Prism instance archive, and the auto-updating Prism instance when it can be hosted. |
+| S3 | Client artifacts | `servers.dat` and the client pack from the same blueprint: `.mrpack` by default, and the Prism instance archive. |
 | S4 | Locks | Recorded in each revision: Minecraft, mod loader, image digest, and each mod's version and checksum. The test run checks the mods that loaded. |
 | S5 | Skills, knowledge, and catalog | `minecraft-research`, `minecraft-mod-management` (absorbs modpack management), `minecraft-catalog-management`. Catalog seed. Modrinth search. |
-| S6 | Migration | A guide and tooling for moving a hand-maintained setup into a worlds repository. The driver protocol is documented, with its test suite, so infrastructure tools can write their own drivers. |
+| S6 | Migration | A guide and tooling for moving a hand-maintained setup into a worlds repository. |
+| S7 | Change it safely | Add or remove a mod: drift check, a world snapshot first, a test run (loads, the right mods, nothing lost, a brand-new chunk, a scan of the mod jars), rollback. |
+| S8 | Upgrade Minecraft | A version plan (every mod has a build for the target, or the plan stops), packwiz's migration, and a new image only when Java must change. |
+| S9 | Any setup | External drivers: the documented protocol with its test suite, `driver list`, `check` and `test`, and the manual driver as a choice. |
+| S10 | Retire, move, and more | Pause, archive or delete a server; move it to another host; the auto-updating Prism instance; CurseForge; servers from a published modpack. |
+
+Build order, each step usable end to end:
+
+1. S0, the prototype.
+2. A server on this computer that players can join: S1, S2, S3 and S4 together.
+3. S7, change it safely.
+4. S8, upgrade Minecraft.
+5. S9, any setup.
+6. S10, the rest.
+
+S5 (skills, knowledge and catalog) and S6 (migration) aren't placed yet.
 
 ### Early extensions
 
