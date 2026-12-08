@@ -29,6 +29,12 @@ class DependencyNeedsUpdate(Exception):
         self.mod, self.dependency, self.have, self.need = mod, dependency, have, need
 
 
+class Incompatible(Exception):
+    def __init__(self, mod: str, other: str) -> None:
+        super().__init__(f"{mod} can't be used with {other}")
+        self.mod, self.other = mod, other
+
+
 class ModNotInPack(Exception):
     pass
 
@@ -119,6 +125,7 @@ def add_mod(
     if side is not None and side not in SIDES:
         raise ValueError(side)
     visit(modrinth.project(name), "requested", side)
+    _check_incompatible(plan, present)
 
     for planned in reversed(list(plan.values())):
         if planned.replaces is not None:
@@ -134,6 +141,30 @@ def add_mod(
     if plan:
         packwiz.refresh()
     return result
+
+
+def _check_incompatible(plan: dict[str, _Planned], present: dict[str, InstalledMod]) -> None:
+    """Refuse mods that Modrinth says can't be used with each other."""
+    staying = {pid: mod for pid, mod in present.items() if not any(
+        p.replaces is mod for p in plan.values())}
+    versions = {pid: mod.version_id for pid, mod in staying.items()}
+    versions.update({pid: p.release.version_id for pid, p in plan.items()})
+    names = {pid: mod.name for pid, mod in staying.items()}
+    names.update({pid: p.project.title for pid, p in plan.items()})
+
+    def clash(release: modrinth.Release, owner: str) -> None:
+        for other, exact in release.incompatible:
+            if other in versions and other != owner and (exact is None or exact == versions[other]):
+                raise Incompatible(names[owner], names[other])
+
+    for pid, planned in plan.items():
+        clash(planned.release, pid)
+    known = modrinth.releases([v for pid, v in versions.items() if pid in staying and v])
+    for pid, mod in staying.items():
+        if mod.version_id in known:
+            for other, exact in known[mod.version_id].incompatible:
+                if other in plan and (exact is None or exact == plan[other].release.version_id):
+                    raise Incompatible(plan[other].project.title, mod.name)
 
 
 def remove_mod(blueprint: Blueprint, packwiz: Packwiz, name: str) -> dict[str, str]:

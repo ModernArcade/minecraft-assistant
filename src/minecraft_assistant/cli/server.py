@@ -91,8 +91,9 @@ NOTES
   <project> is the mod's Modrinth name or id. The newest release for the
   server's exact Minecraft version and mod loader is added, with every mod it
   requires. A mod already in the pack is left as it is, and the report says
-  whether a newer one exists. Sides default to both unless Modrinth says a
-  side can't run it. The pack changes; the server doesn't until it's deployed.
+  whether a newer one exists. A mod Modrinth lists as incompatible with one in
+  the pack is refused. Sides default to both unless Modrinth says a side
+  can't run it. The pack changes; the server doesn't until it's deployed.
 
 EXIT CODES
   0 added or already present   2 could not run
@@ -221,6 +222,12 @@ def add_mod_command(
         raise Refusal("No such mod on Modrinth", [project], code=EXIT_CANNOT_RUN) from error
     except modrinth.NoCompatibleVersion as error:
         raise Refusal("No build of that mod for this server", [str(error)], code=EXIT_CANNOT_RUN) from error
+    except mods.Incompatible as error:
+        raise Refusal(
+            "Mods that can't be used together",
+            [f"{error.mod} can't be used with {error.other}, says Modrinth"],
+            code=EXIT_CANNOT_RUN,
+        ) from error
     except mods.DependencyNeedsUpdate as error:
         raise Refusal(
             "A mod already in the pack would need updating",

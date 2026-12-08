@@ -69,6 +69,8 @@ class Release:
     published: str
     required: tuple[tuple[str | None, str | None], ...]
     """Required dependencies, each (project id, exact version id), either may be absent."""
+    incompatible: tuple[tuple[str | None, str | None], ...] = ()
+    """Projects (or exact versions) this release says it can't be used with."""
 
 
 def project(name: str) -> Project:
@@ -78,12 +80,17 @@ def project(name: str) -> Project:
 
 
 def _release(data: dict[str, Any]) -> Release:
-    required = tuple(
-        (dep.get("project_id"), dep.get("version_id"))
-        for dep in data.get("dependencies", [])
-        if dep.get("dependency_type") == "required"
+    def of(kind: str) -> tuple[tuple[str | None, str | None], ...]:
+        return tuple(
+            (dep.get("project_id"), dep.get("version_id"))
+            for dep in data.get("dependencies", [])
+            if dep.get("dependency_type") == kind
+        )
+
+    return Release(
+        data["project_id"], data["id"], data["version_number"], data["date_published"],
+        of("required"), of("incompatible"),
     )
-    return Release(data["project_id"], data["id"], data["version_number"], data["date_published"], required)
 
 
 def newest_release(name: str, loader: str, minecraft_version: str) -> Release:
@@ -93,7 +100,7 @@ def newest_release(name: str, loader: str, minecraft_version: str) -> Release:
     releases = [v for v in versions if v.get("version_type") == "release"]
     if not releases:
         raise NoCompatibleVersion(name, loader, minecraft_version)
-    return _release(releases[0])
+    return _release(max(releases, key=lambda v: v["date_published"]))
 
 
 def releases(version_ids: list[str]) -> dict[str, Release]:

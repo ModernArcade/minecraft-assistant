@@ -355,3 +355,68 @@ def test_cli_unknown_server(capsys: pytest.CaptureFixture[str], repo: Path) -> N
     code, out, err = invoke(capsys, "server", "add-mod", "creative-build", "chunky", "--worlds", str(repo))
     assert (code, out) == (EXIT_CANNOT_RUN, "")
     assert err.splitlines() == ["No such server", f"  no blueprint in {repo / 'servers'} has the id creative-build"]
+
+
+def incompatible(vid: str, project: str, number: str, against: list[tuple[str, str | None]], published: str = "2026-11-01T00:00:00Z") -> dict[str, Any]:
+    entry = version(vid, project, number)
+    entry["date_published"] = published
+    entry["dependencies"] = [{"project_id": p, "version_id": v, "dependency_type": "incompatible"} for p, v in against]
+    return entry
+
+
+def test_the_newest_release_is_chosen_by_date_not_order(repo: Path) -> None:
+    VERSIONS["CH"] = [
+        incompatible("ch1", "CH", "1.4.23", [], "2026-01-01T00:00:00Z"),
+        incompatible("ch3", "CH", "1.6.0", [], "2026-11-20T00:00:00Z"),
+        incompatible("ch2", "CH", "1.5.0", [], "2026-06-01T00:00:00Z"),
+    ]
+    try:
+        blueprint, packwiz = modded(repo)
+        assert mods.add_mod(blueprint, packwiz, "chunky").added[0]["version"] == "1.6.0"
+    finally:
+        VERSIONS["CH"] = [version("ch1", "CH", "1.4.23")]
+
+
+def test_a_new_mod_incompatible_with_one_in_the_pack_is_refused(repo: Path) -> None:
+    VERSIONS["CH"] = [incompatible("ch1", "CH", "1.4.23", [("PH", None)])]
+    try:
+        blueprint, packwiz = modded(repo)
+        packwiz.add_modrinth("PH", "ph1")
+        with pytest.raises(mods.Incompatible, match="Chunky can't be used with Placeholder API"):
+            mods.add_mod(blueprint, packwiz, "chunky")
+        assert sorted(sides(packwiz.pack)) == ["placeholder-api"]
+    finally:
+        VERSIONS["CH"] = [version("ch1", "CH", "1.4.23")]
+
+
+def test_a_mod_in_the_pack_that_rules_out_the_new_one_is_respected(repo: Path) -> None:
+    VERSIONS["PH"] = [incompatible("ph1", "PH", "2.4.2", [("CH", None)])]
+    try:
+        blueprint, packwiz = modded(repo)
+        packwiz.add_modrinth("PH", "ph1")
+        with pytest.raises(mods.Incompatible, match="Chunky can't be used with Placeholder API"):
+            mods.add_mod(blueprint, packwiz, "chunky")
+    finally:
+        VERSIONS["PH"] = [version("ph1", "PH", "2.4.2")]
+
+
+def test_an_incompatibility_with_another_version_does_not_apply(repo: Path) -> None:
+    VERSIONS["CH"] = [incompatible("ch1", "CH", "1.4.23", [("PH", "ph0")])]
+    try:
+        blueprint, packwiz = modded(repo)
+        packwiz.add_modrinth("PH", "ph1")
+        assert mods.add_mod(blueprint, packwiz, "chunky").added[0]["project"] == "chunky"
+    finally:
+        VERSIONS["CH"] = [version("ch1", "CH", "1.4.23")]
+
+
+def test_cli_refuses_incompatible_mods(capsys: pytest.CaptureFixture[str], repo: Path) -> None:
+    VERSIONS["CH"] = [incompatible("ch1", "CH", "1.4.23", [("PH", None)])]
+    try:
+        _, packwiz = modded(repo)
+        packwiz.add_modrinth("PH", "ph1")
+        code, out, err = invoke(capsys, "server", "add-mod", "family-survival", "chunky", "--worlds", str(repo))
+    finally:
+        VERSIONS["CH"] = [version("ch1", "CH", "1.4.23")]
+    assert (code, out) == (EXIT_CANNOT_RUN, "")
+    assert err.splitlines() == ["Mods that can't be used together", "  Chunky can't be used with Placeholder API, says Modrinth"]
