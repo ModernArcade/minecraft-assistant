@@ -1,0 +1,260 @@
+{
+  "$defs": {
+    "Expects": {
+      "additionalProperties": true,
+      "properties": {
+        "memory": {
+          "description": "Such as 3G or 1536M",
+          "pattern": "^[1-9][0-9]*[MG]$",
+          "title": "Memory",
+          "type": "string"
+        },
+        "ports": {
+          "items": {
+            "$ref": "#/$defs/Port"
+          },
+          "minItems": 1,
+          "title": "Ports",
+          "type": "array"
+        }
+      },
+      "required": [
+        "memory",
+        "ports"
+      ],
+      "title": "Expects",
+      "type": "object"
+    },
+    "Minecraft": {
+      "additionalProperties": true,
+      "properties": {
+        "edition": {
+          "const": "java",
+          "title": "Edition",
+          "type": "string"
+        },
+        "mod_loader": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModLoader"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "version": {
+          "description": "Exact Minecraft version, quoted",
+          "minLength": 1,
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "edition",
+        "version"
+      ],
+      "title": "Minecraft",
+      "type": "object"
+    },
+    "ModLoader": {
+      "additionalProperties": true,
+      "properties": {
+        "type": {
+          "enum": [
+            "fabric",
+            "neoforge"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "version": {
+          "minLength": 1,
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "version"
+      ],
+      "title": "ModLoader",
+      "type": "object"
+    },
+    "Port": {
+      "additionalProperties": true,
+      "properties": {
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "port": {
+          "maximum": 65535,
+          "minimum": 1,
+          "title": "Port",
+          "type": "integer"
+        },
+        "protocol": {
+          "enum": [
+            "tcp",
+            "udp"
+          ],
+          "title": "Protocol",
+          "type": "string"
+        }
+      },
+      "required": [
+        "port",
+        "protocol"
+      ],
+      "title": "Port",
+      "type": "object"
+    },
+    "Recommends": {
+      "additionalProperties": true,
+      "properties": {
+        "memory": {
+          "anyOf": [
+            {
+              "pattern": "^[1-9][0-9]*[MG]$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Memory"
+        },
+        "ports": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Port"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ports"
+        }
+      },
+      "title": "Recommends",
+      "type": "object"
+    }
+  },
+  "additionalProperties": true,
+  "description": "servers/<folder>/blueprint.yaml in a worlds repository.",
+  "properties": {
+    "description": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Description"
+    },
+    "expects": {
+      "$ref": "#/$defs/Expects"
+    },
+    "id": {
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "title": "Id",
+      "type": "string"
+    },
+    "minecraft": {
+      "$ref": "#/$defs/Minecraft"
+    },
+    "name": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Name"
+    },
+    "pack": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The packwiz pack folder, relative to the blueprint",
+      "title": "Pack"
+    },
+    "recommends": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Recommends"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "schema_version": {
+      "const": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "settings": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "integer"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "title": "Settings",
+      "type": "object"
+    },
+    "world": {
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "title": "World",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "id",
+    "minecraft",
+    "world",
+    "expects"
+  ],
+  "title": "blueprint.yaml",
+  "type": "object"
+}

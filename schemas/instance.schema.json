@@ -1,0 +1,60 @@
+{
+  "additionalProperties": true,
+  "description": "servers/<folder>/instance.yaml in a worlds repository.",
+  "properties": {
+    "driver": {
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "title": "Driver",
+      "type": "string"
+    },
+    "driver_settings": {
+      "additionalProperties": true,
+      "title": "Driver Settings",
+      "type": "object"
+    },
+    "schema_version": {
+      "const": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "test_run_location": {
+      "anyOf": [
+        {
+          "enum": [
+            "localhost",
+            "host"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Test Run Location"
+    },
+    "test_run_mode": {
+      "anyOf": [
+        {
+          "enum": [
+            "ask",
+            "always",
+            "never"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Test Run Mode"
+    }
+  },
+  "required": [
+    "schema_version",
+    "driver"
+  ],
+  "title": "instance.yaml",
+  "type": "object"
+}
