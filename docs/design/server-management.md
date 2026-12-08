@@ -469,12 +469,29 @@ test_run:
 ```
 
 ```yaml
-# instance.yaml
+# instance.yaml (layout signed off 2026-12-07)
+schema_version: 1
 driver: localhost
-test_run_on: localhost
-test_run: ask
-driver_settings: {}        # read only by the driver
+driver_settings:
+  machine: family-pc
+test_run_mode: ask
+test_run_location: localhost
 ```
+
+| Field | Required | Meaning |
+|---|---|---|
+| `schema_version` | yes | the file format's version, `1` for now |
+| `driver` | yes | the driver that runs this server: `localhost`, `manual`, or an external driver's name; if the file doesn't exist yet, the skill asks, then writes it |
+| `driver_settings` | no | settings only the driver reads, passed through unread; each driver documents its own |
+| `test_run_mode` | no | `ask`, `always` or `never`, for this server; left out, the settings file decides, then `ask` |
+| `test_run_location` | no | `localhost` (this computer) or `host` (the server's own host); left out, the settings file decides, then ask |
+
+The localhost driver's settings: `machine`, the computer that runs the
+server (from any other computer the driver refuses, saying which one runs
+it, so a worlds repository shared between computers never starts a second
+copy); and optionally `data_path`, where the server's `/data` lives,
+defaulting to `~/.local/share/minecraft-assistant/servers/<id>/`. Unknown
+fields get a warning; per-step time limits come later.
 
 **File formats** (*decided*): files people edit are YAML (blueprint,
 instance, world profile); files only the tool writes but people read may be
@@ -498,8 +515,8 @@ decision will replace.
 | Setting | Values | When unset | Where |
 |---|---|---|---|
 | `driver` | a driver's name | ask | settings file or `instance.yaml` |
-| `test_run` | `ask`, `always`, `never` | ask | settings file or `instance.yaml` |
-| `test_run_on` | `localhost`, `host` | ask | settings file or `instance.yaml` |
+| `test_run_mode` | `ask`, `always`, `never` | ask | settings file or `instance.yaml` |
+| `test_run_location` | `localhost`, `host` | ask | settings file or `instance.yaml` |
 | `revisions_kept` | a number | 10 | settings file only, for now |
 | `snapshots_kept` | a number | 3 | settings file only, for now |
 | step time limits | per driver step | a sensible limit per step | settings file or `instance.yaml` |
@@ -683,9 +700,8 @@ environment.
 
 - Asked each time by default, with a recommendation that fits: valuable on a
   lived-in world, pointless on a brand-new one. Setting
-  `test_run: ask | always | never`, default `ask` (*decided*).
-- **Where it runs** (open, leaning a setting such as
-  `test_run_on: localhost | host`): on this computer (simple, but the world
+  `test_run_mode: ask | always | never`, default `ask` (*decided*).
+- **Where it runs** (*decided*, `test_run_location: localhost | host`): on this computer (simple, but the world
   may have to be copied off the host), or on the host beside the real server
   (a filesystem clone can be instant). If the driver can't hand over a copy,
   the manual driver asks the person for one.
@@ -853,7 +869,6 @@ fallback that starts with the last mods that worked is worth designing.
 ## Open questions
 
 - Names: "server blueprint" is a working name.
-- Where test runs happen, and its setting.
 - Whether the server image can start with the mods already on disk when its
   download sources (Modrinth, Fabric's servers) can't be reached; today it
   stops.
