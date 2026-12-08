@@ -309,7 +309,15 @@ as it found it.
 | its `x-minecraft-assistant` block | memory and CPU |
 | the image, only when the Java version must change | where `/data` lives on the host |
 
+The server package the localhost driver creates (layout signed off on
+2026-12-07), in `~/.local/share/minecraft-assistant/servers/<id>/` beside a
+`config/` folder copied from the blueprint on each deploy and a `data/`
+folder for the server's `/data`. The world stays where its world profile
+says and is mounted, never copied, so the profile always points at the live
+world.
+
 ```yaml
+name: minecraft-family-survival
 services:
   minecraft:
     image: itzg/minecraft-server:2026.11.1-java21
@@ -318,21 +326,48 @@ services:
       TYPE: FABRIC
       VERSION: "1.21.1"
       FABRIC_LOADER_VERSION: "0.16.14"
-      MODRINTH_PROJECTS: "lithium:mc1.21.1-0.15.0"
-      DIFFICULTY: normal
-      MEMORY: 3G
+      MODRINTH_PROJECTS: |-
+        P7dR8mSH:xAFIszFy
+        fALzjamp:RVFHfo1D
+      MODRINTH_DOWNLOAD_DEPENDENCIES: none
+      REMOVE_OLD_MODS: "TRUE"
+      CUSTOM_SERVER_PROPERTIES: |-
+        difficulty=normal
+        view-distance=10
+      MEMORY: 4G
     volumes:
       - ./config:/config:ro
       - ./data:/data
+      - /Users/you/minecraft-storage/family-survival:/data/world
     ports:
       - "25565:25565"
     restart: unless-stopped
     stop_grace_period: 90s
     x-minecraft-assistant:
       server: family-survival
+      revision: 20261206T140801Z
       expects: { memory: 3G, persistent: [/data] }
       recommends: { memory: 4G }
 ```
+
+| Part | Lane | Meaning |
+|---|---|---|
+| `name` | localhost driver | the Compose project, `minecraft-<id>` |
+| `image` | Minecraft Assistant, only when Java must change | the pinned server image, with the Java this Minecraft version needs |
+| `EULA` | Minecraft Assistant | written only when the person has accepted (`minecraft_eula`) |
+| `TYPE`, `VERSION`, `FABRIC_LOADER_VERSION` or `NEOFORGE_VERSION` | Minecraft Assistant | from the blueprint |
+| `MODRINTH_PROJECTS`, `MODS` | Minecraft Assistant | generated from the pack: every mod that isn't client-only, pinned as `project:version` one per line, and `MODS` for mods downloaded by URL |
+| `MODRINTH_DOWNLOAD_DEPENDENCIES` | Minecraft Assistant | `none`: the pack already lists every dependency |
+| `REMOVE_OLD_MODS` | Minecraft Assistant | a removed mod really leaves the server |
+| `CUSTOM_SERVER_PROPERTIES` | Minecraft Assistant | the blueprint's `settings`, one `key=value` per line, passed through unchanged and rewritten on every start |
+| `MEMORY` | infrastructure, set once | from `recommends`, else `expects`; afterwards only advised on |
+| `volumes` | config: Minecraft Assistant; data and world: the driver | as above |
+| `ports` | infrastructure | from `expects.ports`, the same port on this computer |
+| `restart`, `stop_grace_period` | infrastructure | defaults at creation: restart unless stopped, 90 seconds to save on shutdown |
+| `x-minecraft-assistant` | Minecraft Assistant | `server`, the `revision` this package came from (so the running server's own file says what was deployed), `expects` with `persistent: [/data]`, and `recommends` |
+
+On Linux the driver also sets `UID` and `GID` to the person's user, so the
+files in `data/` and the world stay theirs.
 
 - **Which service is Minecraft Assistant's** (*decided*): the one carrying
   the `x-minecraft-assistant` block, whatever it's called. The block sits
