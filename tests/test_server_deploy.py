@@ -199,6 +199,18 @@ def test_a_change_to_a_running_server_snapshots_with_saving_paused(setup: Path, 
     }
 
 
+def test_a_version_older_than_the_world_is_blocked(setup: Path, tmp_path: Path) -> None:
+    deployed_with_world(setup, tmp_path)
+    blueprint = setup / "servers" / "family-survival" / "blueprint.yaml"
+    blueprint.write_text(blueprint.read_text().replace('version: "1.21.1"', 'version: "1.20.4"'))
+    assert deploy.plan(context(setup)).data["blocked"] == [
+        "the world was last saved by Minecraft 1.21.1, and this blueprint's 1.20.4 is older: "
+        "a world can't be opened in an older version"
+    ]
+    blueprint.write_text(blueprint.read_text().replace('version: "1.20.4"', 'version: "1.21.4"'))
+    assert deploy.plan(context(setup)).data["blocked"] == [], "newer is an upgrade, not blocked"
+
+
 def test_world_creation_settings_on_an_existing_world_are_flagged(setup: Path, tmp_path: Path) -> None:
     deployed_with_world(setup, tmp_path)
     blueprint = setup / "servers" / "family-survival" / "blueprint.yaml"
@@ -584,3 +596,34 @@ def test_cli_rollback_asks_about_the_world(capsys: pytest.CaptureFixture[str], s
                             "--worlds", str(setup))
     assert code == EXIT_OK and err.splitlines()[0] == "Rolled back"
     assert err.splitlines()[2] == f"  contents from  {first}"
+
+
+def upgraded(setup: Path, tmp_path: Path) -> str:
+    """Deployed on 1.21.1, then upgraded to 1.21.4, which the world is now saved by. Returns the 1.21.1 revision."""
+    deployed_with_world(setup, tmp_path)
+    folder = setup / "servers" / "family-survival"
+    first = revisions.read(folder).current()
+    assert first is not None
+    blueprint = folder / "blueprint.yaml"
+    blueprint.write_text(blueprint.read_text().replace('version: "1.21.1"', 'version: "1.21.4"'))
+    assert deploy.deploy(context(setup), "Upgrade to 1.21.4").passed
+    make_java_world(world(tmp_path), seed=1234, version="1.21.4")
+    return first
+
+
+def test_rolling_back_an_upgrade_needs_the_world_restored(setup: Path, tmp_path: Path) -> None:
+    first = upgraded(setup, tmp_path)
+    blueprint = setup / "servers" / "family-survival" / "blueprint.yaml"
+    before = blueprint.read_text()
+    with pytest.raises(deploy.Blocked) as blocked:
+        deploy.rollback(context(setup), first, "keep")
+    assert blocked.value.reasons == [
+        f"{first} runs Minecraft 1.21.1, older than the 1.21.4 that last saved the world: "
+        "use --world restore to put back the world as it was then"
+    ]
+    assert blueprint.read_text() == before, "refused before anything was written"
+    frozen = setup / "servers" / "family-survival" / "revisions" / first / "contents" / "blueprint.yaml"
+    blueprint.write_text(frozen.read_text())  # as an interrupted rollback leaves it; a retry must still work
+    done = deploy.rollback(context(setup), first, "restore")
+    assert done.passed, done.report
+    assert 'version: "1.21.1"' in blueprint.read_text()

@@ -35,7 +35,7 @@ from minecraft_assistant.server.localhost import COMPOSE, DriverFailed, Localhos
 from minecraft_assistant.server.pack import installed
 from minecraft_assistant.world import java, records, snapshot
 from minecraft_assistant.world.evidence import Record
-from minecraft_assistant.world.loadtest import NEW_WORLD, READY
+from minecraft_assistant.world.loadtest import NEW_WORLD, READY, UnsupportedVersion, parse_version
 
 DRIVERS = ("localhost",)
 WORLD_CREATION = ("level-seed", "level-type", "generator-settings")  # read only when a world is made
@@ -200,7 +200,8 @@ class Plan:
     service: str = package.SERVICE
 
 
-def plan(ctx: Context, overwrite_hand_edits: bool = False, redeploy: bool = False) -> Plan:
+def plan(ctx: Context, overwrite_hand_edits: bool = False, redeploy: bool = False, world_replaced: bool = False) -> Plan:
+    """``world_replaced``: a rollback is putting another copy of the world in place, so the current one's version doesn't matter."""
     history = revisions.read(ctx.folder)
     current = history.current()
     old, old_folder = _contents(ctx, current) if current else (None, None)
@@ -234,6 +235,8 @@ def plan(ctx: Context, overwrite_hand_edits: bool = False, redeploy: bool = Fals
         blocked.append("the Minecraft EULA isn't accepted: set minecraft_eula: accepted in the settings file")
     if ctx.world_problem:
         blocked.append(ctx.world_problem)
+    if not world_replaced and (older := _older_than_world(ctx)) is not None:
+        blocked.append(older)
     if current and not found_changes and not found_drift and not redeploy:
         blocked.append(f"nothing to deploy: the server already runs revision {current}")
     # Client-only: only mods changed, and the server's own mod list and settings come out the same.
@@ -277,6 +280,21 @@ def status(ctx: Context, service: str = package.SERVICE) -> dict[str, Any]:
             running = ctx.driver.running()
             players = ctx.driver.players(service) if running else []
     return {"checked_at": revisions.timestamp(), "running": running, "players_online": players}
+
+
+def _older_than_world(ctx: Context) -> str | None:
+    """A Minecraft version older than the one that last saved the world: the game can't go back."""
+    if ctx.world is None or not (ctx.world / "level.dat").is_file():
+        return None
+    saved = java.read_level(ctx.world).version
+    try:
+        older = saved is not None and parse_version(ctx.blueprint.minecraft.version) < parse_version(saved)
+    except UnsupportedVersion:
+        return None
+    if not older:
+        return None
+    return (f"the world was last saved by Minecraft {saved}, and this blueprint's {ctx.blueprint.minecraft.version} "
+            "is older: a world can't be opened in an older version")
 
 
 def _matching_test_run(ctx: Context) -> dict[str, str] | None:
@@ -369,7 +387,7 @@ def deploy(
     contents_from: str | None = None, world_from: dict[str, str] | None = None,
 ) -> Deployed:
     """Deploy the blueprint. A rollback passes the revision it copies, and the snapshot to put the world back from."""
-    planned = plan(ctx, overwrite_hand_edits, redeploy=contents_from is not None)
+    planned = plan(ctx, overwrite_hand_edits, redeploy=contents_from is not None, world_replaced=world_from is not None)
     data = planned.data
     if data["blocked"]:
         raise Blocked(data["blocked"])
@@ -611,7 +629,16 @@ def rollback(
             world_from = {"driver": first["driver"], "id": first["id"]}
     elif world_choice == "restore":
         raise Blocked([f"no deploy since {to} could have changed the world, so there's nothing to put back; leave out --world"])
-    planned = plan(ctx, redeploy=True)
+    if world_from is None and ctx.world is not None and (ctx.world / "level.dat").is_file():
+        saved = java.read_level(ctx.world).version
+        try:
+            older = saved is not None and parse_version(target.minecraft.version) < parse_version(saved)
+        except UnsupportedVersion:
+            older = False
+        if older:
+            raise Blocked([f"{to} runs Minecraft {target.minecraft.version}, older than the {saved} that last saved the world: "
+                           "use --world restore to put back the world as it was then"])
+    planned = plan(ctx, redeploy=True, world_replaced=world_from is not None)
     if planned.data["blocked"]:
         raise Blocked(planned.data["blocked"])
 

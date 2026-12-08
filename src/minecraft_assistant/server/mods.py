@@ -11,10 +11,18 @@ removed.
 
 from __future__ import annotations
 
+import io
+import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
+
+from ruamel.yaml import YAML
+from ruamel.yaml.scalarstring import DoubleQuotedScalarString
 
 from minecraft_assistant import modrinth
-from minecraft_assistant.server.blueprint import Blueprint
+from minecraft_assistant.server.blueprint import BLUEPRINT, Blueprint
+from minecraft_assistant.world.loadtest import parse_version
 from minecraft_assistant.server.pack import InstalledMod, Packwiz, installed, set_side, sync_versions
 
 SIDES = ("both", "server", "client")
@@ -40,16 +48,32 @@ class ModNotInPack(Exception):
     pass
 
 
-class StillNeeded(Exception):
-    def __init__(self, mod: str, needed_by: list[str]) -> None:
-        super().__init__(f"{mod} is still needed by {', '.join(needed_by)}")
-        self.mod, self.needed_by = mod, needed_by
+Entry = dict[str, str | None]
+"""One mod in a result (signed off 2026-12-08): project, name, action, from, to, side, reason.
+
+``action`` is add, change, remove, keep or no_build; ``from`` and ``to`` are
+version numbers, null where they don't apply.
+"""
+
+
+def mod_entry(
+    project: str, name: str, action: str, before: str | None, after: str | None, side: str, reason: str | None = None,
+) -> Entry:
+    return {"project": project, "name": name, "action": action, "from": before, "to": after, "side": side, "reason": reason}
 
 
 @dataclass
-class Added:
-    added: list[dict[str, str]] = field(default_factory=list)
-    already_present: list[dict[str, str | None]] = field(default_factory=list)
+class ModChanges:
+    mods: list[Entry] = field(default_factory=list)
+
+    def of(self, *actions: str) -> list[Entry]:
+        return [m for m in self.mods if m["action"] in actions]
+
+
+class StillNeeded(Exception):
+    def __init__(self, mod: str, needed_by: list[str], entry: Entry) -> None:
+        super().__init__(f"{mod} is still needed by {', '.join(needed_by)}")
+        self.mod, self.needed_by, self.entry = mod, needed_by, entry
 
 
 @dataclass
@@ -85,18 +109,16 @@ class _Planner:
         self.loader, self.minecraft = loader, minecraft
         self.present, self.update_dependencies = present, update_dependencies
         self.plan: dict[str, _Planned] = {}
-        self.already_present: list[dict[str, str | None]] = []
+        self.kept: list[Entry] = []
 
     def report_present(self, project: modrinth.Project, mod: InstalledMod) -> None:
-        if any(p["project"] == project.slug for p in self.already_present):
+        if any(p["project"] == project.slug for p in self.kept):
             return
         newest = modrinth.newest_release(project.id, self.loader, self.minecraft)
-        newer = newest.version_number if newest.version_id != mod.version_id else None
+        newer = f"; {newest.version_number} is newer" if newest.version_id != mod.version_id else ""
         version = modrinth.releases([mod.version_id]).get(mod.version_id) if mod.version_id else None
-        self.already_present.append(
-            {"project": project.slug, "name": project.title,
-             "version": version.version_number if version else mod.filename, "newer_available": newer}
-        )
+        number = version.version_number if version else mod.filename
+        self.kept.append(mod_entry(project.slug, project.title, "keep", number, number, mod.side, f"already in the pack{newer}"))
 
     def visit(
         self, project: modrinth.Project, reason: str, chosen_side: str | None,
@@ -142,17 +164,26 @@ def _apply(plan: dict[str, _Planned], packwiz: Packwiz) -> list[_Planned]:
     return list(plan.values())
 
 
-def _entry(planned: _Planned, reason: str) -> dict[str, str]:
-    return {
-        "project": planned.project.slug, "name": planned.project.title,
-        "version": planned.release.version_number, "side": planned.side,
-        "source": "modrinth", "reason": reason,
-    }
+def _planned_entries(plan: dict[str, _Planned]) -> list[Entry]:
+    """An add for each new mod, a change for each replaced one, in plan order."""
+    old = modrinth.releases([p.replaces.version_id for p in plan.values() if p.replaces and p.replaces.version_id])
+    found = []
+    for planned in plan.values():
+        replaced = planned.replaces
+        before = None
+        if replaced is not None:
+            known = old.get(replaced.version_id or "")
+            before = known.version_number if known else replaced.filename
+        found.append(mod_entry(
+            planned.project.slug, planned.project.title, "add" if replaced is None else "change",
+            before, planned.release.version_number, planned.side, planned.reason.removesuffix(", updated"),
+        ))
+    return found
 
 
 def add_mod(
     blueprint: Blueprint, packwiz: Packwiz, name: str, side: str | None = None, update_dependencies: bool = False
-) -> Added:
+) -> ModChanges:
     loader, loader_version = _loader(blueprint)
     minecraft = blueprint.minecraft.version
     sync_versions(packwiz.pack, minecraft, loader, loader_version)
@@ -162,15 +193,9 @@ def add_mod(
     planner = _Planner(loader, minecraft, present, update_dependencies)
     planner.visit(modrinth.project(name), "requested", side)
     _check_incompatible(planner.plan, present)
-    done = _apply(planner.plan, packwiz)
-    return Added([_entry(p, p.reason) for p in done], planner.already_present)
-
-
-@dataclass
-class Updated:
-    updated: list[dict[str, str]] = field(default_factory=list)
-    added: list[dict[str, str]] = field(default_factory=list)
-    up_to_date: list[dict[str, str]] = field(default_factory=list)
+    entries = _planned_entries(planner.plan)
+    _apply(planner.plan, packwiz)
+    return ModChanges(entries + planner.kept)
 
 
 def _find_release(project: modrinth.Project, loader: str, minecraft: str, version: str) -> modrinth.Release:
@@ -183,7 +208,7 @@ def _find_release(project: modrinth.Project, loader: str, minecraft: str, versio
 
 def update_mod(
     blueprint: Blueprint, packwiz: Packwiz, name: str, version: str | None = None, update_dependencies: bool = False
-) -> Updated:
+) -> ModChanges:
     loader, loader_version = _loader(blueprint)
     minecraft = blueprint.minecraft.version
     sync_versions(packwiz.pack, minecraft, loader, loader_version)
@@ -193,27 +218,15 @@ def update_mod(
     if mod is None:
         raise ModNotInPack(name)
     release = _find_release(project, loader, minecraft, version) if version else modrinth.newest_release(project.id, loader, minecraft)
-    old = modrinth.releases([v for v in [mod.version_id] if v])
     if release.version_id == mod.version_id:
-        return Updated(up_to_date=[{"project": project.slug, "name": project.title, "version": release.version_number}])
+        why = "already the version asked for" if version else "already the newest release"
+        return ModChanges([mod_entry(project.slug, project.title, "keep", release.version_number, release.version_number, mod.side, why)])
     planner = _Planner(loader, minecraft, present, update_dependencies)
     planner.visit(project, "requested", None, release=release)
     _check_incompatible(planner.plan, present)
-    before = {pid: p.replaces for pid, p in planner.plan.items()}
-    old.update(modrinth.releases([m.version_id for m in before.values() if m and m.version_id and m.version_id not in old]))
-    result = Updated()
-    for planned in _apply(planner.plan, packwiz):
-        replaced = planned.replaces
-        if replaced is None:
-            result.added.append(_entry(planned, planned.reason))
-            continue
-        was = old.get(replaced.version_id or "")
-        result.updated.append({
-            "project": planned.project.slug, "name": planned.project.title,
-            "from": was.version_number if was else replaced.filename, "to": planned.release.version_number,
-            "side": planned.side, "reason": planned.reason.removesuffix(", updated"),
-        })
-    return result
+    entries = _planned_entries(planner.plan)
+    _apply(planner.plan, packwiz)
+    return ModChanges(entries)
 
 
 def _check_incompatible(plan: dict[str, _Planned], present: dict[str, InstalledMod]) -> None:
@@ -240,7 +253,7 @@ def _check_incompatible(plan: dict[str, _Planned], present: dict[str, InstalledM
                     raise Incompatible(plan[other].project.title, mod.name)
 
 
-def remove_mod(blueprint: Blueprint, packwiz: Packwiz, name: str) -> dict[str, str]:
+def remove_mod(blueprint: Blueprint, packwiz: Packwiz, name: str) -> ModChanges:
     loader, loader_version = _loader(blueprint)
     sync_versions(packwiz.pack, blueprint.minecraft.version, loader, loader_version)
     mods = installed(packwiz.pack)
@@ -256,12 +269,117 @@ def remove_mod(blueprint: Blueprint, packwiz: Packwiz, name: str) -> dict[str, s
         m.name for m in others
         if m.version_id in known and any(p == target.project_id for p, _ in known[m.version_id].required)
     ]
-    if needed_by:
-        raise StillNeeded(target.name, needed_by)
     version = known.get(target.version_id or "") or (
         modrinth.releases([target.version_id]).get(target.version_id) if target.version_id else None
     )
+    number = version.version_number if version else target.filename
+    if needed_by:
+        raise StillNeeded(target.name, needed_by, mod_entry(
+            target.slug, target.name, "keep", number, number, target.side, f"needed by {', '.join(needed_by)}"))
     packwiz.remove(target.slug)
     packwiz.refresh()
-    return {"project": target.slug, "name": target.name,
-            "version": version.version_number if version else target.filename}
+    return ModChanges([mod_entry(target.slug, target.name, "remove", number, None, target.side, "requested")])
+
+
+class NotAnUpgrade(Exception):
+    def __init__(self, current: str, target: str) -> None:
+        super().__init__(f"{target} isn't newer than {current}")
+        self.current, self.target = current, target
+
+
+@dataclass
+class Upgraded:
+    minecraft: dict[str, str]
+    mod_loader: dict[str, str] | None
+    dry_run: bool
+    mods: list[Entry] = field(default_factory=list)
+
+    def of(self, *actions: str) -> list[Entry]:
+        return [m for m in self.mods if m["action"] in actions]
+
+
+def newest_loader(minecraft: str, loader: str, packwiz_program: Path | None = None) -> str:
+    """The newest mod loader build for a Minecraft version, as packwiz finds it, in a throwaway pack."""
+    with tempfile.TemporaryDirectory(prefix="minecraft-assistant-loader-") as scratch:
+        return Packwiz(Path(scratch) / "pack", packwiz_program).init("probe", minecraft, loader, None)
+
+
+def upgrade(
+    blueprint: Blueprint, folder: Path, packwiz: Packwiz | None, target: str, loader_version: str | None = None,
+    dry_run: bool = False, find_loader: Callable[[str, str], str] | None = None,
+) -> Upgraded:
+    """Move a server's blueprint and every mod to another Minecraft version. Nothing is written when
+    a mod has no build for it, or on a dry run."""
+    current = blueprint.minecraft.version
+    if parse_version(target) <= parse_version(current):
+        raise NotAnUpgrade(current, target)
+    loader = blueprint.minecraft.mod_loader
+    if loader_version and loader is None:
+        raise VanillaServer(blueprint.id)
+    new_loader = (loader_version or (find_loader or newest_loader)(target, loader.type)) if loader else None
+    result = Upgraded(
+        {"from": current, "to": target},
+        {"type": loader.type, "from": loader.version, "to": new_loader} if loader and new_loader else None,
+        dry_run,
+    )
+    planner = None
+    present: dict[str, InstalledMod] = {}
+    if loader and packwiz is not None:
+        everything = installed(packwiz.pack)
+        present = {m.project_id: m for m in everything if m.project_id}
+        known = modrinth.releases([m.version_id for m in everything if m.version_id])
+        planner = _Planner(loader.type, target, present, update_dependencies=True)
+
+        def number(mod: InstalledMod) -> str:
+            found = known.get(mod.version_id or "")
+            return found.version_number if found else mod.filename
+
+        kept: list[Entry] = []
+        blocked: list[Entry] = []
+        for mod in everything:
+            if mod.file.parent.name != "mods":
+                kept.append(mod_entry(mod.slug, mod.name, "keep", number(mod), number(mod), mod.side, "not a mod: left as it is"))
+                continue
+            if not mod.project_id:
+                blocked.append(mod_entry(mod.slug, mod.name, "no_build", number(mod), None, mod.side,
+                                         "not from Modrinth, so no build can be found"))
+                continue
+            project = modrinth.project(mod.project_id)
+            try:
+                release = modrinth.newest_release(project.id, loader.type, target)
+            except modrinth.NoCompatibleVersion:
+                blocked.append(mod_entry(project.slug, project.title, "no_build", number(mod), None, mod.side, f"no build for {target}"))
+                continue
+            if release.version_id == mod.version_id:
+                kept.append(mod_entry(project.slug, project.title, "keep", number(mod), number(mod), mod.side, f"already supports {target}"))
+                continue
+            planner.visit(project, "requested", None, release=release)
+        if blocked:
+            result.mods = blocked + kept
+            return result
+        _check_incompatible(planner.plan, present)
+        changing = {p.project.slug for p in planner.plan.values()}
+        moved = [{**m, "reason": f"for {target}"} if m["reason"] == "requested" else m for m in _planned_entries(planner.plan)]
+        result.mods = moved + [k for k in kept if k["project"] not in changing]
+    if dry_run:
+        return result
+    _set_versions(folder / BLUEPRINT, target, new_loader)
+    if loader and packwiz is not None and new_loader and planner is not None:
+        sync_versions(packwiz.pack, target, loader.type, new_loader)
+        _apply(planner.plan, packwiz)
+        if not planner.plan:
+            packwiz.refresh()
+    return result
+
+
+def _set_versions(path: Path, minecraft: str, loader_version: str | None) -> None:
+    """Change the blueprint's versions in place, keeping everything else as written."""
+    yaml = YAML()
+    yaml.width = 4096
+    data = yaml.load(path.read_text(encoding="utf-8"))
+    data["minecraft"]["version"] = DoubleQuotedScalarString(minecraft)
+    if loader_version and data["minecraft"].get("mod_loader"):
+        data["minecraft"]["mod_loader"]["version"] = DoubleQuotedScalarString(loader_version)
+    out = io.StringIO()
+    yaml.dump(data, out)
+    path.write_text(out.getvalue(), encoding="utf-8")

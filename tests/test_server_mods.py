@@ -52,7 +52,8 @@ def fake_get(path: str, params: dict[str, str] | None = None) -> Any:
         raise modrinth.ProjectNotFound(path)
     if len(parts) == 2:
         return project
-    return VERSIONS.get(project["id"], [])
+    wanted = json.loads((params or {}).get("game_versions", "[]"))
+    return [v for v in VERSIONS.get(project["id"], []) if not wanted or wanted[0] in v.get("game_versions", wanted)]
 
 
 class FakePackwiz(Packwiz):
@@ -238,7 +239,7 @@ def test_cli_create_with_a_new_world(capsys: pytest.CaptureFixture[str], repo: P
 def test_adding_brings_required_mods_and_decides_sides(repo: Path) -> None:
     blueprint, packwiz = modded(repo)
     result = mods.add_mod(blueprint, packwiz, "modmenu")
-    assert [(m["project"], m["side"], m["reason"]) for m in result.added] == [
+    assert [(m["project"], m["side"], m["reason"]) for m in result.of("add")] == [
         ("modmenu", "client", "requested"),
         ("fabric-api", "both", "required by modmenu"),
         ("placeholder-api", "both", "required by modmenu"),
@@ -267,9 +268,9 @@ def test_adding_a_mod_already_present_changes_nothing(repo: Path) -> None:
     packwiz.add_modrinth("FA", "fa1")
     FakePackwiz.calls = []
     result = mods.add_mod(blueprint, packwiz, "fabric-api")
-    assert result.added == []
-    assert result.already_present == [
-        {"project": "fabric-api", "name": "Fabric API", "version": "0.116.0", "newer_available": "0.116.19"}
+    assert result.mods == [
+        {"project": "fabric-api", "name": "Fabric API", "action": "keep", "from": "0.116.0", "to": "0.116.0",
+         "side": "both", "reason": "already in the pack; 0.116.19 is newer"}
     ]
     assert FakePackwiz.calls == []
 
@@ -283,9 +284,9 @@ def test_a_dependency_needing_another_version_refuses_unless_allowed(repo: Path)
             mods.add_mod(blueprint, packwiz, "chunky")
         assert sides(packwiz.pack) == {"fabric-api": "both"}
         result = mods.add_mod(blueprint, packwiz, "chunky", update_dependencies=True)
-        assert [(m["project"], m["version"], m["reason"]) for m in result.added] == [
-            ("chunky", "1.5.0", "requested"),
-            ("fabric-api", "0.116.19", "required by chunky, updated"),
+        assert [(m["project"], m["action"], m["from"], m["to"], m["reason"]) for m in result.mods] == [
+            ("chunky", "add", None, "1.5.0", "requested"),
+            ("fabric-api", "change", "0.116.0", "0.116.19", "required by chunky"),
         ]
     finally:
         VERSIONS["CH"] = [version("ch1", "CH", "1.4.23")]
@@ -308,7 +309,12 @@ def test_a_mod_still_needed_is_not_removed(repo: Path) -> None:
         mods.remove_mod(blueprint, packwiz, "fabric-api")
     assert raised.value.needed_by == ["Mod Menu"]
     assert "fabric-api" in sides(packwiz.pack)
-    assert mods.remove_mod(blueprint, packwiz, "modmenu") == {"project": "modmenu", "name": "Mod Menu", "version": "11.0.5"}
+    assert raised.value.entry == {"project": "fabric-api", "name": "Fabric API", "action": "keep", "from": "0.116.19",
+                                  "to": "0.116.19", "side": "both", "reason": "needed by Mod Menu"}
+    assert mods.remove_mod(blueprint, packwiz, "modmenu").mods == [
+        {"project": "modmenu", "name": "Mod Menu", "action": "remove", "from": "11.0.5", "to": None,
+         "side": "client", "reason": "requested"}
+    ]
     assert sorted(sides(packwiz.pack)) == ["fabric-api", "placeholder-api"]
 
 
@@ -388,9 +394,8 @@ def test_cli_add_mod_json(capsys: pytest.CaptureFixture[str], repo: Path) -> Non
     assert (code, err) == (EXIT_OK, "")
     assert json.loads(out) == {
         "server": "family-survival",
-        "added": [{"project": "chunky", "name": "Chunky", "version": "1.4.23", "side": "both",
-                   "source": "modrinth", "reason": "requested"}],
-        "already_present": [],
+        "mods": [{"project": "chunky", "name": "Chunky", "action": "add", "from": None, "to": "1.4.23",
+                  "side": "both", "reason": "requested"}],
     }
 
 
@@ -419,12 +424,14 @@ def test_cli_remove_mod_still_needed(capsys: pytest.CaptureFixture[str], repo: P
     mods.add_mod(blueprint, packwiz, "modmenu")
     code, out, err = invoke(capsys, "server", "remove-mod", "family-survival", "fabric-api", "--worlds", str(repo))
     assert (code, out) == (EXIT_FAILED, "")
-    assert err.splitlines() == ["Not removed: other mods need it", "  Fabric API is needed by Mod Menu"]
+    assert err.splitlines() == ["Not removed: other mods need it", "  kept Fabric API 0.116.19 (needed by Mod Menu)"]
     code, out, err = invoke(
         capsys, "server", "remove-mod", "family-survival", "fabric-api", "--worlds", str(repo), "--json"
     )
     assert (code, err) == (EXIT_FAILED, "")
-    assert json.loads(out) == {"server": "family-survival", "removed": [], "still_needed_by": ["Mod Menu"]}
+    assert json.loads(out) == {"server": "family-survival", "mods": [
+        {"project": "fabric-api", "name": "Fabric API", "action": "keep", "from": "0.116.19", "to": "0.116.19",
+         "side": "both", "reason": "needed by Mod Menu"}]}
 
 
 def test_cli_refuses_mods_on_a_vanilla_server(capsys: pytest.CaptureFixture[str], repo: Path) -> None:
@@ -459,7 +466,7 @@ def test_the_newest_release_is_chosen_by_date_not_order(repo: Path) -> None:
     ]
     try:
         blueprint, packwiz = modded(repo)
-        assert mods.add_mod(blueprint, packwiz, "chunky").added[0]["version"] == "1.6.0"
+        assert mods.add_mod(blueprint, packwiz, "chunky").mods[0]["to"] == "1.6.0"
     finally:
         VERSIONS["CH"] = [version("ch1", "CH", "1.4.23")]
 
@@ -492,7 +499,7 @@ def test_an_incompatibility_with_another_version_does_not_apply(repo: Path) -> N
     try:
         blueprint, packwiz = modded(repo)
         packwiz.add_modrinth("PH", "ph1")
-        assert mods.add_mod(blueprint, packwiz, "chunky").added[0]["project"] == "chunky"
+        assert mods.add_mod(blueprint, packwiz, "chunky").mods[0]["project"] == "chunky"
     finally:
         VERSIONS["CH"] = [version("ch1", "CH", "1.4.23")]
 
@@ -532,9 +539,8 @@ def with_old_chunky(repo: Path) -> tuple[Blueprint, FakePackwiz]:
 def test_update_takes_the_newest_release_and_keeps_the_side(repo: Path, chunky_versions: Any) -> None:
     blueprint, packwiz = with_old_chunky(repo)
     result = mods.update_mod(blueprint, packwiz, "chunky")
-    assert result.updated == [{"project": "chunky", "name": "Chunky", "from": "1.4.23", "to": "1.5.0",
-                               "side": "server", "reason": "requested"}]
-    assert result.added == [] and result.up_to_date == []
+    assert result.mods == [{"project": "chunky", "name": "Chunky", "action": "change", "from": "1.4.23", "to": "1.5.0",
+                            "side": "server", "reason": "requested"}]
     chunky = next(m for m in installed(packwiz.pack) if m.slug == "chunky")
     assert (chunky.version_id, chunky.side) == ("ch2", "server")
 
@@ -543,7 +549,7 @@ def test_update_to_a_chosen_older_release(repo: Path, chunky_versions: Any) -> N
     blueprint, packwiz = with_old_chunky(repo)
     mods.update_mod(blueprint, packwiz, "chunky")
     result = mods.update_mod(blueprint, packwiz, "chunky", version="1.4.23")
-    assert [(m["from"], m["to"]) for m in result.updated] == [("1.5.0", "1.4.23")]
+    assert [(m["action"], m["from"], m["to"]) for m in result.mods] == [("change", "1.5.0", "1.4.23")]
     with pytest.raises(modrinth.NoCompatibleVersion):
         mods.update_mod(blueprint, packwiz, "chunky", version="9.9.9")
 
@@ -553,8 +559,9 @@ def test_a_mod_on_the_newest_release_is_left_alone(repo: Path) -> None:
     packwiz.add_modrinth("CH", "ch1")
     FakePackwiz.calls = []
     result = mods.update_mod(blueprint, packwiz, "chunky")
-    assert result.up_to_date == [{"project": "chunky", "name": "Chunky", "version": "1.4.23"}]
-    assert result.updated == [] and FakePackwiz.calls == []
+    assert result.mods == [{"project": "chunky", "name": "Chunky", "action": "keep", "from": "1.4.23", "to": "1.4.23",
+                            "side": "both", "reason": "already the newest release"}]
+    assert FakePackwiz.calls == []
 
 
 def test_update_refuses_a_mod_not_in_the_pack(repo: Path) -> None:
@@ -574,11 +581,11 @@ def test_update_follows_dependencies(repo: Path, chunky_versions: Any) -> None:
         mods.update_mod(blueprint, packwiz, "chunky")
     assert next(m for m in installed(packwiz.pack) if m.slug == "chunky").version_id == "ch1", "nothing changed"
     result = mods.update_mod(blueprint, packwiz, "chunky", update_dependencies=True)
-    assert [(m["project"], m["from"], m["to"], m["reason"]) for m in result.updated] == [
-        ("chunky", "1.4.23", "1.5.0", "requested"),
-        ("fabric-api", "0.116.0", "0.116.19", "required by chunky"),
+    assert [(m["project"], m["action"], m["from"], m["to"], m["reason"]) for m in result.mods] == [
+        ("chunky", "change", "1.4.23", "1.5.0", "requested"),
+        ("fabric-api", "change", "0.116.0", "0.116.19", "required by chunky"),
+        ("placeholder-api", "add", None, "2.4.2", "required by chunky"),
     ]
-    assert [(m["project"], m["reason"]) for m in result.added] == [("placeholder-api", "required by chunky")]
 
 
 def test_cli_update_mod(capsys: pytest.CaptureFixture[str], repo: Path, chunky_versions: Any) -> None:
@@ -592,12 +599,11 @@ def test_cli_update_mod(capsys: pytest.CaptureFixture[str], repo: Path, chunky_v
     ]
     code, out, err = invoke(capsys, "server", "update-mod", "family-survival", "chunky", "--worlds", str(repo), "--json")
     assert (code, err) == (EXIT_OK, "")
-    assert json.loads(out) == {
-        "server": "family-survival", "updated": [], "added": [],
-        "up_to_date": [{"project": "chunky", "name": "Chunky", "version": "1.5.0"}],
-    }
+    assert json.loads(out) == {"server": "family-survival", "mods": [
+        {"project": "chunky", "name": "Chunky", "action": "keep", "from": "1.5.0", "to": "1.5.0",
+         "side": "server", "reason": "already the newest release"}]}
     code, out, err = invoke(capsys, "server", "update-mod", "family-survival", "chunky", "--worlds", str(repo))
-    assert err.splitlines() == ["Already up to date", "  Chunky 1.5.0 is the newest release for this server"]
+    assert err.splitlines() == ["Already up to date", "  kept Chunky 1.5.0 (already the newest release)"]
 
 
 def test_cli_update_mod_not_in_the_pack(capsys: pytest.CaptureFixture[str], repo: Path) -> None:
@@ -617,3 +623,119 @@ def test_update_refuses_a_release_incompatible_with_the_pack(repo: Path, chunky_
     with pytest.raises(mods.Incompatible):
         mods.update_mod(blueprint, packwiz, "chunky")
     assert next(m for m in installed(packwiz.pack) if m.slug == "chunky").version_id == "ch1"
+
+
+@pytest.fixture
+def for_1_21_4(monkeypatch: pytest.MonkeyPatch) -> Any:
+    """Chunky has a build for 1.21.4; Fabric API's builds aren't tied to a version here; Mod Menu has none."""
+    VERSIONS["CH"] = [dated("ch1", "1.4.23", "2026-01-01T00:00:00Z"), dated("ch2", "1.5.0", "2026-06-01T00:00:00Z")]
+    VERSIONS["CH"][0]["game_versions"] = ["1.21.1"]
+    VERSIONS["CH"][1]["game_versions"] = ["1.21.4"]
+    VERSIONS["MM"][0]["game_versions"] = ["1.21.1"]
+    monkeypatch.setattr(mods, "newest_loader", lambda minecraft, loader: "0.17.2")
+    yield
+    VERSIONS["CH"] = [version("ch1", "CH", "1.4.23")]
+    VERSIONS["MM"][0].pop("game_versions")
+
+
+def test_upgrade_moves_the_blueprint_and_every_mod(repo: Path, for_1_21_4: Any) -> None:
+    blueprint, packwiz = with_old_chunky(repo)
+    packwiz.add_modrinth("FA", "fa2")
+    folder = repo / "servers" / "family-survival"
+    done = mods.upgrade(blueprint, folder, packwiz, "1.21.4")
+    assert (done.minecraft, done.mod_loader) == (
+        {"from": "1.21.1", "to": "1.21.4"}, {"type": "fabric", "from": "0.16.14", "to": "0.17.2"},
+    )
+    assert done.mods == [
+        {"project": "chunky", "name": "Chunky", "action": "change", "from": "1.4.23", "to": "1.5.0",
+         "side": "server", "reason": "for 1.21.4"},
+        {"project": "fabric-api", "name": "Fabric API", "action": "keep", "from": "0.116.19", "to": "0.116.19",
+         "side": "both", "reason": "already supports 1.21.4"},
+    ]
+    assert not done.dry_run
+    text = (folder / "blueprint.yaml").read_text()
+    assert 'version: "1.21.4"' in text and 'version: "0.17.2"' in text
+    _, again = find(repo, "family-survival")
+    assert again.minecraft.version == "1.21.4"
+    assert '[versions]\nfabric = "0.17.2"\nminecraft = "1.21.4"' in (packwiz.pack / "pack.toml").read_text()
+    assert next(m for m in installed(packwiz.pack) if m.slug == "chunky").version_id == "ch2"
+
+
+def test_a_mod_without_a_build_stops_the_upgrade(repo: Path, for_1_21_4: Any) -> None:
+    blueprint, packwiz = with_old_chunky(repo)
+    packwiz.add_modrinth("MM", "mm2")
+    folder = repo / "servers" / "family-survival"
+    before = (folder / "blueprint.yaml").read_text(), (packwiz.pack / "pack.toml").read_text()
+    FakePackwiz.calls = []
+    done = mods.upgrade(blueprint, folder, packwiz, "1.21.4")
+    assert done.of("no_build") == [{"project": "modmenu", "name": "Mod Menu", "action": "no_build", "from": "11.0.5",
+                                    "to": None, "side": "both", "reason": "no build for 1.21.4"}]
+    assert ((folder / "blueprint.yaml").read_text(), (packwiz.pack / "pack.toml").read_text()) == before
+    assert FakePackwiz.calls == [], "nothing changed"
+
+
+def test_a_dry_run_changes_nothing(repo: Path, for_1_21_4: Any) -> None:
+    blueprint, packwiz = with_old_chunky(repo)
+    folder = repo / "servers" / "family-survival"
+    before = (folder / "blueprint.yaml").read_text()
+    FakePackwiz.calls = []
+    done = mods.upgrade(blueprint, folder, packwiz, "1.21.4", dry_run=True)
+    assert done.dry_run and [m["to"] for m in done.of("change")] == ["1.5.0"]
+    assert (folder / "blueprint.yaml").read_text() == before and FakePackwiz.calls == []
+
+
+@pytest.mark.parametrize("target", ["1.21.1", "1.20.4", "1.21"])
+def test_upgrade_refuses_anything_but_newer(repo: Path, target: str) -> None:
+    blueprint, packwiz = modded(repo)
+    with pytest.raises(mods.NotAnUpgrade):
+        mods.upgrade(blueprint, repo / "servers" / "family-survival", packwiz, target)
+
+
+def test_upgrading_a_vanilla_server(repo: Path) -> None:
+    create(repo, "family-survival", "family-survival", "1.21.1", "3G")
+    folder, blueprint = find(repo, "family-survival")
+    done = mods.upgrade(blueprint, folder, None, "1.21.4")
+    assert done.mod_loader is None and find(repo, "family-survival")[1].minecraft.version == "1.21.4"
+
+
+def test_cli_upgrade(capsys: pytest.CaptureFixture[str], repo: Path, for_1_21_4: Any) -> None:
+    with_old_chunky(repo)
+    args = ("server", "upgrade", "family-survival", "--minecraft", "1.21.4", "--worlds", str(repo))
+    code, out, err = invoke(capsys, *args, "--dry-run", "--json")
+    assert (code, err) == (EXIT_OK, "")
+    assert json.loads(out) == {
+        "server": "family-survival", "dry_run": True,
+        "minecraft": {"from": "1.21.1", "to": "1.21.4"},
+        "mod_loader": {"type": "fabric", "from": "0.16.14", "to": "0.17.2"},
+        "mods": [{"project": "chunky", "name": "Chunky", "action": "change", "from": "1.4.23", "to": "1.5.0",
+                  "side": "server", "reason": "for 1.21.4"}],
+    }
+    code, out, err = invoke(capsys, *args)
+    assert (code, out) == (EXIT_OK, "")
+    assert err.splitlines() == [
+        "Server upgraded",
+        "  minecraft 1.21.1 -> 1.21.4",
+        "  fabric 0.16.14 -> 0.17.2",
+        "  updated Chunky 1.4.23 -> 1.5.0 (server, for 1.21.4)",
+        "  The server changes when it's deployed. Test it first: the world can't go back to the old version.",
+    ]
+    code, out, err = invoke(capsys, *args)
+    assert (code, out) == (EXIT_CANNOT_RUN, "")
+    assert err.splitlines() == [
+        "That isn't an upgrade", "  the server runs Minecraft 1.21.4; 1.21.4 isn't newer",
+        "A world can't be opened in an older version. Restore an earlier revision with server rollback instead.",
+    ]
+
+
+def test_cli_upgrade_blocked_by_a_mod(capsys: pytest.CaptureFixture[str], repo: Path, for_1_21_4: Any) -> None:
+    _, packwiz = with_old_chunky(repo)
+    packwiz.add_modrinth("MM", "mm2")
+    code, out, err = invoke(capsys, "server", "upgrade", "family-survival", "--minecraft", "1.21.4", "--worlds", str(repo))
+    assert (code, out) == (EXIT_FAILED, "")
+    assert err.splitlines() == [
+        "Can't upgrade yet",
+        "  minecraft 1.21.1 -> 1.21.4",
+        "  fabric 0.16.14 -> 0.17.2",
+        "  no build for 1.21.4: Mod Menu 11.0.5",
+        "  Nothing was changed. Remove or replace these mods, or wait for builds, then upgrade again.",
+    ]

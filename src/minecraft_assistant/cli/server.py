@@ -20,6 +20,7 @@ from minecraft_assistant.server.localhost import DriverFailed
 from minecraft_assistant.server.create import InvalidServerRequest, ServerExists, create
 from minecraft_assistant.server.pack import Packwiz, PackwizFailed
 from minecraft_assistant.world import records
+from minecraft_assistant.world.loadtest import UnsupportedVersion
 
 GROUP_HELP = """
 Work with servers: their blueprints and mods
@@ -32,6 +33,7 @@ COMMANDS
   add-mod        Add a mod and the mods it needs to a server's pack
   update-mod     Update a mod in a server's pack to a newer (or chosen) release
   remove-mod     Remove a mod from a server's pack
+  upgrade        Move a server and every mod to a newer Minecraft version
   plan           Show what deploying a server would do, changing nothing
   test-run       Try the changes on a disposable copy of the world first
   deploy         Deploy a server: snapshot, stop, revision, package, start, check
@@ -145,6 +147,37 @@ NOTES
 
 EXIT CODES
   0 updated or already up to date   2 could not run
+"""
+
+UPGRADE_HELP = """
+Move a server and every mod to a newer Minecraft version
+
+USAGE
+  minecraft-assistant server upgrade <id> --minecraft <version> [flags]
+
+FLAGS
+  --minecraft <version>           The Minecraft version to move to; never an older one
+  --mod-loader-version <version>  Use this mod loader build; the newest for the version otherwise
+  --dry-run                       Work out the upgrade without changing anything
+  --worlds <path>                 Use this worlds repository
+  --json                          Print the result as JSON
+  -h, --help                      Show help for this command
+
+EXAMPLES
+  $ minecraft-assistant server upgrade family-survival --minecraft 1.21.4 --dry-run
+  $ minecraft-assistant server upgrade family-survival --minecraft 1.21.4 --json
+
+NOTES
+  Sets the blueprint's Minecraft version and mod loader build, and moves
+  every mod to its newest release for the new version, keeping each mod's
+  side and adding new dependencies. A mod with no build for the new
+  version stops the upgrade, and nothing is changed: remove it, replace it,
+  or wait for one. Nothing changes on the server until it's deployed. Once
+  deployed, the world can't be opened in the old version again; server
+  rollback --world restore is the way back.
+
+EXIT CODES
+  0 upgraded (or worked out, with --dry-run)   1 a mod has no build: nothing changed   2 could not run
 """
 
 REMOVE_MOD_HELP = """
@@ -294,14 +327,12 @@ def add_mod_command(
             code=EXIT_CANNOT_RUN,
         ) from error
     if as_json:
-        emit_json({"server": found.id, "added": result.added, "already_present": result.already_present})
+        emit_json({"server": found.id, "mods": result.mods})
         return
-    lines = [f"added {m['name']} {m['version']} ({m['side']}, {m['reason']})" for m in result.added]
-    for m in result.already_present:
-        newer = f"; {m['newer_available']} is available" if m["newer_available"] else ""
-        lines.append(f"already in the pack: {m['name']} {m['version']}{newer}")
-    title = "Mods added" if result.added else "Nothing to add"
-    if result.added and all(m["side"] == "client" for m in result.added):
+    lines = [_mod_line(m) for m in result.mods]
+    changed = result.of("add", "change")
+    title = "Mods added" if changed else "Nothing to add"
+    if changed and all(m["side"] == "client" for m in changed):
         closing = "Only players need these: deploying records them without restarting the server."
     else:
         closing = "The server changes when it's deployed."
@@ -349,20 +380,75 @@ def update_mod_command(
             code=EXIT_CANNOT_RUN,
         ) from error
     if as_json:
-        emit_json({"server": found.id, "updated": result.updated, "added": result.added, "up_to_date": result.up_to_date})
+        emit_json({"server": found.id, "mods": result.mods})
         return
-    if result.up_to_date:
-        m = result.up_to_date[0]
-        say("Already up to date", [f"{m['name']} {m['version']} is " + (
-            "the version asked for" if version else "the newest release for this server")])
+    changed = result.of("add", "change")
+    if not changed:
+        say("Already up to date", [_mod_line(m) for m in result.mods])
         return
-    lines = [f"updated {m['name']} {m['from']} -> {m['to']} ({m['side']}, {m['reason']})" for m in result.updated]
-    lines += [f"added {m['name']} {m['version']} ({m['side']}, {m['reason']})" for m in result.added]
-    if all(m["side"] == "client" for m in [*result.updated, *result.added]):
+    lines = [_mod_line(m) for m in result.mods]
+    if all(m["side"] == "client" for m in changed):
         lines.append("Only players need these: deploying records them without restarting the server.")
     else:
         lines.append("The server changes when it's deployed, after a world snapshot; server rollback undoes it.")
     say("Mod updated", lines)
+
+
+@group.command("upgrade", help_page=UPGRADE_HELP)
+@click.argument("server_id", metavar="<id>")
+@click.option("--minecraft", "minecraft", required=True, metavar="<version>")
+@click.option("--mod-loader-version", "mod_loader_version", metavar="<version>")
+@click.option("--dry-run", "dry_run", is_flag=True)
+@worlds_option
+@json_option
+@click.pass_context
+def upgrade_command(
+    ctx: click.Context, server_id: str, minecraft: str, mod_loader_version: str | None, dry_run: bool,
+    worlds_path: str | None, as_json: bool,
+) -> None:
+    folder, found = _server(ctx, worlds_path, server_id)
+    packwiz = Packwiz(folder / found.pack) if found.pack else None
+    try:
+        with _outside_refusals():
+            result = mods.upgrade(found, folder, packwiz, minecraft, mod_loader_version, dry_run)
+    except UnsupportedVersion as error:
+        raise Refusal("That isn't a release version", [str(error)], code=EXIT_CANNOT_RUN) from error
+    except mods.NotAnUpgrade as error:
+        raise Refusal(
+            "That isn't an upgrade", [f"the server runs Minecraft {error.current}; {error.target} isn't newer"],
+            condition="A world can't be opened in an older version. Restore an earlier revision with server rollback instead.",
+            code=EXIT_CANNOT_RUN,
+        ) from error
+    except mods.VanillaServer as error:
+        raise Refusal("A vanilla server has no mod loader", [f"{server_id} has no mod loader to pin"], code=EXIT_CANNOT_RUN) from error
+    except mods.Incompatible as error:
+        raise Refusal(
+            "Mods that can't be used together",
+            [f"{error.mod} can't be used with {error.other}, says Modrinth"], code=EXIT_CANNOT_RUN,
+        ) from error
+    if as_json:
+        emit_json({
+            "server": found.id, "dry_run": result.dry_run, "minecraft": result.minecraft, "mod_loader": result.mod_loader,
+            "mods": result.mods,
+        })
+    else:
+        lines = [f"minecraft {result.minecraft['from']} -> {result.minecraft['to']}"]
+        if result.mod_loader:
+            lines.append(f"{result.mod_loader['type']} {result.mod_loader['from']} -> {result.mod_loader['to']}")
+        if result.of("no_build"):
+            lines += [_mod_line(m) for m in result.of("no_build")]
+            lines.append("Nothing was changed. Remove or replace these mods, or wait for builds, then upgrade again.")
+            say("Can't upgrade yet", lines)
+            ctx.exit(EXIT_FAILED)
+        lines += [_mod_line(m) for m in result.mods]
+        if result.dry_run:
+            lines.append("Nothing was changed: this was a dry run.")
+            say("Upgrade worked out", lines)
+        else:
+            lines.append("The server changes when it's deployed. Test it first: the world can't go back to the old version.")
+            say("Server upgraded", lines)
+    if result.of("no_build"):
+        ctx.exit(EXIT_FAILED)
 
 
 @group.command("remove-mod", help_page=REMOVE_MOD_HELP)
@@ -376,19 +462,34 @@ def remove_mod_command(ctx: click.Context, server_id: str, project: str, worlds_
     packwiz = _pack(ctx, folder, found)
     try:
         with _outside_refusals():
-            removed = mods.remove_mod(found, packwiz, project)
+            result = mods.remove_mod(found, packwiz, project)
     except (mods.ModNotInPack, modrinth.ProjectNotFound) as error:
         raise Refusal("That mod isn't in the pack", [project], code=EXIT_CANNOT_RUN) from error
     except mods.StillNeeded as error:
         if as_json:
-            emit_json({"server": found.id, "removed": [], "still_needed_by": error.needed_by})
+            emit_json({"server": found.id, "mods": [error.entry]})
         else:
-            say("Not removed: other mods need it", [f"{error.mod} is needed by {', '.join(error.needed_by)}"])
+            say("Not removed: other mods need it", [_mod_line(error.entry)])
         ctx.exit(EXIT_FAILED)
     if as_json:
-        emit_json({"server": found.id, "removed": [removed], "still_needed_by": []})
+        emit_json({"server": found.id, "mods": result.mods})
         return
-    say("Mod removed", [f"removed {removed['name']} {removed['version']}", "The server changes when it's deployed."])
+    say("Mod removed", [_mod_line(m) for m in result.mods] + ["The server changes when it's deployed."])
+
+
+def _mod_line(entry: mods.Entry) -> str:
+    """One mod in a result, for people."""
+    name, before, after, side, reason = entry["name"], entry["from"], entry["to"], entry["side"], entry["reason"]
+    action = entry["action"]
+    if action == "add":
+        return f"added {name} {after} ({side}, {reason})"
+    if action == "change":
+        return f"updated {name} {before} -> {after} ({side}" + (f", {reason})" if reason else ")")
+    if action == "remove":
+        return f"removed {name} {before}"
+    if action == "no_build":
+        return f"{reason}: {name} {before}"
+    return f"kept {name} {before}" + (f" ({reason})" if reason else "")
 
 
 PLAN_HELP = """

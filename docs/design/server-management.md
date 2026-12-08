@@ -593,9 +593,10 @@ to the tools people already use, such as `docker compose`.
 | `server create <id> --world <world-id> [--new-world [--seed <seed>]] --minecraft <version> [--mod-loader fabric\|neoforge [--mod-loader-version <v>]] --memory <size>` | writes the blueprint, and an empty pack when there's a mod loader, pinning the newest mod loader build unless one is given; refuses if the server exists. `--new-world` also records the world's profile, pointing at an empty folder named after it in storage; the server makes a normal world there on its first start, with a random seed unless `--seed` is given (written as the `level-seed` setting). It refuses a world that already has a profile or a non-empty folder, and `--seed` without `--new-world` |
 | `server add-mod <id> <project> [--side <side>] [--update-dependencies]` | adds the newest release (by date) for the exact Minecraft version and mod loader, with its required dependencies; refuses a mod Modrinth lists as incompatible with one in the pack, either way round; a mod already present is left alone and reported, with any newer version; a dependency that needs updating refuses unless `--update-dependencies` |
 | `server update-mod <id> <project> [--version <version>] [--update-dependencies]` | moves a mod in the pack to the newest release (by date) for the exact Minecraft version and mod loader, or to the release `--version` names, even an older one; keeps the mod's side; adds dependencies the new release needs, and refuses a dependency that would need updating unless `--update-dependencies`, a release incompatible with the pack, and a mod not in the pack. A mod already on that release is reported and left alone (signed off 2026-12-08) |
+| `server upgrade <id> --minecraft <version> [--mod-loader-version <version>] [--dry-run]` | sets the blueprint's Minecraft version and mod loader build (the newest for the version unless given), and moves every mod to its newest release for it, keeping each mod's side and adding new dependencies; a mod with no build for the version stops it, and nothing is written. Refuses a version that isn't newer. `--dry-run` works it out without writing (signed off 2026-12-08) |
 | `server remove-mod <id> <project>` | removes a mod; refuses while another mod needs it |
 | `server plan <id>` | what a deploy would do; changes nothing. Shows, apart from the plan, whether the server is running and who is online right now |
-| `server deploy <id> [--driver <name>] [--description <text>] [--players-online ok] [--overwrite-hand-edits] [--timeout <seconds>]` | snapshot (pausing saving if the server is running), stop, revision, deploy the package, start, check, record; refuses while anything is blocked, or while players are online without `--players-online ok` (asked again just before the deploy starts and again just before the server is stopped, since people come and go; players who joined during the snapshot cancel the deploy, saving resumes, and the server keeps running); hand edits block it until they're put in the blueprint or `--overwrite-hand-edits` is given; a failure leaves the server stopped and names the snapshot to restore. The first deploy with `--driver` saves the choice in `instance.yaml`, with this computer as the localhost driver's `machine`. A deploy interrupted earlier is closed with a `failed` event when the next one starts; two deploys in the same second get distinct revision ids. When only client-side mods change (the server's part of the package comes out the same), it only records the revision and rewrites `compose.yaml` for its revision label: no snapshot, stop, start, image pull or players check; the previous lock carries over, and the report lists only the steps run |
+| `server deploy <id> [--driver <name>] [--description <text>] [--players-online ok] [--overwrite-hand-edits] [--timeout <seconds>]` | snapshot (pausing saving if the server is running), stop, revision, deploy the package, start, check, record; refuses while anything is blocked (including a blueprint whose Minecraft version is older than the one that last saved the world), or while players are online without `--players-online ok` (asked again just before the deploy starts and again just before the server is stopped, since people come and go; players who joined during the snapshot cancel the deploy, saving resumes, and the server keeps running); hand edits block it until they're put in the blueprint or `--overwrite-hand-edits` is given; a failure leaves the server stopped and names the snapshot to restore. The first deploy with `--driver` saves the choice in `instance.yaml`, with this computer as the localhost driver's `machine`. A deploy interrupted earlier is closed with a `failed` event when the next one starts; two deploys in the same second get distinct revision ids. When only client-side mods change (the server's part of the package comes out the same), it only records the revision and rewrites `compose.yaml` for its revision label: no snapshot, stop, start, image pull or players check; the previous lock carries over, and the report lists only the steps run |
 | `server test-run <id> [--timeout <seconds>]` | runs the server as the blueprint now describes it on a disposable copy of the world, made from a fresh verified snapshot, on this computer with no ports; checks it (below), keeps the record in `test-runs/<id>.json`, and adds a `test_run` event. Refuses when nothing changed since the deployed revision, or the world doesn't exist yet. The copy and its container are always removed (signed off 2026-12-08) |
 | `server rollback <id> --to <revision> [--world restore\|keep] [--players-online ok] [--description <text>]` | deploys a new revision copying an earlier one's contents (`contents_from`), and writes its blueprint, pack and config back into the server's folder. `--world` is required when a deploy since then took a snapshot, so could have changed the world: `restore` puts the world back from the first such snapshot (`world_from`), losing play since; `keep` leaves it. The current world is snapshotted first either way, and a world that's replaced is removed only after the checks pass. Refuses changes that haven't been deployed, a revision it no longer keeps, a different world, or the revision already running. Its report is deploy's, with `contents_from` and `world_from` |
 | `server history <id>` | the history, oldest first: one line per revision with its description and how it ended (current, superseded, failed at a step, cancelled because players joined, or unfinished at a step) |
@@ -611,24 +612,30 @@ Blueprints and `instance.yaml` are checked by `worlds check`.
 
 // server add-mod --json
 { "server": "family-survival",
-  "added": [
-    { "project": "create-fabric", "name": "Create", "version": "6.0.4", "side": "both", "source": "modrinth", "reason": "requested" },
-    { "project": "fabric-api", "name": "Fabric API", "version": "0.116.19+1.21.1", "side": "both", "source": "modrinth", "reason": "required by create-fabric" } ],
-  "already_present": [
-    { "project": "lithium", "name": "Lithium", "version": "mc1.21.1-0.15.0", "newer_available": null } ] }
+  "mods": [
+    { "project": "create-fabric", "name": "Create", "action": "add", "from": null, "to": "6.0.4", "side": "both", "reason": "requested" },
+    { "project": "fabric-api", "name": "Fabric API", "action": "add", "from": null, "to": "0.116.19+1.21.1", "side": "both", "reason": "required by create-fabric" },
+    { "project": "lithium", "name": "Lithium", "action": "keep", "from": "mc1.21.1-0.15.0", "to": "mc1.21.1-0.15.0", "side": "both", "reason": "already in the pack" } ] }
 
 // server update-mod --json
 { "server": "family-survival",
-  "updated": [
-    { "project": "create-fabric", "name": "Create", "from": "6.0.4", "to": "6.0.6", "side": "both", "reason": "requested" },
-    { "project": "fabric-api", "name": "Fabric API", "from": "0.116.0+1.21.1", "to": "0.116.19+1.21.1", "side": "both", "reason": "required by create-fabric" } ],
-  "added": [],
-  "up_to_date": [] }
+  "mods": [
+    { "project": "create-fabric", "name": "Create", "action": "change", "from": "6.0.4", "to": "6.0.6", "side": "both", "reason": "requested" },
+    { "project": "fabric-api", "name": "Fabric API", "action": "change", "from": "0.116.0+1.21.1", "to": "0.116.19+1.21.1", "side": "both", "reason": "required by create-fabric" } ] }
 
 // server remove-mod --json
 { "server": "family-survival",
-  "removed": [{ "project": "create-fabric", "name": "Create", "version": "6.0.4" }],
-  "still_needed_by": [] }
+  "mods": [
+    { "project": "create-fabric", "name": "Create", "action": "remove", "from": "6.0.4", "to": null, "side": "both", "reason": "requested" } ] }
+
+// server upgrade --json
+{ "server": "family-survival",
+  "dry_run": false,
+  "minecraft": { "from": "1.21.1", "to": "1.21.4" },
+  "mod_loader": { "type": "fabric", "from": "0.16.14", "to": "0.17.2" },
+  "mods": [
+    { "project": "lithium", "name": "Lithium", "action": "change", "from": "mc1.21.1-0.15.4-fabric", "to": "mc1.21.4-0.15.3-fabric", "side": "both", "reason": "for 1.21.4" },
+    { "project": "chunky", "name": "Chunky", "action": "keep", "from": "1.4.27", "to": "1.4.27", "side": "server", "reason": "already supports 1.21.4" } ] }
 
 // server export-client --json
 { "server": "family-survival", "revision": "20261206T140801Z",
@@ -637,6 +644,16 @@ Blueprints and `instance.yaml` are checked by `worlds check`.
   "address": "192.168.1.20:25565",
   "mods": { "client": 14, "skipped_server_only": 2 } }
 ```
+
+The mod commands share one entry shape for each mod (signed off
+2026-12-08): `project`, `name`, `action` (`add`, `change`, `remove`, `keep`
+or `no_build`), `from` and `to` (version numbers, `null` where they don't
+apply), `side`, and `reason` (for people: `requested`, `required by <mod>`,
+`needed by <mods>` when a mod is kept because others need it, `already in
+the pack` with any newer release, `no build for <version>`). A
+`remove-mod` refused because other mods need it, and an `upgrade` stopped
+by a `no_build`, change nothing and exit 1. `upgrade`'s `mod_loader` is
+`null` on a vanilla server; `dry_run` says whether anything was written.
 
 `server history --json` prints the history's events as stored, oldest
 first.
@@ -967,6 +984,11 @@ The checks, in order: `server-ready`, `world-loaded`, `mods-loaded`,
 `skipped`, with why.
 
 ### Upgrading Minecraft
+
+`server upgrade` does step 1, `server test-run` step 2, and `server deploy`
+the rest; `server rollback --world restore` is the way back. Rolling back
+to an older version with `--world keep` is refused before anything is
+written, since the world can't be opened in an older version.
 
 1. Plan: the mod loader and every mod for the target version; a mod with no
    version for it blocks the plan (wait, drop, or replace).

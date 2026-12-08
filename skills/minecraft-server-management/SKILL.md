@@ -157,6 +157,23 @@ players run, which a server start never checks.
 6. **If it failed,** the server is left stopped and the report names the
    snapshot. Roll back (below) to the revision that last worked.
 
+## Upgrading Minecraft
+
+1. **Clarify intent, and keep it to one change:** an upgrade on its own,
+   never with a move or a batch of new mods.
+2. `minecraft-assistant server upgrade <id> --minecraft <version> --dry-run`
+   shows what would change: the mod loader, each mod's new release, and any
+   mod with no build for the version yet. Those block the upgrade: ask
+   whether to wait, remove them (say what's lost), or find a replacement.
+3. Run it without `--dry-run`, then **strongly recommend a test run**.
+4. Deploy. **Say plainly before deploying:** once the world opens in the new
+   version, it can't go back to the old one. The way back is
+   `minecraft-assistant server rollback <id> --to <revision> --world restore`,
+   which loses play since the upgrade.
+5. After the deploy, export the client pack again
+   (`minecraft-assistant server export-client <id> --output <dir> --address <host:port>`):
+   players need the new version and mods.
+
 ## Rolling back
 
 `minecraft-assistant server rollback <id> --to <revision> --world restore`
