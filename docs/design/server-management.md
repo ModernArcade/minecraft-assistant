@@ -405,7 +405,8 @@ files in `data/` and the world stay theirs.
 
 ### Drift
 
-Hand edits to Minecraft Assistant's lane since the current revision, such as
+Hand edits to Minecraft Assistant's lane since the package was last written
+(by the current revision, or by a later deploy that failed), such as
 a mod added to the list by hand. Changes in the infrastructure tool's lane are
 never drift.
 
@@ -468,7 +469,7 @@ servers/family-survival/
   retention skips it. The final snapshot taken when retiring a server is kept
   automatically.
 - **History events** (*decided*): deploying, step, deployed and failed (signed
-  off, below); later slices add test run, rolled back, hand edit adopted,
+  off, below); later slices add test run, hand edit adopted,
   moved, paused, archived and deleted, each signed off when its slice needs
   it.
 - **Safe to write** (*decided*): each event is one complete line, flushed to
@@ -500,11 +501,13 @@ lock:
 | `schema_version` | yes | the file format's version, `1` for now |
 | `server` | yes | the server's `id` at the time of the deploy |
 | `previous` | no | the revision this one replaced; left out for the first deploy |
+| `contents_from` | no | the revision whose blueprint, pack and config this one copies, as a rollback does; left out when the contents are new (signed off 2026-12-08) |
 | `description` | yes | the change, for people; short, like a commit's subject line; never drives logic |
 | `assistant_version` | yes | the Minecraft Assistant version that made it, since the Compose file is regenerated rather than stored |
 | `driver` | yes | the driver that deployed it; it changes when a server moves |
 | `snapshot` | unless skipped | the world snapshot taken just before: the `driver` that holds it, and its `id` |
 | `snapshot_skipped` | when no snapshot | why there's none: `client_only` (only the client pack changed) or `new_world` (nothing to protect yet), so a missing snapshot never looks like a mistake |
+| `world_from` | no | the copy of the world this revision put in place of the current one, as `{driver, id}`, such as the snapshot a rollback restored; left out when the world carried on as it was (signed off 2026-12-08) |
 | `lock` | yes | what the revision pins beyond its contents: the image and its digest, and anything else resolved at deploy time |
 
 The revision's id is its folder name; only the tool creates revision
@@ -532,7 +535,8 @@ History events, layout signed off 2026-12-07:
 | `event` | every event | `deploying`, `step`, `deployed` or `failed` |
 | `revision` | every event | the revision it's about |
 | `description` | `deploying` | the revision's description, so the history reads on its own |
-| `step` | `step`, `failed` | the step about to start, or the one that failed: `snapshot`, `stop`, `deploy_package`, `start`, `check` |
+| `contents_from` | `deploying` | as in `revision.yaml`; only when the revision copies another's contents |
+| `step` | `step`, `failed` | the step about to start, or the one that failed: `snapshot`, `stop`, `restore_world` (a rollback putting the world back), `deploy_package`, `start`, `check` |
 | `kind` | `failed` | the driver's outcome kind, or `players_online` when people joined while the snapshot was taken, so the deploy stopped before stopping the server |
 | `message` | `failed` | what went wrong, for people; never drives logic |
 
@@ -589,6 +593,7 @@ to the tools people already use, such as `docker compose`.
 | `server remove-mod <id> <project>` | removes a mod; refuses while another mod needs it |
 | `server plan <id>` | what a deploy would do; changes nothing. Shows, apart from the plan, whether the server is running and who is online right now |
 | `server deploy <id> [--driver <name>] [--description <text>] [--players-online ok] [--overwrite-hand-edits] [--timeout <seconds>]` | snapshot (pausing saving if the server is running), stop, revision, deploy the package, start, check, record; refuses while anything is blocked, or while players are online without `--players-online ok` (asked again just before the deploy starts and again just before the server is stopped, since people come and go; players who joined during the snapshot cancel the deploy, saving resumes, and the server keeps running); hand edits block it until they're put in the blueprint or `--overwrite-hand-edits` is given; a failure leaves the server stopped and names the snapshot to restore. The first deploy with `--driver` saves the choice in `instance.yaml`, with this computer as the localhost driver's `machine`. A deploy interrupted earlier is closed with a `failed` event when the next one starts; two deploys in the same second get distinct revision ids. When only client-side mods change (the server's part of the package comes out the same), it only records the revision and rewrites `compose.yaml` for its revision label: no snapshot, stop, start, image pull or players check; the previous lock carries over, and the report lists only the steps run |
+| `server rollback <id> --to <revision> [--world restore\|keep] [--players-online ok] [--description <text>]` | deploys a new revision copying an earlier one's contents (`contents_from`), and writes its blueprint, pack and config back into the server's folder. `--world` is required when a deploy since then took a snapshot, so could have changed the world: `restore` puts the world back from the first such snapshot (`world_from`), losing play since; `keep` leaves it. The current world is snapshotted first either way, and a world that's replaced is removed only after the checks pass. Refuses changes that haven't been deployed, a revision it no longer keeps, a different world, or the revision already running. Its report is deploy's, with `contents_from` and `world_from` |
 | `server history <id>` | the history, oldest first: one line per revision with its description and how it ended (current, superseded, failed at a step, cancelled because players joined, or unfinished at a step) |
 | `server export-client <id> --output <dir> --address <host:port>` | the `.mrpack` and `servers.dat`, always from the deployed revision, so players never get mods the server doesn't have. The `.mrpack` is named after the blueprint's `name` (or `id`) and the revision, and carries both, so a launcher shows which version it is; server-only mods stay in it marked unsupported on the client, so launchers skip them. The port can be left out. Files already in the folder are never overwritten; a vanilla server is refused, since players need no client pack |
 
@@ -925,8 +930,9 @@ environment.
    expected mods loaded, no errors.
 9. Unmark busy; record the deploy in the history.
 
-Rolling back restores the earlier revision's configuration and the world
-snapshot together, then checks again.
+Rolling back restores the earlier revision's configuration and, when the
+person chooses, the world from its snapshot, then checks again
+(`server rollback`).
 
 ### Adding a mod
 

@@ -173,7 +173,7 @@ Build order, each step usable end to end:
 
 1. S0, the prototype.
 2. A server on this computer that players can join: S1, S2, S3 and S4 together. **Built** (2026-12-07): `server create`, `add-mod`, `remove-mod`, `plan`, `deploy` (localhost driver), `history` and `export-client` (`.mrpack` and `servers.dat`), and the `minecraft-server-management` skill. Verified live: a real modded server deployed, redeployed while running, and exported. `server create --new-world [--seed]` starts a server on a brand-new world. Not yet: the Prism instance archive.
-3. S7, change it safely.
+3. S7, change it safely. **In progress:** `server rollback` (2026-12-08), verified live: a running modded server rolled back with its world restored. Next: updating a mod, then test runs with the jar scan.
 4. S8, upgrade Minecraft.
 5. S9, any setup.
 6. S10, the rest.

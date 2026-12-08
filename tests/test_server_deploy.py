@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
@@ -452,6 +453,15 @@ def test_cli_deploy_json_and_failure(capsys: pytest.CaptureFixture[str], setup: 
     assert lines[-1].startswith("  The server is stopped. Restore the world from snapshot family-survival-")
 
 
+def test_a_failed_deploy_is_not_mistaken_for_hand_edits(setup: Path, tmp_path: Path) -> None:
+    deployed_with_world(setup, tmp_path)
+    FakeLocalhost.ready = False
+    assert not deploy.deploy(context(setup), "Add view-distance", timeout=0, sleep=lambda _: None).passed
+    data = deploy.plan(context(setup)).data
+    assert data["drift"] == [] and data["blocked"] == []
+    assert data["changes"] == [{"kind": "setting", "action": "add", "key": "view-distance", "to": 12}]
+
+
 def test_a_hung_server_is_stopped(setup: Path, tmp_path: Path) -> None:
     deployed_with_world(setup, tmp_path)
     FakeLocalhost.hangs = True
@@ -459,3 +469,117 @@ def test_a_hung_server_is_stopped(setup: Path, tmp_path: Path) -> None:
     assert not done.passed
     assert done.report["steps"][-1]["message"] == "server ready: not ready after 0 seconds"
     assert not (tmp_path / "data" / "minecraft-assistant" / "servers" / "family-survival" / ".running").exists()
+
+
+def two_deploys(setup: Path, tmp_path: Path) -> tuple[str, str]:
+    """A first deploy, then a settings change that snapshotted the world: (first, second)."""
+    deployed_with_world(setup, tmp_path)
+    folder = setup / "servers" / "family-survival"
+    first = revisions.read(folder).current()
+    second = deploy.deploy(context(setup), "Add view-distance").report["revision"]
+    assert first and second != first
+    return first, second
+
+
+def test_rollback_needs_a_world_choice_when_the_world_may_have_changed(setup: Path, tmp_path: Path) -> None:
+    first, second = two_deploys(setup, tmp_path)
+    with pytest.raises(deploy.WorldChoiceNeeded) as needed:
+        deploy.rollback(context(setup), first, None)
+    assert needed.value.snapshot_id == f"family-survival-{second}.tar.gz"
+    assert "view-distance" in (setup / "servers" / "family-survival" / "blueprint.yaml").read_text(), "nothing written"
+
+
+def test_rollback_keeping_the_world(setup: Path, tmp_path: Path) -> None:
+    first, _ = two_deploys(setup, tmp_path)
+    (world(tmp_path) / "played-since.txt").write_text("a new house")
+    done = deploy.rollback(context(setup), first, "keep")
+    assert done.passed and done.report["contents_from"] == first and "world_from" not in done.report
+    folder = setup / "servers" / "family-survival"
+    assert "view-distance" not in (folder / "blueprint.yaml").read_text()
+    assert (world(tmp_path) / "played-since.txt").exists()
+    revision = revisions.read_revision(folder, done.report["revision"])
+    assert revision["contents_from"] == first and "world_from" not in revision
+    deploying = [e for e in revisions.read(folder).events if e["event"] == "deploying"][-1]
+    assert deploying == {**deploying, "contents_from": first, "description": f"Roll back to {first}"}
+    assert deploy.plan(context(setup)).data["blocked"][0].startswith("nothing to deploy")
+
+
+def test_rollback_restoring_the_world(setup: Path, tmp_path: Path) -> None:
+    first, second = two_deploys(setup, tmp_path)
+    (world(tmp_path) / "played-since.txt").write_text("a new house")
+    done = deploy.rollback(context(setup), first, "restore")
+    assert done.passed
+    assert done.report["world_from"] == {"driver": "localhost", "id": f"family-survival-{second}.tar.gz"}
+    assert [s["step"] for s in done.report["steps"]] == [
+        "snapshot", "stop", "restore_world", "deploy_package", "start", "check",
+    ]
+    assert done.report["checks"][1]["name"] == "restored world was loaded"
+    assert done.report["checks"][1]["result"] == "passed"
+    assert not (world(tmp_path) / "played-since.txt").exists()
+    assert (world(tmp_path) / "level.dat").is_file()
+    snapshots = tmp_path / "data" / "minecraft-assistant" / "snapshots"
+    assert (snapshots / done.report["snapshot"]["id"]).is_file(), "the replaced world was snapshotted first"
+    assert sorted(p.name for p in world(tmp_path).parent.iterdir()) == ["family-survival"], "nothing left beside it"
+    folder = setup / "servers" / "family-survival"
+    assert revisions.read_revision(folder, done.report["revision"])["world_from"] == done.report["world_from"]
+    assert ("step", "restore_world") in events(setup)
+
+
+def test_rollback_after_a_failed_deploy(setup: Path, tmp_path: Path) -> None:
+    deployed_with_world(setup, tmp_path)
+    first = revisions.read(setup / "servers" / "family-survival").current()
+    assert first is not None
+    FakeLocalhost.ready = False
+    assert not deploy.deploy(context(setup), "Add view-distance", timeout=0, sleep=lambda _: None).passed
+    FakeLocalhost.ready = True
+    done = deploy.rollback(context(setup), first, "keep")
+    assert done.passed and revisions.read(setup / "servers" / "family-survival").current() == done.report["revision"]
+
+
+@pytest.mark.parametrize(
+    ("case", "reason"),
+    [
+        ("unknown", "20200101T000000Z isn't a revision this server deployed and still keeps; see server history"),
+        ("unsaved", "the blueprint or pack has changes that haven't been deployed: deploy them or undo them first"),
+        ("current", "nothing to roll back: the server already runs {second}"),
+        ("world", "{first} played the world creative-build, not family-survival; rolling back across worlds isn't supported"),
+        ("restore", "no deploy since {second} could have changed the world, so there's nothing to put back; leave out --world"),
+    ],
+)
+def test_rollback_refusals(setup: Path, tmp_path: Path, case: str, reason: str) -> None:
+    first, second = two_deploys(setup, tmp_path)
+    blueprint = setup / "servers" / "family-survival" / "blueprint.yaml"
+    to = {"unknown": "20200101T000000Z", "unsaved": first, "current": second, "restore": second, "world": first}[case]
+    if case == "world":
+        frozen = setup / "servers" / "family-survival" / "revisions" / first / "contents" / "blueprint.yaml"
+        frozen.write_text(frozen.read_text().replace("world: family-survival", "world: creative-build"))
+    if case == "unsaved":
+        blueprint.write_text(blueprint.read_text().replace("view-distance: 12", "view-distance: 14"))
+    if case == "restore":  # a later client-only deploy, which never touches the world
+        folder = setup / "servers" / "family-survival"
+        third = "29991231T000000Z"
+        shutil.copytree(folder / "revisions" / second, folder / "revisions" / third)
+        record = folder / "revisions" / third / "revision.yaml"
+        text = record.read_text()
+        record.write_text(text[: text.index("snapshot:")] + "snapshot_skipped: client_only\n" + text[text.index("lock:"):])
+        revisions.append(folder, "deployed", third)
+    before = blueprint.read_text()
+    with pytest.raises(deploy.Blocked) as blocked:
+        deploy.rollback(context(setup), to, "restore" if case == "restore" else "keep")
+    assert blocked.value.reasons == [reason.format(first=first, second=second)]
+    assert blueprint.read_text() == before
+
+
+def test_cli_rollback_asks_about_the_world(capsys: pytest.CaptureFixture[str], setup: Path, tmp_path: Path) -> None:
+    first, second = two_deploys(setup, tmp_path)
+    code, out, err = invoke(capsys, "server", "rollback", "family-survival", "--to", first, "--worlds", str(setup))
+    assert (code, out) == (EXIT_CANNOT_RUN, "")
+    assert err.splitlines() == [
+        "Choose what happens to the world",
+        f"  a deploy since {first} could have changed it; the world as it was is in snapshot family-survival-{second}.tar.gz",
+        "Use --world restore to put it back, losing play since, or --world keep to keep it as it is.",
+    ]
+    code, out, err = invoke(capsys, "server", "rollback", "family-survival", "--to", first, "--world", "keep",
+                            "--worlds", str(setup))
+    assert code == EXIT_OK and err.splitlines()[0] == "Rolled back"
+    assert err.splitlines()[2] == f"  contents from  {first}"

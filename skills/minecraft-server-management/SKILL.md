@@ -18,8 +18,8 @@ and each command's `--help`. What exists today:
 
 - Java Edition only: vanilla, Fabric or NeoForge, with mods from Modrinth.
 - One driver, `localhost`: Docker Compose on this computer.
-- **Not built yet, so never offer them:** test runs, updating a mod, rollback
-  to an earlier revision, moving or retiring a server, other drivers. If the
+- **Not built yet, so never offer them:** test runs, updating a mod, moving
+  or retiring a server, other drivers. If the
   person needs one, say it isn't available yet and help by hand.
 
 Starting, stopping and reading logs are done with `docker compose`, not this
@@ -119,12 +119,31 @@ CLI (see [Running the server by hand](#running-the-server-by-hand)).
    loaded (or a new one created), the expected mods installed. Say what
    wasn't checked: gameplay, and whether each mod works in game.
 6. **If it failed,** the server is left stopped and the report names the
-   snapshot. Rollback isn't built yet. Usually the fix is to undo the change
-   in the blueprint or pack and deploy again. If the world itself was harmed
-   (the world check failed), help restore the snapshot by hand: verify it with
-   `minecraft-assistant world verify <archive>`, move the damaged world aside
-   (never delete it), and unpack the snapshot in its place. Confirm each step
-   with the person.
+   snapshot. Roll back (below) to the revision that last worked.
+
+## Rolling back
+
+`minecraft-assistant server rollback <id> --to <revision> --world restore`
+(or `--world keep`) deploys a new revision with an earlier revision's
+blueprint, pack and config. Find the revision with
+`minecraft-assistant server history <id>`: usually the last one marked
+`current` or `superseded` before things went wrong.
+
+- **Ask about the world** whenever the command asks for `--world`, and
+  explain both choices:
+  - `restore` puts the world back as it was before the first deploy since
+    then. **Everything played since is lost**: builds, items, exploration.
+    Right when the world itself was harmed, or a mod people built with must
+    go and its blocks would otherwise vanish.
+  - `keep` leaves the world as it is and only puts the configuration back.
+    Right for a bad setting or a mod that crashes the server. Removing a mod
+    people built with deletes what they built with it; say so.
+
+  Recommend `keep` unless the world was harmed. The current world is
+  snapshotted first either way, so `restore` can itself be undone.
+- It refuses while the blueprint or pack has changes that haven't been
+  deployed: ask whether to deploy them or undo them first.
+- Players online, and the checks, work as for a deploy.
 
 `minecraft-assistant server history <id>` lists every deploy and how it
 ended.

@@ -13,10 +13,12 @@ failure stops the server and names the snapshot to restore.
 from __future__ import annotations
 
 import hashlib
+import shutil
 import subprocess
+import tarfile
 import time
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from importlib.metadata import version as package_version
 from pathlib import Path
@@ -198,7 +200,7 @@ class Plan:
     service: str = package.SERVICE
 
 
-def plan(ctx: Context, overwrite_hand_edits: bool = False) -> Plan:
+def plan(ctx: Context, overwrite_hand_edits: bool = False, redeploy: bool = False) -> Plan:
     history = revisions.read(ctx.folder)
     current = history.current()
     old, old_folder = _contents(ctx, current) if current else (None, None)
@@ -216,7 +218,12 @@ def plan(ctx: Context, overwrite_hand_edits: bool = False) -> Plan:
         text = ctx.driver.read_package()
         if text is not None:
             service = package.our_service(YAML(typ="safe").load(text))[0]
-            if old is not None and old_folder is not None:
+            # Compare with the revision that wrote the package, which after a failed deploy isn't the current one.
+            packaged = history.last_packaged()
+            if packaged and (ctx.folder / revisions.REVISIONS / packaged / revisions.REVISION_FILE).is_file():
+                base, base_folder = _contents(ctx, packaged)
+                found_drift = drift(package.lane_environment(base, base_folder), package.lane(text)["environment"])
+            elif old is not None and old_folder is not None:
                 found_drift = drift(package.lane_environment(old, old_folder), package.lane(text)["environment"])
     if found_drift and not overwrite_hand_edits:
         blocked.append(
@@ -227,7 +234,7 @@ def plan(ctx: Context, overwrite_hand_edits: bool = False) -> Plan:
         blocked.append("the Minecraft EULA isn't accepted: set minecraft_eula: accepted in the settings file")
     if ctx.world_problem:
         blocked.append(ctx.world_problem)
-    if current and not found_changes and not found_drift:
+    if current and not found_changes and not found_drift and not redeploy:
         blocked.append(f"nothing to deploy: the server already runs revision {current}")
     # Client-only: only mods changed, and the server's own mod list and settings come out the same.
     # A side changed from both to client isn't: the server must drop that mod.
@@ -301,7 +308,9 @@ def _save_instance(ctx: Context) -> None:
         )
 
 
-def _client_only(ctx: Context, driver: Localhost, rid: str, previous: str, description: str, text: str) -> Deployed:
+def _client_only(
+    ctx: Context, driver: Localhost, rid: str, previous: str, description: str, text: str, contents_from: str | None,
+) -> Deployed:
     """Only client mods changed: record the revision and touch nothing the server runs.
 
     No snapshot, stop or start, so players online don't matter. The image isn't
@@ -313,11 +322,12 @@ def _client_only(ctx: Context, driver: Localhost, rid: str, previous: str, descr
     lock = dict(revisions.read_revision(ctx.folder, previous)["lock"])
     steps: list[dict[str, str]] = []
     evidence: Record = Record.with_checks()
-    revisions.append(ctx.folder, "deploying", rid, description=description)
+    revisions.append(ctx.folder, "deploying", rid, description=description,
+                     **({"contents_from": contents_from} if contents_from else {}))
     try:
         revisions.write_revision(ctx.folder, ctx.blueprint, rid, revisions.Revision(
             ctx.blueprint.id, description, package_version("minecraft-assistant"), driver.name, lock,
-            previous, None, "client_only",
+            previous, None, "client_only", contents_from,
         ))
         revisions.append(ctx.folder, "step", rid, step="deploy_package")
         driver.write_compose(text)
@@ -333,7 +343,8 @@ def _client_only(ctx: Context, driver: Localhost, rid: str, previous: str, descr
     body: dict[str, Any] = {
         "format": 1, "kind": "server-deploy", "assistant_version": package_version("minecraft-assistant"),
         "result": "passed" if passed else "failed", "server": ctx.blueprint.id, "revision": rid,
-        "previous": previous, "snapshot_skipped": "client_only", "steps": steps, **evidence.tail(),
+        "previous": previous, **({"contents_from": contents_from} if contents_from else {}),
+        "snapshot_skipped": "client_only", "steps": steps, **evidence.tail(),
     }
     return Deployed(body, passed, steps)
 
@@ -341,8 +352,10 @@ def _client_only(ctx: Context, driver: Localhost, rid: str, previous: str, descr
 def deploy(
     ctx: Context, description: str, players_ok: bool = False, overwrite_hand_edits: bool = False,
     timeout: float = 600, sleep: Callable[[float], None] = time.sleep,
+    contents_from: str | None = None, world_from: dict[str, str] | None = None,
 ) -> Deployed:
-    planned = plan(ctx, overwrite_hand_edits)
+    """Deploy the blueprint. A rollback passes the revision it copies, and the snapshot to put the world back from."""
+    planned = plan(ctx, overwrite_hand_edits, redeploy=contents_from is not None)
     data = planned.data
     if data["blocked"]:
         raise Blocked(data["blocked"])
@@ -363,8 +376,8 @@ def deploy(
         package.update(existing, ctx.blueprint, ctx.folder, rid) if existing
         else package.render(ctx.blueprint, ctx.folder, rid, placement)
     )
-    if data["snapshot"] == "client_only" and not data["drift"] and existing and previous:
-        return _client_only(ctx, driver, rid, previous, description, text)
+    if data["snapshot"] == "client_only" and not data["drift"] and existing and previous and world_from is None:
+        return _client_only(ctx, driver, rid, previous, description, text, contents_from)
     image = str(package.lane(text)["image"])
     pulled = subprocess.run(["docker", "pull", image], capture_output=True, text=True)  # the lock needs the exact image
     if pulled.returncode != 0:
@@ -373,9 +386,11 @@ def deploy(
     now = status(ctx, service)  # asked after the download, the slow part, so it's as fresh as it can be
     if now["players_online"] and not players_ok:
         raise PlayersOnline(now)
-    revisions.append(ctx.folder, "deploying", rid, description=description)
+    revisions.append(ctx.folder, "deploying", rid, description=description,
+                     **({"contents_from": contents_from} if contents_from else {}))
     steps: list[dict[str, str]] = []
     evidence: Record = Record.with_checks(*CHECKS)
+    replaced: Path | None = None
     snap: dict[str, str] | None = None
     started_at = ""
     seed_before: int | None = None
@@ -387,10 +402,14 @@ def deploy(
             "result": "passed" if passed else "failed", "server": ctx.blueprint.id, "revision": rid,
             "previous": previous,
         }
+        if contents_from:
+            body["contents_from"] = contents_from
         if snap:
             body["snapshot"] = snap
         else:
             body["snapshot_skipped"] = data["snapshot"]
+        if world_from:
+            body["world_from"] = world_from
         body["steps"] = steps
         body.update(evidence.tail())
         return Deployed(body, passed, steps)
@@ -407,7 +426,8 @@ def deploy(
     step = "snapshot"
     try:
         revisions.append(ctx.folder, "step", rid, step="snapshot")
-        if data["snapshot"] == "take":
+        # Putting a world back always snapshots the one it replaces first, whatever else changed.
+        if data["snapshot"] == "take" or (world_from and (world / "level.dat").is_file()):
             seed_before = java.read_level(world).seed
             if now["running"]:
                 driver.console(service, "save-off")
@@ -432,8 +452,15 @@ def deploy(
 
         revisions.write_revision(ctx.folder, ctx.blueprint, rid, revisions.Revision(
             ctx.blueprint.id, description, package_version("minecraft-assistant"), driver.name, lock,
-            previous, snap, None if snap else data["snapshot"],
+            previous, snap, None if snap else data["snapshot"], contents_from, world_from,
         ))
+
+        if world_from:
+            step = "restore_world"
+            revisions.append(ctx.folder, "step", rid, step="restore_world")
+            replaced = _restore_world(world, ctx.snapshots / world_from["id"], rid)
+            seed_before = java.read_level(world).seed
+            steps.append({"step": "restore_world", "outcome": "done"})
 
         step = "deploy_package"
         revisions.append(ctx.folder, "step", rid, step="deploy_package")
@@ -472,7 +499,9 @@ def deploy(
     else:
         evidence.check("server-ready").record("passed", ready)
         before_ready = log[: log.find(ready)]
-        if data["snapshot"] == "new_world":
+        if world_from:
+            evidence.check("world-loaded").name = "restored world was loaded"
+        if data["snapshot"] == "new_world" and not world_from:
             evidence.check("world-loaded").name = "new world was created"
             try:
                 created = java.read_level(world).name
@@ -499,4 +528,85 @@ def deploy(
         return fail("check", "failed", f"{failed.name}: {failed.detail}")
     steps.append({"step": "check", "outcome": "done"})
     revisions.append(ctx.folder, "deployed", rid)
+    if replaced is not None:  # the world it replaced is safe in this deploy's verified snapshot
+        shutil.rmtree(replaced)
     return report(True)
+
+
+def _restore_world(world: Path, archive: Path, rid: str) -> Path | None:
+    """Unpack a snapshot beside the world, then swap it in. Returns where the replaced world went."""
+    restoring = world.with_name(f"{world.name}.restoring-{rid}")
+    with tarfile.open(archive, "r:gz") as tar:
+        tar.extractall(restoring, filter="data")
+    replaced = None
+    if world.exists():
+        replaced = world.with_name(f"{world.name}.replaced-{rid}")
+        world.rename(replaced)
+    restoring.rename(world)
+    return replaced
+
+
+class WorldChoiceNeeded(Exception):
+    def __init__(self, to: str, snapshot_id: str) -> None:
+        super().__init__(snapshot_id)
+        self.to = to
+        self.snapshot_id = snapshot_id
+
+
+def _revision_ids(ctx: Context) -> list[str]:
+    root = ctx.folder / revisions.REVISIONS
+    return sorted(p.name for p in root.iterdir() if (p / revisions.REVISION_FILE).is_file()) if root.is_dir() else []
+
+
+def rollback(
+    ctx: Context, to: str, world_choice: str | None, description: str | None = None, players_ok: bool = False,
+    timeout: float = 600, sleep: Callable[[float], None] = time.sleep,
+) -> Deployed:
+    """Deploy a new revision copying an earlier one's contents; optionally put the world back as it was then.
+
+    Everything that could refuse is checked before the blueprint, pack and config are written back.
+    """
+    history = revisions.read(ctx.folder)
+    deployed = {e["revision"] for e in history.events if e["event"] == "deployed"}
+    ids = _revision_ids(ctx)
+    if not deployed:
+        raise Blocked(["it has never been deployed, so there's nothing to roll back to"])
+    if to not in deployed or to not in ids:
+        raise Blocked([f"{to} isn't a revision this server deployed and still keeps; see server history"])
+    target, target_folder = _contents(ctx, to)
+    if target.world != ctx.blueprint.world:
+        raise Blocked([f"{to} played the world {target.world}, not {ctx.blueprint.world}; rolling back across worlds isn't supported"])
+    latest, latest_folder = _contents(ctx, ids[-1])
+    unsaved = changes(latest, latest_folder, ctx.blueprint, ctx.folder)
+    if unsaved and changes(target, target_folder, ctx.blueprint, ctx.folder):  # a retried rollback has already written them back
+        raise Blocked(["the blueprint or pack has changes that haven't been deployed: deploy them or undo them first"])
+    if to == history.current() and ids[-1] == to:
+        raise Blocked([f"nothing to roll back: the server already runs {to}"])
+    since = [rid for rid in ids if rid > to and revisions.read_revision(ctx.folder, rid).get("snapshot")]
+    world_from = None
+    if since:
+        first = revisions.read_revision(ctx.folder, since[0])["snapshot"]
+        if world_choice is None:
+            raise WorldChoiceNeeded(to, first["id"])
+        if world_choice == "restore":
+            archive = ctx.snapshots / first["id"]
+            if not archive.is_file():
+                raise Blocked([f"the snapshot {first['id']} isn't in {ctx.snapshots} any more, so the world can't be put back"])
+            if problems := snapshot.verify(archive).problems:
+                raise Blocked([f"the snapshot {first['id']} doesn't match its checksums: {problems[0]}"])
+            world_from = {"driver": first["driver"], "id": first["id"]}
+    elif world_choice == "restore":
+        raise Blocked([f"no deploy since {to} could have changed the world, so there's nothing to put back; leave out --world"])
+    planned = plan(ctx, redeploy=True)
+    if planned.data["blocked"]:
+        raise Blocked(planned.data["blocked"])
+
+    shutil.copy2(target_folder / BLUEPRINT, ctx.folder / BLUEPRINT)
+    for name in {(ctx.blueprint.pack or "").rstrip("/"), (target.pack or "").rstrip("/"), "config"} - {""}:
+        if (ctx.folder / name).is_dir():
+            shutil.rmtree(ctx.folder / name)  # its contents are kept in the latest revision
+        if (target_folder / name).is_dir():
+            shutil.copytree(target_folder / name, ctx.folder / name)
+    restored = replace(ctx, blueprint=target)
+    text = description or f"Roll back to {to}" + (", with the world as it was then" if world_from else "")
+    return deploy(restored, text, players_ok, timeout=timeout, sleep=sleep, contents_from=to, world_from=world_from)

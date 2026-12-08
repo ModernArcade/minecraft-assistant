@@ -29,7 +29,7 @@ REVISION_FILE = "revision.yaml"
 CONTENTS = "contents"
 HISTORY = "history.jsonl"
 EVENTS = ("deploying", "step", "deployed", "failed")
-STEPS = ("snapshot", "stop", "deploy_package", "start", "check")
+STEPS = ("snapshot", "stop", "restore_world", "deploy_package", "start", "check")
 UNION_MERGE = "servers/*/history.jsonl merge=union"
 REVISIONS_KEPT = 10
 
@@ -63,11 +63,15 @@ class Revision:
     previous: str | None = None
     snapshot: dict[str, str] | None = None
     snapshot_skipped: str | None = None
+    contents_from: str | None = None
+    world_from: dict[str, str] | None = None
 
     def to_yaml(self) -> dict[str, Any]:
         data: dict[str, Any] = {"schema_version": 1, "server": self.server}
         if self.previous:
             data["previous"] = self.previous
+        if self.contents_from:
+            data["contents_from"] = self.contents_from
         data["description"] = self.description
         data["assistant_version"] = self.assistant_version
         data["driver"] = self.driver
@@ -75,6 +79,8 @@ class Revision:
             data["snapshot"] = self.snapshot
         else:
             data["snapshot_skipped"] = self.snapshot_skipped
+        if self.world_from:
+            data["world_from"] = self.world_from
         data["lock"] = self.lock
         return data
 
@@ -133,6 +139,11 @@ class History:
         """The latest revision recorded as deployed."""
         deployed = [e["revision"] for e in self.events if e["event"] == "deployed"]
         return deployed[-1] if deployed else None
+
+    def last_packaged(self) -> str | None:
+        """The revision that last wrote the server's package, deployed or not: what's on disk."""
+        written = [e["revision"] for e in self.events if e["event"] == "step" and e.get("step") == "deploy_package"]
+        return written[-1] if written else None
 
     def interrupted(self) -> tuple[str, str] | None:
         """A revision whose last event is a step: (revision, step) to resume from."""

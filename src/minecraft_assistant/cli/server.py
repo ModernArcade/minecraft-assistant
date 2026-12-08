@@ -32,6 +32,7 @@ COMMANDS
   remove-mod     Remove a mod from a server's pack
   plan           Show what deploying a server would do, changing nothing
   deploy         Deploy a server: snapshot, stop, revision, package, start, check
+  rollback       Go back to an earlier revision, and optionally its world
   history        Show a server's deploys, oldest first
   export-client  Make the players' side: a .mrpack and a server list
 
@@ -361,6 +362,38 @@ EXIT CODES
   0 deployed   1 failed (the server is left stopped)   2 could not run
 """
 
+ROLLBACK_HELP = """
+Go back to an earlier revision, and optionally its world
+
+USAGE
+  minecraft-assistant server rollback <id> --to <revision> [flags]
+
+FLAGS
+  --to <revision>          The revision to go back to, from server history
+  --world <choice>         What happens to the world: restore or keep
+  --players-online <ok>    Go ahead while players are online: ok
+  --description <text>     What this is, for the history; "Roll back to <revision>" otherwise
+  --worlds <path>          Use this worlds repository
+  --json                   Print the report as JSON
+  -h, --help               Show help for this command
+
+EXAMPLES
+  $ minecraft-assistant server rollback family-survival --to 20261201T201004Z --world keep
+  $ minecraft-assistant server rollback family-survival --to 20261201T201004Z --world restore --json
+
+NOTES
+  Makes a new revision with the earlier one's blueprint, pack and config,
+  writes them back into the server's folder, and deploys it with the usual
+  snapshot, steps and checks. --world is needed when a deploy since then
+  could have changed the world: restore puts the world back as it was
+  before that deploy, losing play since; keep leaves the world as it is.
+  The current world is snapshotted first either way. Refuses while the
+  blueprint or pack has changes that haven't been deployed.
+
+EXIT CODES
+  0 rolled back   1 failed (the server is left stopped)   2 could not run
+"""
+
 HISTORY_HELP = """
 Show a server's deploys, oldest first
 
@@ -528,11 +561,21 @@ def deploy_command(
             "Players are online", [", ".join(error.status["players_online"])],
             condition="Warn them, wait, or go ahead with --players-online ok.", code=EXIT_CANNOT_RUN,
         ) from error
+    _deploy_report(ctx, done, as_json, server_id, "Server deployed", "Deploy failed")
+
+
+def _deploy_report(
+    ctx: click.Context, done: deploy.Deployed, as_json: bool, server_id: str, passed: str, failed: str,
+) -> None:
     if as_json:
         emit_json(done.report)
     else:
         body = done.report
         rows = [("revision", body["revision"])]
+        if "contents_from" in body:
+            rows.append(("contents from", body["contents_from"]))
+        if "world_from" in body:
+            rows.append(("world from", body["world_from"]["id"]))
         rows.append(("snapshot", body["snapshot"]["id"] if "snapshot" in body else f"skipped: {body['snapshot_skipped']}"))
         lines = columns(rows)
         lines += [f"{s['step']}: {s['outcome']}" + (f": {s['message']}" if "message" in s else "") for s in body["steps"]]
@@ -546,9 +589,43 @@ def deploy_command(
             lines.append(f"The server is stopped. Restore the world from snapshot {body['snapshot']['id']} if needed.")
         elif not done.passed:
             lines.append("The server is stopped.")
-        say("Server deployed" if done.passed else "Deploy failed", lines)
+        say(passed if done.passed else failed, lines)
     if not done.passed:
         ctx.exit(EXIT_FAILED)
+
+
+@group.command("rollback", help_page=ROLLBACK_HELP)
+@click.argument("server_id", metavar="<id>")
+@click.option("--to", "to", required=True, metavar="<revision>")
+@click.option("--world", "world_choice", type=click.Choice(["restore", "keep"]), metavar="<choice>")
+@click.option("--players-online", "players_online", type=click.Choice(["ok"]), metavar="<ok>")
+@click.option("--description", "description", metavar="<text>")
+@worlds_option
+@json_option
+@click.pass_context
+def rollback_command(
+    ctx: click.Context, server_id: str, to: str, world_choice: str | None, players_online: str | None,
+    description: str | None, worlds_path: str | None, as_json: bool,
+) -> None:
+    context = _context(ctx, worlds_path, server_id, None)
+    try:
+        with _outside_refusals():
+            done = deploy.rollback(context, to, world_choice, description, players_online == "ok")
+    except deploy.Blocked as error:
+        raise Refusal("Can't roll back", error.reasons, code=EXIT_CANNOT_RUN) from error
+    except deploy.WorldChoiceNeeded as error:
+        raise Refusal(
+            "Choose what happens to the world",
+            [f"a deploy since {error.to} could have changed it; the world as it was is in snapshot {error.snapshot_id}"],
+            condition="Use --world restore to put it back, losing play since, or --world keep to keep it as it is.",
+            code=EXIT_CANNOT_RUN,
+        ) from error
+    except deploy.PlayersOnline as error:
+        raise Refusal(
+            "Players are online", [", ".join(error.status["players_online"])],
+            condition="Warn them, wait, or go ahead with --players-online ok.", code=EXIT_CANNOT_RUN,
+        ) from error
+    _deploy_report(ctx, done, as_json, server_id, "Rolled back", "Rollback failed")
 
 
 @group.command("history", help_page=HISTORY_HELP)
