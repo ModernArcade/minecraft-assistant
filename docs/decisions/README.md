@@ -52,6 +52,7 @@ number it was decided under.
 | [ADR-0023 Drivers carry out each step; a driver is a program called once per step, with JSON in and out](ADR-0023-drivers.md) | draft |
 | [ADR-0024 Each deploy freezes a timestamped revision, and one append-only history records everything](ADR-0024-revisions-and-history.md) | draft |
 | [ADR-0025 Settings come from flags, then environment, then the server's instance.yaml, then the settings file; unset choices are asked](ADR-0025-settings-order-with-instances.md) | draft |
+| [ADR-0026 packwiz is built from a pinned version on first use, and run directly](ADR-0026-packwiz-built-from-pinned-source.md) | draft |
 
 ## Archived
 
