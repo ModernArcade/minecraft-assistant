@@ -1099,7 +1099,19 @@ as things to look into on the [roadmap](../roadmap.md#to-look-into-driver-setups
 
 ### The driver test suite
 
-A test suite every driver can run (`driver test <name>`, illustrative), for
+`minecraft-assistant driver test <driver> [--settings <file>] [--json]`
+(signed off 2026-12-08) runs it. The throwaway server is
+`driver-test-<timestamp>`: vanilla, a new world, 1G of memory and no ports;
+`--settings` gives its server settings, such as where the driver may put it.
+Its record is the evidence format, with checks `describe`, `placement`,
+`package`, `start`, `console`, `snapshot`, `stop`, `restore`,
+`read_world_file`, `not_supported` and `no_secrets`; a step the driver
+doesn't claim is `skipped`, which is fine here, so the result is `passed`
+unless a check failed. The protocol has no step to remove a deployment yet,
+so the record ends with `left_behind`: the project name and world path to
+remove. Exit codes: 0 passed, 1 failed, 2 could not run.
+
+A test suite every driver can run, for
 each step the driver claims: results have the specified shapes and outcome
 kinds; claimed steps really work and unsupported ones say `not_supported`;
 repeats with the same operation id don't act twice; destructive steps without

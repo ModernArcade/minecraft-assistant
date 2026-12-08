@@ -81,3 +81,77 @@ def test_check_a_driver_that_isnt_there(capsys: pytest.CaptureFixture[str], driv
         "No such driver",
         "  there's no minecraft-assistant-driver-nowhere on the PATH, and the settings file names no path for it",
     ]
+
+
+def settings_with(tmp_path: Path, extra: str = "") -> None:
+    (tmp_path / "no-config.yaml").write_text(
+        f"minecraft_eula: accepted\ndrivers:\n  fake:\n    settings:\n      root: {tmp_path / 'remote'}\n"
+        f"      tests: {TESTS}\n{extra}"
+    )
+
+
+def test_a_driver_that_keeps_the_rules_passes(capsys: pytest.CaptureFixture[str], drivers: Path, tmp_path: Path) -> None:
+    settings_with(tmp_path)
+    code, out, err = invoke(capsys, "driver", "test", "fake", "--json")
+    assert (code, err) == (EXIT_OK, "")
+    record = json.loads(out)
+    assert (record["format"], record["kind"], record["result"], record["protocol"]) == (1, "driver-test", "passed", 1)
+    assert record["server"].startswith("driver-test-")
+    assert [(c["id"], c["result"]) for c in record["checks"]] == [
+        ("describe", "passed"), ("placement", "passed"), ("package", "passed"), ("start", "passed"),
+        ("console", "passed"), ("snapshot", "passed"), ("stop", "passed"), ("restore", "passed"),
+        ("read_world_file", "passed"), ("not_supported", "passed"), ("no_secrets", "passed"),
+    ]
+    assert record["left_behind"] == {"compose_project_name": f"mc-{record['server']}", "world_path": "/srv/fake/world"}
+    assert list(record)[-3:] == ["checks", "messages", "left_behind"]
+    compose = (tmp_path / "remote" / "compose.yaml").read_text()
+    assert "ports:" not in compose and "MEMORY: 1G" in compose, "no ports open, little memory"
+
+
+@pytest.mark.parametrize(
+    ("flaw", "check", "detail"),
+    [
+        ("snapshot_twice", "snapshot", "gave"),
+        ("restore_unconfirmed", "restore", "without confirmed it answered ok; it must be refused"),
+        ("path_escape", "read_world_file", "../outside.dat must be refused"),
+        ("leaks_secret", "no_secrets", "results matched"),
+    ],
+)
+def test_each_broken_rule_is_caught(
+    capsys: pytest.CaptureFixture[str], drivers: Path, tmp_path: Path, flaw: str, check: str, detail: str,
+) -> None:
+    settings_with(tmp_path, f"      flaws: [{flaw}]\n")
+    code, out, err = invoke(capsys, "driver", "test", "fake", "--json")
+    assert code == EXIT_FAILED
+    record = json.loads(out)
+    failed = [(c["id"], c["detail"]) for c in record["checks"] if c["result"] == "failed"]
+    assert [f[0] for f in failed] == [check] and detail in failed[0][1]
+
+
+def test_steps_not_claimed_are_skipped_not_failed(capsys: pytest.CaptureFixture[str], drivers: Path, tmp_path: Path) -> None:
+    settings_with(tmp_path, "      skip: [snapshot, restore, console]\n")
+    code, out, err = invoke(capsys, "driver", "test", "fake", "--json")
+    record = json.loads(out)
+    assert code == EXIT_OK and record["result"] == "passed"
+    assert {c["id"]: c["result"] for c in record["checks"]}["snapshot"] == "skipped"
+
+
+def test_driver_test_for_people(capsys: pytest.CaptureFixture[str], drivers: Path, tmp_path: Path) -> None:
+    settings_with(tmp_path)
+    code, out, err = invoke(capsys, "driver", "test", "fake")
+    assert (code, out) == (EXIT_OK, "")
+    lines = err.splitlines()
+    assert lines[0] == "The fake driver passed its tests"
+    assert lines[6] == "  snapshots aren't taken twice: passed (operation " + lines[6].split("(operation ", 1)[1]
+    assert lines[-1].startswith("  Left behind, stopped, to remove: mc-driver-test-")
+
+
+def test_driver_test_refusals(capsys: pytest.CaptureFixture[str], drivers: Path, tmp_path: Path) -> None:
+    code, out, err = invoke(capsys, "driver", "test", "fake")
+    assert (code, out) == (EXIT_CANNOT_RUN, "")
+    assert err.splitlines() == [
+        "The Minecraft EULA isn't accepted", "  the test runs a Minecraft server",
+        "Accept it (https://aka.ms/MinecraftEULA) with minecraft_eula: accepted in the settings file.",
+    ]
+    code, out, err = invoke(capsys, "driver", "test", "localhost")
+    assert (code, err.splitlines()[0]) == (EXIT_CANNOT_RUN, "Built-in drivers are tested with Minecraft Assistant itself")

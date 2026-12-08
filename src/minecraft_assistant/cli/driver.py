@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import os
 from importlib.metadata import version as package_version
+from pathlib import Path
 from typing import Any
 
 import click
+from ruamel.yaml import YAML
 
 from minecraft_assistant.cli.base import HelpGroup, current_settings, json_option
 from minecraft_assistant.cli.output import EXIT_CANNOT_RUN, EXIT_FAILED, Refusal, emit_json, say
 from minecraft_assistant.messages import message
-from minecraft_assistant.server import external
+from minecraft_assistant.server import drivertest, external
 from minecraft_assistant.server.localhost import DriverFailed
 
 BUILT_IN_STEPS = {
@@ -29,6 +31,7 @@ USAGE
 COMMANDS
   list   List the drivers found, and what each one can do
   check  Check that a driver works, without touching any server
+  test   Test that a driver does what it claims, on a throwaway server
 
 FLAGS
   -h, --help  Show help for a command
@@ -85,6 +88,35 @@ NOTES
 
 EXIT CODES
   0 works   1 has errors   2 could not run
+"""
+
+
+TEST_HELP = """
+Test that a driver does what it claims, on a throwaway server
+
+USAGE
+  minecraft-assistant driver test <driver> [flags]
+
+FLAGS
+  --settings <file>  A YAML file of settings for the throwaway server, such as where the driver may put it
+  --json             Print the result as JSON
+  -h, --help         Show help for this command
+
+EXAMPLES
+  $ minecraft-assistant driver test docker-ssh --settings test-settings.yaml
+  $ minecraft-assistant driver test docker-ssh --settings test-settings.yaml --json
+
+NOTES
+  Never touches a real server: it creates driver-test-<timestamp>, a vanilla
+  server on a new world with 1G of memory and no ports open, runs every step
+  the driver claims against it, and stops it. It checks results have the
+  right shape, a repeated snapshot isn't taken twice, restoring needs
+  confirming, world files are read safely, stopping is safe to repeat, and no
+  result holds anything like a secret. It needs the Minecraft EULA accepted
+  in the settings file. Afterwards it says what's left behind to remove.
+
+EXIT CODES
+  0 passed   1 failed   2 could not run
 """
 
 
@@ -163,4 +195,43 @@ def check_command(ctx: click.Context, name: str, as_json: bool) -> None:
     else:
         say(f"The {name} driver has problems" if failed else f"The {name} driver works", _lines(found))
     if failed:
+        ctx.exit(EXIT_FAILED)
+
+
+@group.command("test", help_page=TEST_HELP)
+@click.argument("name", metavar="<driver>")
+@click.option("--settings", "settings_file", type=click.Path(exists=True, dir_okay=False, path_type=Path), metavar="<file>")
+@json_option
+@click.pass_context
+def test_command(ctx: click.Context, name: str, settings_file: Path | None, as_json: bool) -> None:
+    config = current_settings()
+    if name in BUILT_IN_STEPS:
+        raise Refusal("Built-in drivers are tested with Minecraft Assistant itself", [name], code=EXIT_CANNOT_RUN)
+    if config.minecraft_eula != "accepted":
+        raise Refusal(
+            "The Minecraft EULA isn't accepted", ["the test runs a Minecraft server"],
+            condition="Accept it (https://aka.ms/MinecraftEULA) with minecraft_eula: accepted in the settings file.",
+            code=EXIT_CANNOT_RUN,
+        )
+    try:
+        program = external.find(name, config.drivers, os.environ)
+    except external.DriverNotFound as error:
+        raise Refusal("No such driver", [str(error)], code=EXIT_CANNOT_RUN) from error
+    server_settings: dict[str, Any] = {}
+    if settings_file is not None:
+        loaded = YAML(typ="safe").load(settings_file.read_text(encoding="utf-8")) or {}
+        if not isinstance(loaded, dict):
+            raise Refusal("Those aren't settings", [f"{settings_file} must hold a mapping of settings"], code=EXIT_CANNOT_RUN)
+        server_settings = loaded
+    record = drivertest.run(name, program, _machine(config, name), server_settings)
+    if as_json:
+        emit_json(record)
+    else:
+        lines = [f"{c['name']}: {c['result']}" + (f" ({c['detail']})" if c.get("detail") else "") for c in record["checks"]]
+        lines += [f"{m['level']}: {m['text']}" for m in record["messages"]]
+        if record["left_behind"]:
+            left = record["left_behind"]
+            lines.append(f"Left behind, stopped, to remove: {left['compose_project_name']}, world at {left['world_path']}")
+        say(f"The {name} driver {'passed' if record['result'] == 'passed' else 'failed'} its tests", lines)
+    if record["result"] != "passed":
         ctx.exit(EXIT_FAILED)

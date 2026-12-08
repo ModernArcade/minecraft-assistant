@@ -20,7 +20,9 @@ and each command's `--help`. What exists today:
 - Drivers: `localhost` (Docker Compose on this computer) and `docker-ssh`
   (Docker Compose on another machine, over SSH). `minecraft-assistant driver list`
   shows the drivers found; `minecraft-assistant driver check <driver>` proves one works
-  before it's used on a server.
+  before it's used on a server, and `minecraft-assistant driver test <driver> --settings <file>`
+  tests every step it claims on a throwaway server (tell the person what it
+  leaves behind to remove).
 - **Not built yet, so never offer them:** moving or retiring a server, other
   drivers, and test runs on the host itself (they run on this computer). If the
   person needs one, say it isn't available yet and help by hand.

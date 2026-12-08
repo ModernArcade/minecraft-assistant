@@ -136,3 +136,24 @@ def test_live_deploy_through_the_docker_ssh_driver(make_worlds_repo: Callable[..
     finally:
         subprocess.run(["docker", "compose", "--project-directory", str(server), "-f", str(server / "compose.yaml"), "down"],
                        capture_output=True)
+
+
+@live
+def test_live_driver_test_on_the_docker_ssh_driver(tmp_path: Path) -> None:
+    """The driver test suite against the reference driver, run on this computer, with real Docker."""
+    import os
+    import shutil
+    import subprocess
+
+    from minecraft_assistant.server import drivertest
+
+    program = shutil.which("minecraft-assistant-driver-docker-ssh")
+    assert program is not None
+    server = tmp_path / "server"
+    try:
+        record = drivertest.run("docker-ssh", Path(program), {}, {"folder": str(server)})
+        assert record["result"] == "passed", record
+        assert all(c["result"] == "passed" for c in record["checks"]), record["checks"]
+    finally:
+        subprocess.run(["docker", "compose", "--project-directory", str(server), "-f", str(server / "compose.yaml"), "down"],
+                       capture_output=True, env=os.environ)

@@ -2,7 +2,9 @@
 
 Its machine settings name the folder (``root``). Starting the server writes a world if there is none and
 a ready log with Fabric's mod list (from ``mods`` in the machine settings); snapshots are copies of the
-world folder. ``skip`` in the machine settings leaves steps out of describe.
+world folder. ``skip`` in the machine settings leaves steps out of describe; ``flaws`` makes it break
+the protocol's rules on purpose, so driver test can be shown to catch each: ``snapshot_twice``,
+``restore_unconfirmed``, ``path_escape``, ``leaks_secret``.
 """
 
 from __future__ import annotations
@@ -32,12 +34,14 @@ def main() -> None:
         json.dump({"ok": True, **result}, sys.stdout)
 
     offered = [s for s in STEPS if s not in settings.get("skip", [])]
+    flaws = settings.get("flaws", [])
     if step not in offered:
         json.dump({"ok": False, "error": {"kind": "not_supported", "message": f"no {step}"}}, sys.stdout)
     elif step == "describe":
         answer(protocol=1, name="fake", version="1.0", steps=[{"step": s} for s in offered])
     elif step == "placement":
-        answer(compose_project_name=f"mc-{request['server']}", world_path="/srv/fake/world")
+        answer(compose_project_name=f"mc-{request['server']}", world_path="/srv/fake/world",
+               **({"note": "password: hunter2hunter2"} if "leaks_secret" in flaws else {}))
     elif step == "status":
         answer(running=(root / "running").exists())
     elif step == "stop":
@@ -68,18 +72,22 @@ def main() -> None:
             shutil.copytree(request["config"], root / "config")
         answer()
     elif step == "snapshot":
-        target = root / "snapshots" / request["operation"]
+        name = request["operation"] + (f"-{len(list((root / 'snapshots').glob('*')))}" if "snapshot_twice" in flaws and (root / "snapshots").exists() else "")
+        target = root / "snapshots" / name
         if not target.exists():
             shutil.copytree(world, target)
-        answer(snapshot=request["operation"])
+        answer(snapshot=name)
     elif step == "restore":
-        if not request["confirmed"]:
+        if not request["confirmed"] and "restore_unconfirmed" not in flaws:
             json.dump({"ok": False, "error": {"kind": "refused", "message": "not confirmed"}}, sys.stdout)
             return
         shutil.rmtree(world)
         shutil.copytree(root / "snapshots" / request["snapshot"], world)
         answer()
     elif step == "read_world_file":
+        if ".." in Path(request["path"]).parts and "path_escape" not in flaws:
+            json.dump({"ok": False, "error": {"kind": "refused", "message": "outside the world"}}, sys.stdout)
+            return
         path = world / request["path"]
         answer(content=base64.b64encode(path.read_bytes()).decode() if path.is_file() else None)
 
