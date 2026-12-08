@@ -303,7 +303,8 @@ def plan(ctx: Context, overwrite_hand_edits: bool = False, redeploy: bool = Fals
         blocked.append("the Minecraft EULA isn't accepted: set minecraft_eula: accepted in the settings file")
     if ctx.world_problem:
         blocked.append(ctx.world_problem)
-    if not world_replaced and (older := _older_than_world(ctx)) is not None:
+    readable, level = _world_state(ctx)
+    if not world_replaced and (older := _older_than_world(ctx, level)) is not None:
         blocked.append(older)
     if current and not found_changes and not found_drift and not redeploy:
         blocked.append(f"nothing to deploy: the server already runs revision {current}")
@@ -315,7 +316,7 @@ def plan(ctx: Context, overwrite_hand_edits: bool = False, redeploy: bool = Fals
         and package.lane_environment(old, old_folder) == package.lane_environment(ctx.blueprint, ctx.folder)
     )
     touches_world = bool(found_changes or found_drift) and not client_only
-    new_world = ctx.driver is not None and ctx.world_problem is None and _world_level(ctx) is None and _readable(ctx)
+    new_world = readable and level is None
     snapshot_choice = "client_only" if client_only else "new_world" if new_world else "take"
     messages = [
         message("warning", f"{c['key']} has no effect: the world already exists and keeps its own "
@@ -342,35 +343,31 @@ def status(ctx: Context, service: str = package.SERVICE) -> dict[str, Any]:
     running: bool | None = None
     players: list[str] | None = None
     if ctx.driver is not None and ctx.driver.wrong_machine() is None:
-        if ctx.driver.read_package() is None:
-            running, players = False, []
+        try:
+            running = ctx.driver.running()  # a server never deployed isn't running
+        except DriverFailed:
+            running = None
         else:
-            running = ctx.driver.running()
             players = ctx.driver.players(service) if running else []
     return {"checked_at": revisions.timestamp(), "running": running, "players_online": players}
 
 
-def _readable(ctx: Context) -> bool:
-    """Whether the world can be looked at through the driver at all."""
+def _world_state(ctx: Context) -> tuple[bool, java.Level | None]:
+    """(whether the world can be looked at through the driver, its level.dat), from one read."""
     if ctx.driver is None or ctx.world_problem is not None or ctx.driver.wrong_machine() is not None:
-        return False
+        return False, None
     try:
-        ctx.driver.read_world_file("level.dat")
+        return True, _level(ctx.driver)
     except DriverFailed:
-        return False
-    return True
+        return False, None
 
 
 def _world_level(ctx: Context) -> java.Level | None:
-    if not _readable(ctx):
-        return None
-    assert ctx.driver is not None
-    return _level(ctx.driver)
+    return _world_state(ctx)[1]
 
 
-def _older_than_world(ctx: Context) -> str | None:
+def _older_than_world(ctx: Context, level: java.Level | None) -> str | None:
     """A Minecraft version older than the one that last saved the world: the game can't go back."""
-    level = _world_level(ctx)
     if level is None:
         return None
     saved = level.version

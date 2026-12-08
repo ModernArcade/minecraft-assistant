@@ -645,3 +645,85 @@ def test_mod_hand_edits_are_named_by_key_and_version(setup: Path, tmp_path: Path
     monkeypatch.setattr(modrinth, "get", lambda path, params=None: (_ for _ in ()).throw(modrinth.ModrinthUnavailable("down")))
     assert deploy.plan(context(setup)).data["drift"][1] == {"kind": "mod", "key": "XY", "expected": None, "found": "xy1"}, \
         "Modrinth's ids when it can't be reached"
+
+
+@pytest.fixture
+def on_fake_driver(setup: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """The server set up to run on the fake external driver; returns its "remote" folder."""
+    import sys
+
+    tests = Path(__file__).parent
+    program = tmp_path / "bin" / "minecraft-assistant-driver-fake"
+    program.parent.mkdir()
+    program.write_text(f"#!{sys.executable}\nimport sys\nsys.path.insert(0, {str(tests)!r})\nimport fake_driver\nfake_driver.main()\n")
+    program.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{program.parent}:{os.environ['PATH']}")
+    remote = tmp_path / "remote"
+    (tmp_path / "no-config.yaml").write_text(
+        f"minecraft_eula: accepted\nstorage: {tmp_path / 'storage'}\n"
+        f"drivers:\n  fake:\n    settings:\n      root: {remote}\n      tests: {tests}\n"
+    )
+    return remote
+
+
+def calls(remote: Path) -> list[tuple[str, bool]]:
+    return [(c["step"], c["confirmed"]) for c in map(json.loads, (remote / "calls.jsonl").read_text().splitlines())
+            if c["step"] != "describe"]
+
+
+def test_deploying_through_an_external_driver(setup: Path, on_fake_driver: Path) -> None:
+    remote = on_fake_driver
+    done = deploy.deploy(context(setup, "fake"), "First deploy")
+    assert done.passed, done.report
+    assert done.report["snapshot_skipped"] == "new_world"
+    assert [c["result"] for c in done.report["checks"]] == ["passed", "passed", "passed"]
+    assert done.report["checks"][2]["detail"] == "no mods: a vanilla server"
+    compose = (remote / "compose.yaml").read_text()
+    assert "name: mc-family-survival" in compose and "/srv/fake/world:/data/world" in compose
+    assert "UID" not in compose, "the infrastructure decides the user on other hosts"
+    assert (setup / "servers" / "family-survival" / "instance.yaml").read_text() == "schema_version: 1\ndriver: fake\n"
+
+    blueprint = setup / "servers" / "family-survival" / "blueprint.yaml"
+    blueprint.write_text(blueprint.read_text() + "settings:\n  view-distance: 12\n")
+    (remote / "calls.jsonl").unlink()
+    second = deploy.deploy(context(setup, None), "Add view-distance")
+    assert second.passed, second.report
+    assert second.report["snapshot"] == {"driver": "fake", "id": second.report["revision"]}
+    assert second.report["checks"][1]["detail"] == 'level "New World", seed unchanged'
+    steps = [s for s, _ in calls(remote)]
+    assert steps.count("read_package") == 2, "once for the plan, once for the package being updated"
+    assert "snapshot" in steps and steps.index("snapshot") < steps.index("stop") < steps.index("deploy_package") < steps.index("start")
+
+
+def test_rolling_back_through_an_external_driver(setup: Path, on_fake_driver: Path) -> None:
+    remote = on_fake_driver
+    first = deploy.deploy(context(setup, "fake"), "First deploy").report["revision"]
+    blueprint = setup / "servers" / "family-survival" / "blueprint.yaml"
+    blueprint.write_text(blueprint.read_text() + "settings:\n  view-distance: 12\n")
+    deploy.deploy(context(setup, None), "Add view-distance")
+    (remote / "world" / "played-since.txt").write_text("a new house")
+    done = deploy.rollback(context(setup, None), first, "restore")
+    assert done.passed, done.report
+    assert ("restore", True) in calls(remote), "restoring is confirmed by --world restore"
+    assert not (remote / "world" / "played-since.txt").exists()
+
+
+def test_an_external_driver_missing_a_step_says_so(setup: Path, on_fake_driver: Path, tmp_path: Path) -> None:
+    config = tmp_path / "no-config.yaml"
+    config.write_text(config.read_text() + "      skip: [placement]\n")
+    with pytest.raises(DriverFailed, match="the fake driver can't placement"):
+        deploy.deploy(context(setup, "fake"), "First deploy")
+
+
+def test_a_driver_that_cant_be_found_blocks_the_plan(setup: Path) -> None:
+    assert deploy.plan(context(setup, "nowhere")).data["blocked"] == [
+        "there's no minecraft-assistant-driver-nowhere on the PATH, and the settings file names no path for it"
+    ]
+
+
+def test_test_runs_on_external_drivers_are_refused_for_now(setup: Path, on_fake_driver: Path) -> None:
+    from minecraft_assistant.server import testrun
+
+    deploy.deploy(context(setup, "fake"), "First deploy")
+    with pytest.raises(deploy.Blocked, match="test runs for servers on other hosts come later: this one runs on the fake driver"):
+        testrun.test_run(context(setup, None))
