@@ -537,16 +537,18 @@ History events, layout signed off 2026-12-07:
 | Field | In | Meaning |
 |---|---|---|
 | `at` | every event | when it was written, UTC, as `2026-12-06T14:09:44Z` (revision ids keep the compact form) |
-| `event` | every event | `deploying`, `step`, `deployed`, `failed` or `test_run` |
+| `event` | every event | `deploying`, `step`, `waiting`, `deployed`, `failed` or `test_run` |
 | `revision` | every event | the revision it's about |
 | `description` | `deploying` | the revision's description, so the history reads on its own |
 | `contents_from` | `deploying` | as in `revision.yaml`; only when the revision copies another's contents |
 | `test_run`, `result` | `test_run` | the test run's id and `passed` or `failed`; the event's `revision` is the deployed revision the tested changes sit on (`null` before the first deploy) (signed off 2026-12-08) |
-| `step` | `step`, `failed` | the step about to start, or the one that failed: `snapshot`, `stop`, `restore_world` (a rollback putting the world back), `deploy_package`, `start`, `check` |
+| `step` | `step`, `waiting`, `failed` | the step about to start, or the one that failed: `snapshot`, `stop`, `restore_world` (a rollback putting the world back), `deploy_package`, `start`, `check` |
 | `kind` | `failed` | the driver's outcome kind, or `players_online` when people joined while the snapshot was taken, so the deploy stopped before stopping the server |
 | `message` | `failed` | what went wrong, for people; never drives logic |
 
-A revision whose last line is a `step`, with no `deployed` or `failed`
+A `waiting` event (signed off 2026-12-08) follows the `step` it's about when the
+person has to do that step by hand; `--resume` then carries on from the step
+after it. A revision whose last line is a `step`, with no `deployed` or `failed`
 after it, was interrupted at that step; every step is safe to repeat, so it
 resumes there. A reader skips unknown events and fields with a warning,
 never failing: a newer Minecraft Assistant may write kinds an older one
@@ -600,9 +602,9 @@ to the tools people already use, such as `docker compose`.
 | `server upgrade <server> --minecraft <version> [--mod-loader-version <version>] [--dry-run]` | sets the blueprint's Minecraft version and mod loader build (the newest for the version unless given), and moves every mod to its newest release for it, keeping each mod's side and adding new dependencies; a mod with no build for the version stops it, and nothing is written. Refuses a version that isn't newer. `--dry-run` works it out without writing (signed off 2026-12-08) |
 | `server remove-mod <server> <mod>` | removes a mod; refuses while another mod needs it |
 | `server plan <server>` | what a deploy would do; changes nothing. Shows, apart from the plan, whether the server is running and who is online right now |
-| `server deploy <server> [--driver <name>] [--description <text>] [--players-online ok] [--overwrite-hand-edits] [--timeout <seconds>]` | snapshot (pausing saving if the server is running), stop, revision, deploy the package, start, check, record; refuses while anything is blocked (including a blueprint whose Minecraft version is older than the one that last saved the world), or while players are online without `--players-online ok` (asked again just before the deploy starts and again just before the server is stopped, since people come and go; players who joined during the snapshot cancel the deploy, saving resumes, and the server keeps running); hand edits block it until they're put in the blueprint or `--overwrite-hand-edits` is given; a failure leaves the server stopped and names the snapshot to restore. The first deploy with `--driver` saves the choice in `instance.yaml`, with this computer as the localhost driver's `machine`. A deploy interrupted earlier is closed with a `failed` event when the next one starts; two deploys in the same second get distinct revision ids. When only client-side mods change (the server's part of the package comes out the same), it only records the revision and rewrites `compose.yaml` for its revision label: no snapshot, stop, start, image pull or players check; the previous lock carries over, and the report lists only the steps run |
+| `server deploy <server> [--driver <name>] [--description <text>] [--players-online ok] [--overwrite-hand-edits] [--timeout <seconds>] [--resume] [--log <file>]` | snapshot (pausing saving if the server is running), stop, revision, deploy the package, start, check, record; refuses while anything is blocked (including a blueprint whose Minecraft version is older than the one that last saved the world), or while players are online without `--players-online ok` (asked again just before the deploy starts and again just before the server is stopped, since people come and go; players who joined during the snapshot cancel the deploy, saving resumes, and the server keeps running); hand edits block it until they're put in the blueprint or `--overwrite-hand-edits` is given; a failure leaves the server stopped and names the snapshot to restore. The first deploy with `--driver` saves the choice in `instance.yaml`, with this computer as the localhost driver's `machine`. A deploy interrupted earlier is closed with a `failed` event when the next one starts; two deploys in the same second get distinct revision ids. When only client-side mods change (the server's part of the package comes out the same), it only records the revision and rewrites `compose.yaml` for its revision label: no snapshot, stop, start, image pull or players check; the previous lock carries over, and the report lists only the steps run |
 | `server test-run <server> [--timeout <seconds>]` | runs the server as the blueprint now describes it on a disposable copy of the world, made from a fresh verified snapshot, on this computer with no ports; checks it (below), keeps the record in `test-runs/<id>.json`, and adds a `test_run` event. Refuses when nothing changed since the deployed revision, or the world doesn't exist yet. The copy and its container are always removed (signed off 2026-12-08) |
-| `server rollback <server> --to <revision> [--world restore\|keep] [--players-online ok] [--description <text>]` | deploys a new revision copying an earlier one's contents (`contents_from`), and writes its blueprint, pack and config back into the server's folder. `--world` is required when a deploy since then took a snapshot, so could have changed the world: `restore` puts the world back from the first such snapshot (`world_from`), losing play since; `keep` leaves it. The current world is snapshotted first either way, and a world that's replaced is removed only after the checks pass. Refuses changes that haven't been deployed, a revision it no longer keeps, a different world, or the revision already running. Its report is deploy's, with `contents_from` and `world_from` |
+| `server rollback <server> --to <revision> [--world restore\|keep] [--players-online ok] [--description <text>]`, or `--resume [--log <file>]` | deploys a new revision copying an earlier one's contents (`contents_from`), and writes its blueprint, pack and config back into the server's folder. `--world` is required when a deploy since then took a snapshot, so could have changed the world: `restore` puts the world back from the first such snapshot (`world_from`), losing play since; `keep` leaves it. The current world is snapshotted first either way, and a world that's replaced is removed only after the checks pass. Refuses changes that haven't been deployed, a revision it no longer keeps, a different world, or the revision already running. Its report is deploy's, with `contents_from` and `world_from` |
 | `server history <server>` | the history, oldest first: one line per revision with its description and how it ended (current, superseded, failed at a step, cancelled because players joined, or unfinished at a step) |
 | `server export-client <server> --output <dir> --address <host:port>` | the `.mrpack` and `servers.dat`, always from the deployed revision, so players never get mods the server doesn't have. The `.mrpack` is named after the blueprint's `name` (or `id`) and the revision, and carries both, so a launcher shows which version it is; server-only mods stay in it marked unsupported on the client, so launchers skip them. The port can be left out. Files already in the folder are never overwritten; a vanilla server is refused, since players need no client pack |
 
@@ -822,7 +824,7 @@ from these.
 | `console` | `command` | `reply` |
 | `logs` | `since` | `log` |
 | `read_package` | — | `compose`, `null` before the first deploy |
-| `deploy_package` | `compose`; `config`, a folder on this computer to copy, left out to keep the server's config as it is | nothing |
+| `deploy_package` | `compose`; `config`, a folder on this computer to copy, left out to keep the server's config as it is | `image_digest`, optional: the digest of the image the host used, for the lock (signed off 2026-12-08); `unknown` in the lock when left out |
 | `snapshot` | `label` | `snapshot`, the driver's own id, recorded as `{driver, id}` |
 | `restore` | `snapshot` | nothing; needs `confirmed` |
 | `read_world_file` | `path`, inside the world folder | `content` (base64), `null` when the file doesn't exist |
@@ -999,6 +1001,38 @@ driver_settings: { priority: low }        # only the driver reads these
   it's about to run the first time.
 - **Drivers state their protocol version** in `describe`, so a newer Minecraft
   Assistant can refuse an incompatible driver clearly.
+
+### The manual driver, and waiting for the person (*decided*)
+
+Signed off 2026-12-08. The command line never asks questions, so waiting
+happens between runs: when a step can't be done by the driver (every step,
+for the manual driver; any step an external driver answers `not_supported`),
+deploy records the step and a `waiting` event, prints exactly what to do,
+and exits with code 3. When the person (or the skill, walking them through
+it) has done it, `server deploy <server> --resume` carries on from the next
+step; `server rollback <server> --resume` does the same for a rollback. A
+deploy interrupted by a crash, with no wait recorded, resumes by repeating
+the step it was on, since every step is safe to repeat. A new deploy is
+refused while one is waiting.
+
+- What carries over between runs (the package, the lock, the snapshot, the
+  world's seed before the change) is kept in
+  `<data folder>/servers/<id>/deploying.json` on this computer, and removed
+  when the deploy ends: working state, not history.
+- The manual driver keeps the package it last handed over in
+  `<data folder>/servers/<id>/package/`, for the person to copy to the
+  server, and reads it back for the next deploy. It needs the world's path
+  on the server's machine in `instance.yaml`: `driver_settings: {world_path: …}`.
+- What it can't see, it says: the plan warns that hand edits on the server
+  and who is online can't be checked. The checks use the server's log, given
+  with `--log <file>`: the ready line, no "new world" message, and Fabric's
+  mod list. Without a log they fail; they never pass on someone's word.
+- `deploy --json` while waiting: the report with `"result": "waiting"` and
+  `"waiting": {"step": "stop", "instructions": ["…"]}`; steps the person did
+  are marked `"by": "you"`.
+- The image is pulled before the deploy only on this computer; other drivers
+  report the digest the host used from `deploy_package`, and the lock says
+  `unknown` when they can't.
 
 ### The Docker-over-SSH driver (*decided*)
 

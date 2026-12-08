@@ -15,6 +15,7 @@ import click
 EXIT_OK = 0
 EXIT_FAILED = 1
 EXIT_CANNOT_RUN = 2
+EXIT_WAITING = 3  # a step is waiting for the person; --resume carries on
 
 
 def block(

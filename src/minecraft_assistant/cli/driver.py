@@ -17,6 +17,7 @@ from minecraft_assistant.server.localhost import DriverFailed
 BUILT_IN_STEPS = {
     "localhost": ["describe", "placement", "status", "stop", "start", "console", "logs", "read_package",
                   "deploy_package", "snapshot", "restore", "read_world_file"],
+    "manual": ["describe", "placement", "read_package"],  # every other step is done by the person
 }
 
 GROUP_HELP = """

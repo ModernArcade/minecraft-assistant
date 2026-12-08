@@ -727,3 +727,107 @@ def test_test_runs_on_external_drivers_are_refused_for_now(setup: Path, on_fake_
     deploy.deploy(context(setup, "fake"), "First deploy")
     with pytest.raises(deploy.Blocked, match="test runs for servers on other hosts come later: this one runs on the fake driver"):
         testrun.test_run(context(setup, None))
+
+
+@pytest.fixture
+def manual(setup: Path, tmp_path: Path) -> Path:
+    """The server on the manual driver, with its world on "the server's machine" (a folder here)."""
+    there = tmp_path / "server-machine" / "world"
+    make_java_world(there, seed=4321)
+    (setup / "servers" / "family-survival" / "instance.yaml").write_text(
+        f"schema_version: 1\ndriver: manual\ndriver_settings:\n  world_path: {there}\n"
+    )
+    return there
+
+
+def test_a_manual_deploy_waits_for_each_step(setup: Path, manual: Path, tmp_path: Path) -> None:
+    data = tmp_path / "data" / "minecraft-assistant"
+    first = deploy.deploy(context(setup, None), "First deploy")
+    assert first.result == "waiting" and first.report["waiting"]["step"] == "snapshot"
+    assert first.report["waiting"]["instructions"][1].startswith(f"Copy the world folder {manual} to {manual}-before-")
+    assert (data / "servers" / "family-survival" / "deploying.json").is_file()
+    with pytest.raises(deploy.Blocked, match="is waiting for you to snapshot: finish it, then run with --resume"):
+        deploy.deploy(context(setup, None), "Another")
+    waits = []
+    done = first
+    while done.result == "waiting" and done.report["waiting"]["step"] != "check":
+        waits.append(done.report["waiting"]["step"])
+        done = deploy.deploy(context(setup, None), "", resume=True)
+    assert waits == ["snapshot", "stop", "deploy_package", "start"]
+    handed = data / "servers" / "family-survival" / "package" / "compose.yaml"
+    assert f"{manual}:/data/world" in handed.read_text() and "UID" not in handed.read_text()
+    log = tmp_path / "latest.log"
+    log.write_text(f"[Server thread/INFO]: Preparing level \"world\"\n[Server thread/INFO]: {READY_LINE}\n")
+    finished = deploy.deploy(context(setup, None), "", resume=True, log_file=log)
+    assert finished.passed, finished.report
+    assert [(c["id"], c["detail"]) for c in finished.report["checks"]][1:] == [
+        ("world-loaded", "no new world was generated, per the log"),
+        ("mods-loaded", "no mods: a vanilla server"),
+    ]
+    assert [s.get("by") for s in finished.report["steps"]] == ["you", "you", "you", "you", None]
+    folder = setup / "servers" / "family-survival"
+    revision = revisions.read_revision(folder, finished.report["revision"])
+    assert revision["snapshot"] == {"driver": "manual", "id": f"{manual}-before-{finished.report['revision']}"}
+    assert revision["lock"]["image_digest"] == "unknown"
+    assert [e for e, _ in events(setup)].count("waiting") == 5
+    assert not (data / "servers" / "family-survival" / "deploying.json").exists()
+
+
+def test_the_checks_need_a_log_when_the_driver_cant_read_one(setup: Path, manual: Path, tmp_path: Path) -> None:
+    done = deploy.deploy(context(setup, None), "First deploy")
+    while done.result == "waiting" and done.report["waiting"]["step"] != "check":
+        done = deploy.deploy(context(setup, None), "", resume=True)
+    assert done.report["waiting"]["instructions"][-1] == "Then resume with --log <file>."
+    log = tmp_path / "crashed.log"
+    log.write_text("[Server thread/ERROR]: Exception in server tick loop\n")
+    failed = deploy.deploy(context(setup, None), "", resume=True, log_file=log)
+    assert not failed.passed
+    assert failed.report["steps"][-1]["message"] == "server ready: the log you gave doesn't show the server getting ready"
+
+
+def test_a_step_an_external_driver_lacks_waits_for_the_person(setup: Path, on_fake_driver: Path, tmp_path: Path) -> None:
+    deploy.deploy(context(setup, "fake"), "First deploy")
+    config = tmp_path / "no-config.yaml"
+    config.write_text(config.read_text() + "      skip: [snapshot]\n")
+    blueprint = setup / "servers" / "family-survival" / "blueprint.yaml"
+    blueprint.write_text(blueprint.read_text() + "settings:\n  view-distance: 12\n")
+    waiting = deploy.deploy(context(setup, None), "Add view-distance")
+    assert (waiting.result, waiting.report["waiting"]["step"]) == ("waiting", "snapshot")
+    assert "Copy the world folder /srv/fake/world to /srv/fake/world-before-" in waiting.report["waiting"]["instructions"][1]
+    done = deploy.deploy(context(setup, None), "", resume=True)
+    assert done.passed, done.report
+    assert done.report["steps"][0] == {"step": "snapshot", "outcome": "done", "by": "you"}
+
+
+def test_resume_without_a_waiting_deploy(setup: Path) -> None:
+    with pytest.raises(deploy.Blocked, match="there's no deploy to resume"):
+        deploy.deploy(context(setup), "", resume=True)
+
+
+def test_cli_waiting(capsys: pytest.CaptureFixture[str], setup: Path, manual: Path) -> None:
+    code, out, err = invoke(capsys, "server", "deploy", "family-survival", "--worlds", str(setup))
+    assert (code, out) == (3, "")
+    lines = err.splitlines()
+    assert lines[0] == "Waiting for you: snapshot"
+    assert lines[1] == "  1. Pause saving: in the server's console, type save-off, then save-all flush."
+    assert lines[-2:] == ["  When it's done, run:", "    minecraft-assistant server deploy family-survival --resume"]
+    code, out, err = invoke(capsys, "server", "deploy", "family-survival", "--worlds", str(setup), "--resume", "--json")
+    assert code == 3 and json.loads(out)["waiting"]["step"] == "stop"
+
+
+def test_resume_repeats_a_step_a_crash_interrupted(setup: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    deployed_with_world(setup, tmp_path)
+
+    def crash(self: FakeLocalhost) -> None:
+        raise SystemExit("power cut")
+
+    working = FakeLocalhost.start
+    monkeypatch.setattr(FakeLocalhost, "start", crash)
+    with pytest.raises(SystemExit):
+        deploy.deploy(context(setup), "Add view-distance")
+    assert events(setup)[-1] == ("step", "start")
+    monkeypatch.setattr(FakeLocalhost, "start", working)  # never monkeypatch.undo(): it would undo the safe environment too
+    done = deploy.deploy(context(setup), "", resume=True)
+    assert done.passed, done.report
+    assert [s["step"] for s in done.report["steps"]] == ["snapshot", "stop", "deploy_package", "start", "check"]
+    assert "snapshot" in done.report, "the snapshot taken before the crash is kept"

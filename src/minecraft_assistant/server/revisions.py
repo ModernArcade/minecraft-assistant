@@ -29,7 +29,7 @@ REVISIONS = "revisions"
 REVISION_FILE = "revision.yaml"
 CONTENTS = "contents"
 HISTORY = "history.jsonl"
-EVENTS = ("deploying", "step", "deployed", "failed", "test_run")
+EVENTS = ("deploying", "step", "waiting", "deployed", "failed", "test_run")
 STEPS = ("snapshot", "stop", "restore_world", "deploy_package", "start", "check")
 UNION_MERGE = "servers/*/history.jsonl merge=union"
 REVISIONS_KEPT = 10
@@ -162,12 +162,23 @@ class History:
         written = [e["revision"] for e in self.events if e["event"] == "step" and e.get("step") == "deploy_package"]
         return written[-1] if written else None
 
-    def interrupted(self) -> tuple[str, str] | None:
-        """A revision whose last event is a step: (revision, step) to resume from."""
+    def _last(self) -> dict[str, dict[str, Any]]:
         last: dict[str, dict[str, Any]] = {}
         for event in self.events:
-            last[event["revision"]] = event
-        for revision, event in last.items():
+            if event["event"] != "test_run":
+                last[event["revision"]] = event
+        return last
+
+    def waiting(self) -> tuple[str, str] | None:
+        """A revision waiting for the person to do a step: (revision, step)."""
+        for revision, event in self._last().items():
+            if event["event"] == "waiting":
+                return revision, event["step"]
+        return None
+
+    def interrupted(self) -> tuple[str, str] | None:
+        """A revision whose last event is a step: (revision, step) to resume from."""
+        for revision, event in self._last().items():
             if event["event"] == "step":
                 return revision, event["step"]
         return None

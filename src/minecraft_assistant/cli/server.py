@@ -13,7 +13,7 @@ import click
 
 from minecraft_assistant import modrinth, tools
 from minecraft_assistant.cli.base import HelpGroup, current_settings, json_option, worlds_option
-from minecraft_assistant.cli.output import EXIT_CANNOT_RUN, EXIT_FAILED, Refusal, columns, emit_json, say
+from minecraft_assistant.cli.output import EXIT_CANNOT_RUN, EXIT_FAILED, EXIT_WAITING, Refusal, columns, emit_json, say
 from minecraft_assistant.cli.worlds import locate_or_refuse
 from minecraft_assistant.server import blueprint, client, deploy, mods, revisions, testrun
 from minecraft_assistant.server.localhost import DriverFailed
@@ -566,6 +566,8 @@ FLAGS
   --players-online <ok>      Go ahead while players are online: ok
   --overwrite-hand-edits     Replace hand edits in the server's package with the blueprint
   --timeout <seconds>        How long to wait for the server to be ready (default 600)
+  --resume                   Carry on a deploy that's waiting for you, or was interrupted
+  --log <file>               The server's log, for the checks when the driver can't read it
   --worlds <path>            Use this worlds repository
   --json                     Print the report as JSON
   -h, --help                 Show help for this command
@@ -582,9 +584,12 @@ NOTES
   and has every expected mod. A failure leaves the server stopped and names
   the snapshot to restore. Refuses while anything blocks the deploy (see
   server plan), or while players are online without --players-online ok.
+  A step the driver can't do (every step, with the manual driver) waits for
+  you: it prints what to do and exits 3; --resume carries on. When the
+  driver can't read the server's log, give it with --log for the checks.
 
 EXIT CODES
-  0 deployed   1 failed (the server is left stopped)   2 could not run
+  0 deployed   1 failed (the server is left stopped)   2 could not run   3 waiting for you
 """
 
 ROLLBACK_HELP = """
@@ -592,12 +597,15 @@ Go back to an earlier revision, and optionally its world
 
 USAGE
   minecraft-assistant server rollback <server> --to <revision> [flags]
+  minecraft-assistant server rollback <server> --resume [--log <file>]
 
 FLAGS
   --to <revision>          The revision to go back to, from server history
   --world <choice>         What happens to the world: restore or keep
   --players-online <ok>    Go ahead while players are online: ok
   --description <text>     What this is, for the history; "Roll back to <revision>" otherwise
+  --resume                 Carry on a rollback that's waiting for you, or was interrupted
+  --log <file>             The server's log, for the checks when the driver can't read it
   --worlds <path>          Use this worlds repository
   --json                   Print the report as JSON
   -h, --help               Show help for this command
@@ -616,7 +624,7 @@ NOTES
   blueprint or pack has changes that haven't been deployed.
 
 EXIT CODES
-  0 rolled back   1 failed (the server is left stopped)   2 could not run
+  0 rolled back   1 failed (the server is left stopped)   2 could not run   3 waiting for you
 """
 
 HISTORY_HELP = """
@@ -685,6 +693,8 @@ def _outcome(events: list[dict[str, Any]], current: str | None, deployed: set[st
         if last.get("kind") == "players_online":
             return f"cancelled: {last.get('message', 'players were online')}"
         return f"failed at {last.get('step', 'an unknown step')}: {last.get('message', '')}".rstrip(": ")
+    if last["event"] == "waiting":
+        return f"waiting for you to {last['step'].replace('_', ' ')}"
     if last["event"] == "step":
         return f"unfinished at {last['step']}"
     return "unfinished"
@@ -767,20 +777,25 @@ def plan_command(ctx: click.Context, server_id: str, driver: str | None, worlds_
 @click.option("--players-online", "players_online", type=click.Choice(["ok"]), metavar="<ok>")
 @click.option("--overwrite-hand-edits", "overwrite", is_flag=True)
 @click.option("--timeout", "timeout", default=600, type=click.IntRange(min=30), metavar="<seconds>")
+@click.option("--resume", "resume", is_flag=True)
+@click.option("--log", "log_file", type=click.Path(exists=True, dir_okay=False, path_type=Path), metavar="<file>")
 @worlds_option
 @json_option
 @click.pass_context
 def deploy_command(
     ctx: click.Context, server_id: str, driver: str | None, description: str | None, players_online: str | None,
-    overwrite: bool, timeout: int, worlds_path: str | None, as_json: bool,
+    overwrite: bool, timeout: int, resume: bool, log_file: Path | None, worlds_path: str | None, as_json: bool,
 ) -> None:
     context = _context(ctx, worlds_path, server_id, driver)
-    with _outside_refusals():
-        planned = deploy.plan(context, overwrite).data
-    text = description or _describe(planned["changes"], planned["current_revision"] is None)
+    text = description or ""
+    if not resume:
+        with _outside_refusals():
+            planned = deploy.plan(context, overwrite).data
+        text = description or _describe(planned["changes"], planned["current_revision"] is None)
     try:
         with _outside_refusals():
-            done = deploy.deploy(context, text, players_online == "ok", overwrite, timeout)
+            done = deploy.deploy(context, text, players_online == "ok", overwrite, timeout,
+                                 resume=resume, log_file=log_file)
     except deploy.Blocked as error:
         raise Refusal("Can't deploy yet", error.reasons, code=EXIT_CANNOT_RUN) from error
     except deploy.PlayersOnline as error:
@@ -794,6 +809,17 @@ def deploy_command(
 def _deploy_report(
     ctx: click.Context, done: deploy.Deployed, as_json: bool, server_id: str, passed: str, failed: str,
 ) -> None:
+    if done.result == "waiting":
+        waiting = done.report["waiting"]
+        if as_json:
+            emit_json(done.report)
+        else:
+            lines = [f"{n}. {line}" for n, line in enumerate(waiting["instructions"], start=1)]
+            again = f"minecraft-assistant server deploy {server_id} --resume"
+            if waiting["step"] == "check":
+                again += " --log <file>"
+            say(f"Waiting for you: {waiting['step'].replace('_', ' ')}", lines + ["When it's done, run:", f"  {again}"])
+        ctx.exit(EXIT_WAITING)
     if as_json:
         emit_json(done.report)
     else:
@@ -805,7 +831,8 @@ def _deploy_report(
             rows.append(("world from", body["world_from"]["id"]))
         rows.append(("snapshot", body["snapshot"]["id"] if "snapshot" in body else f"skipped: {body['snapshot_skipped']}"))
         lines = columns(rows)
-        lines += [f"{s['step']}: {s['outcome']}" + (f": {s['message']}" if "message" in s else "") for s in body["steps"]]
+        lines += [f"{s['step']}: {s['outcome']}" + (" (by you)" if s.get("by") == "you" else "")
+                  + (f": {s['message']}" if "message" in s else "") for s in body["steps"]]
         lines += [f"{c['name']}: {c['result']}" + (f" ({c['detail']})" if c.get("detail") else "") for c in body["checks"]]
         if done.passed and body.get("snapshot_skipped") == "client_only":
             lines.append("Only the client pack changed, so the server wasn't restarted.")
@@ -852,21 +879,31 @@ def test_run_command(ctx: click.Context, server_id: str, timeout: int, worlds_pa
 
 @group.command("rollback", help_page=ROLLBACK_HELP)
 @click.argument("server_id", metavar="<server>")
-@click.option("--to", "to", required=True, metavar="<revision>")
+@click.option("--to", "to", metavar="<revision>")
 @click.option("--world", "world_choice", type=click.Choice(["restore", "keep"]), metavar="<choice>")
 @click.option("--players-online", "players_online", type=click.Choice(["ok"]), metavar="<ok>")
 @click.option("--description", "description", metavar="<text>")
+@click.option("--resume", "resume", is_flag=True)
+@click.option("--log", "log_file", type=click.Path(exists=True, dir_okay=False, path_type=Path), metavar="<file>")
 @worlds_option
 @json_option
 @click.pass_context
 def rollback_command(
-    ctx: click.Context, server_id: str, to: str, world_choice: str | None, players_online: str | None,
-    description: str | None, worlds_path: str | None, as_json: bool,
+    ctx: click.Context, server_id: str, to: str | None, world_choice: str | None, players_online: str | None,
+    description: str | None, resume: bool, log_file: Path | None, worlds_path: str | None, as_json: bool,
 ) -> None:
     context = _context(ctx, worlds_path, server_id, None)
+    if not resume and to is None:
+        raise Refusal("Which revision?", ["--to <revision> names the revision to go back to"],
+                      lead_in="See them with", commands=[f"minecraft-assistant server history {server_id}"],
+                      code=EXIT_CANNOT_RUN)
     try:
         with _outside_refusals():
-            done = deploy.rollback(context, to, world_choice, description, players_online == "ok")
+            if resume:
+                done = deploy.deploy(context, "", players_online == "ok", resume=True, log_file=log_file)
+            else:
+                assert to is not None
+                done = deploy.rollback(context, to, world_choice, description, players_online == "ok")
     except deploy.Blocked as error:
         raise Refusal("Can't roll back", error.reasons, code=EXIT_CANNOT_RUN) from error
     except deploy.WorldChoiceNeeded as error:

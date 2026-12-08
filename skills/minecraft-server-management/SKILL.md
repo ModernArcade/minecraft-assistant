@@ -185,6 +185,24 @@ players run, which a server start never checks.
    (`minecraft-assistant server export-client <server> --output <dir> --address <host:port>`):
    players need the new version and mods.
 
+## When a step waits for the person
+
+With the `manual` driver every step is done by the person; with another
+driver, any step it can't do. Deploy then stops with exit code 3 and prints
+the exact instructions (`--json` gives them as `waiting.instructions`).
+
+- Walk the person through them one at a time, in plain words, and wait until
+  they say each is done. Never claim a step is done for them.
+- Then run `minecraft-assistant server deploy <server> --resume` (or
+  `minecraft-assistant server rollback <server> --resume` for a rollback).
+- For the checks, the driver may not be able to read the server's log: ask
+  the person to save it to a file once the server says `Done`, then resume
+  with `--log <file>`. The checks fail without it; never pass them on the
+  person's word.
+- A new deploy is refused while one is waiting: finish it first.
+- The manual driver needs the world's path on the server's machine:
+  `driver_settings: {world_path: …}` in the server's `instance.yaml`.
+
 ## Rolling back
 
 `minecraft-assistant server rollback <server> --to <revision> --world restore`

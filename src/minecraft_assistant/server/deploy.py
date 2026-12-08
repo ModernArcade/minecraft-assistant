@@ -13,6 +13,7 @@ failure stops the server and names the snapshot to restore.
 from __future__ import annotations
 
 import hashlib
+import json
 import shutil
 import subprocess
 import sys
@@ -33,13 +34,14 @@ from minecraft_assistant import settings as settings_file
 from minecraft_assistant.server import external, package, revisions
 from minecraft_assistant.server.blueprint import BLUEPRINT, INSTANCE, Blueprint, Instance
 from minecraft_assistant.server.localhost import COMPOSE, DriverFailed, Localhost, this_machine
+from minecraft_assistant.server.manual import Manual
 from minecraft_assistant.server.pack import installed
 from minecraft_assistant.world import java, records, snapshot
 from minecraft_assistant.world.evidence import Record
 from minecraft_assistant.world.loadtest import NEW_WORLD, READY, UnsupportedVersion, parse_version
 
-BUILT_IN = ("localhost",)
-Driver = Localhost | external.ExternalDriver
+BUILT_IN = ("localhost", "manual")
+Driver = Localhost | external.ExternalDriver | Manual
 WORLD_CREATION = ("level-seed", "level-type", "generator-settings")  # read only when a world is made
 
 
@@ -56,6 +58,7 @@ class Context:
     snapshots: Path
     instance: Instance | None = None
     driver_problem: str | None = None
+    data: Path = Path()
 
 
 def context(
@@ -84,6 +87,9 @@ def context(
     driver_problem = None
     if name == "localhost":
         driver = Localhost(blueprint.id, server_settings, env, world, snapshots)
+    elif name == "manual":
+        problem = None  # the world is on the server's machine, where the person reaches it
+        driver = Manual(blueprint.id, server_settings, env)
     elif name is not None:
         problem = None  # the world is where the driver keeps it, not in this computer's storage folder
         try:
@@ -97,7 +103,7 @@ def context(
                 on_progress=lambda line: print(f"  {line}", file=sys.stderr),
             ))
     return Context(repo, folder, blueprint, name, driver, world, problem, config.minecraft_eula == "accepted",
-                   snapshots, instance, driver_problem)
+                   snapshots, instance, driver_problem, settings_file.data_dir(env))
 
 
 def _level(driver: Driver) -> java.Level | None:
@@ -306,6 +312,9 @@ def plan(ctx: Context, overwrite_hand_edits: bool = False, redeploy: bool = Fals
     readable, level = _world_state(ctx)
     if not world_replaced and (older := _older_than_world(ctx, level)) is not None:
         blocked.append(older)
+    if isinstance(ctx.driver, Manual) and not ctx.driver.world_path:
+        blocked.append("the manual driver needs world_path in instance.yaml's driver_settings: "
+                       "where the world folder is on the server's machine")
     if current and not found_changes and not found_drift and not redeploy:
         blocked.append(f"nothing to deploy: the server already runs revision {current}")
     # Client-only: only mods changed, and the server's own mod list and settings come out the same.
@@ -318,7 +327,9 @@ def plan(ctx: Context, overwrite_hand_edits: bool = False, redeploy: bool = Fals
     touches_world = bool(found_changes or found_drift) and not client_only
     new_world = readable and level is None
     snapshot_choice = "client_only" if client_only else "new_world" if new_world else "take"
-    messages = [
+    messages = [message("warning", "the manual driver can't see the server's files, so hand edits there "
+                        "aren't checked, nor who is online: make sure nobody is playing")] if isinstance(ctx.driver, Manual) else []
+    messages += [
         message("warning", f"{c['key']} has no effect: the world already exists and keeps its own "
                 + ("seed" if c["key"] == "level-seed" else "world generation"))
         for c in found_changes
@@ -408,6 +419,11 @@ class Deployed:
     report: dict[str, Any]
     passed: bool
     steps: list[dict[str, str]] = field(default_factory=list)
+    waiting: Any = None  # the Waiting a deploy stopped at, for the person to do
+
+    @property
+    def result(self) -> str:
+        return str(self.report["result"])
 
 
 def _save_instance(ctx: Context) -> None:
@@ -463,22 +479,128 @@ def _client_only(
     return Deployed(body, passed, steps)
 
 
+class Waiting(Exception):
+    """A step the person does by hand: deploy stops, and ``--resume`` carries on."""
+
+    def __init__(self, step: str, instructions: list[str]) -> None:
+        super().__init__(step)
+        self.step, self.instructions = step, instructions
+
+
+STEP_ORDER = ["snapshot", "stop", "restore_world", "deploy_package", "start", "check"]
+STATE = "deploying.json"
+
+
+def _state_path(ctx: Context) -> Path:
+    return ctx.data / "servers" / ctx.blueprint.id / STATE
+
+
+def _save_state(ctx: Context, state: dict[str, Any]) -> None:
+    path = _state_path(ctx)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(state, indent=2), encoding="utf-8")
+
+
+def _world_path(ctx: Context) -> str:
+    driver = ctx.driver
+    assert driver is not None
+    try:
+        return str(driver.placement().world_path)
+    except DriverFailed:
+        return "the world folder"
+
+
+def _by_hand(ctx: Context, state: dict[str, Any], step: str, log_wanted: bool = False) -> Waiting:
+    """What the person does for a step the driver can't, exactly."""
+    world = _world_path(ctx)
+    rid = state["rid"]
+    if step == "snapshot":
+        copy = f"{world}-before-{rid}"
+        state["snap"] = {"driver": ctx.driver.name if ctx.driver else "manual", "id": copy}
+        return Waiting(step, [
+            "Pause saving: in the server's console, type save-off, then save-all flush.",
+            f"Copy the world folder {world} to {copy}, and keep the copy until you're sure the change worked.",
+            "Turn saving back on: type save-on.",
+        ])
+    if step == "stop":
+        return Waiting(step, [
+            "Make sure nobody is playing.",
+            "Stop the server: type stop in its console, and wait until it has shut down.",
+        ])
+    if step == "restore_world":
+        return Waiting(step, [
+            f"Move the world folder {world} aside, to {world}-replaced-{rid}.",
+            f"Copy {state['world_from']['id']} back as {world}.",
+        ])
+    if step == "deploy_package":
+        from minecraft_assistant.server.manual import handed_over
+
+        folder = handed_over(ctx.data, ctx.blueprint.id)
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / COMPOSE).write_text(state["text"], encoding="utf-8")
+        shutil.rmtree(folder / "config", ignore_errors=True)
+        if (ctx.folder / "config").is_dir():
+            shutil.copytree(ctx.folder / "config", folder / "config")
+        else:
+            (folder / "config").mkdir()
+        return Waiting(step, [
+            f"Copy {folder / COMPOSE} into the server's folder, replacing the one there.",
+            f"Replace the server's config folder with {folder / 'config'}.",
+        ])
+    if step == "start":
+        return Waiting(step, ["Start the server."])
+    return Waiting(step, [
+        'Wait until the server\'s log says Done (…)! For help, type "help", or that it stopped.',
+        "Save the server's log to a file, from the moment it started.",
+        f"Then resume with --log <file>.",
+    ])
+
+
 def deploy(
     ctx: Context, description: str, players_ok: bool = False, overwrite_hand_edits: bool = False,
     timeout: float = 600, sleep: Callable[[float], None] = time.sleep,
     contents_from: str | None = None, world_from: dict[str, str] | None = None,
+    resume: bool = False, log_file: Path | None = None,
 ) -> Deployed:
-    """Deploy the blueprint. A rollback passes the revision it copies, and the snapshot to put the world back from."""
+    """Deploy the blueprint. A rollback passes the revision it copies, and the snapshot to put the world back from.
+
+    A step the driver can't do waits for the person (exit code 3); ``resume`` carries on from the step
+    after it, or repeats a step a crash interrupted, from the state kept in ``deploying.json``."""
+    driver = ctx.driver
+    if resume:
+        path = _state_path(ctx)
+        history = revisions.read(ctx.folder)
+        if not path.is_file():
+            raise Blocked(["there's no deploy to resume"])
+        saved: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+        state = saved
+        last = [e for e in history.events if e["revision"] == state["rid"] and e["event"] != "test_run"]
+        if not last or last[-1]["event"] not in ("step", "waiting"):
+            path.unlink()
+            raise Blocked(["there's no deploy to resume"])
+        if driver is None:
+            raise Blocked([ctx.driver_problem or "no driver chosen"])
+        done_step = last[-1]["step"]
+        # After a wait the person did the step, so carry on from the next; the check is the exception:
+        # its wait asks for the log, and the check itself still has to run.
+        by_person = last[-1]["event"] == "waiting" and done_step != "check"
+        first = STEP_ORDER.index(done_step) + (1 if by_person else 0)
+        if by_person:
+            state["steps"].append({"step": done_step, "outcome": "done", "by": "you"})
+        return _run(ctx, state, first, players_ok, timeout, sleep, log_file)
+
     planned = plan(ctx, overwrite_hand_edits, redeploy=contents_from is not None, world_replaced=world_from is not None)
     data = planned.data
     if data["blocked"]:
         raise Blocked(data["blocked"])
-    driver = ctx.driver
     assert driver is not None
     service = planned.service
     _save_instance(ctx)
     revisions.ensure_union_merge(ctx.repo)
     history = revisions.read(ctx.folder)
+    if (waiting := history.waiting()) is not None:
+        raise Blocked([f"revision {waiting[0]} is waiting for you to {waiting[1].replace('_', ' ')}: "
+                       "finish it, then run with --resume"])
     if (stuck := history.interrupted()) is not None:
         revisions.append(ctx.folder, "failed", stuck[0], step=stuck[1], kind="failed",
                          message=f"interrupted at the {stuck[1]} step; a new deploy replaced it")
@@ -492,136 +614,207 @@ def deploy(
     if data["snapshot"] == "client_only" and not data["drift"] and existing and previous and world_from is None:
         return _client_only(ctx, driver, rid, previous, description, text, contents_from, data)
     image = str(package.lane(text)["image"])
-    pulled = subprocess.run(["docker", "pull", image], capture_output=True, text=True)  # the lock needs the exact image
-    if pulled.returncode != 0:
-        raise Blocked([f"the server image {image} couldn't be downloaded"])
-    lock = {"image": image, "image_digest": containers.image_digest(image) or "unknown"}
+    digest = "unknown"
+    if isinstance(driver, Localhost):  # on this computer the host is here: pull now, before anything stops
+        pulled = subprocess.run(["docker", "pull", image], capture_output=True, text=True)
+        if pulled.returncode != 0:
+            raise Blocked([f"the server image {image} couldn't be downloaded"])
+        digest = containers.image_digest(image) or "unknown"
     now = status(ctx, service)  # asked after the download, the slow part, so it's as fresh as it can be
     if now["players_online"] and not players_ok:
         raise PlayersOnline(now)
     revisions.append(ctx.folder, "deploying", rid, description=description,
                      **({"contents_from": contents_from} if contents_from else {}))
-    steps: list[dict[str, str]] = []
-    evidence: Record = Record.with_checks(*CHECKS)
-    replaced = False
-    snap: dict[str, str] | None = None
-    started_at = ""
-    seed_before: int | None = None
-    paused = False
+    state = {
+        "rid": rid, "previous": previous, "description": description, "contents_from": contents_from,
+        "world_from": world_from, "text": text, "lock": {"image": image, "image_digest": digest},
+        "snapshot_choice": data["snapshot"], "test_run": _passed(data), "service": service,
+        "running": now["running"], "snap": None, "seed_before": None, "paused": False, "started_at": "",
+        "replaced": False, "steps": [],
+    }
+    return _run(ctx, state, 0, players_ok, timeout, sleep, log_file)
 
-    def report(passed: bool) -> Deployed:
+
+def _run(
+    ctx: Context, state: dict[str, Any], first: int, players_ok: bool, timeout: float,
+    sleep: Callable[[float], None], log_file: Path | None,
+) -> Deployed:
+    driver = ctx.driver
+    assert driver is not None
+    rid, service = state["rid"], state["service"]
+    evidence: Record = Record.with_checks(*CHECKS)
+    readable, _ = _world_state(ctx)
+
+    def report(result: str, waiting: Waiting | None = None) -> Deployed:
         body: dict[str, Any] = {
             "format": 1, "kind": "server-deploy", "assistant_version": package_version("minecraft-assistant"),
-            "result": "passed" if passed else "failed", "server": ctx.blueprint.id, "revision": rid,
-            "previous": previous,
+            "result": result, "server": ctx.blueprint.id, "revision": rid, "previous": state["previous"],
         }
-        if contents_from:
-            body["contents_from"] = contents_from
-        if snap:
-            body["snapshot"] = snap
+        if state["contents_from"]:
+            body["contents_from"] = state["contents_from"]
+        if state["snap"]:
+            body["snapshot"] = state["snap"]
         else:
-            body["snapshot_skipped"] = data["snapshot"]
-        if world_from:
-            body["world_from"] = world_from
-        body["steps"] = steps
+            body["snapshot_skipped"] = state["snapshot_choice"]
+        if state["world_from"]:
+            body["world_from"] = state["world_from"]
+        body["steps"] = state["steps"]
+        if waiting is not None:
+            body["waiting"] = {"step": waiting.step, "instructions": waiting.instructions}
         body.update(evidence.tail())
-        return Deployed(body, passed, steps)
+        return Deployed(body, result == "passed", state["steps"], waiting)
 
     def fail(step: str, kind: str, message: str) -> Deployed:
-        steps.append({"step": step, "outcome": "failed", "kind": kind, "message": message})
+        state["steps"].append({"step": step, "outcome": "failed", "kind": kind, "message": message})
         revisions.append(ctx.folder, "failed", rid, step=step, kind=kind, message=message)
         try:
             driver.stop()
         except DriverFailed:
             pass
-        return report(False)
+        _state_path(ctx).unlink(missing_ok=True)
+        return report("failed")
 
-    step = "snapshot"
+    def write_revision() -> None:
+        if not (ctx.folder / revisions.REVISIONS / rid / revisions.REVISION_FILE).is_file():
+            snap = state["snap"]
+            revisions.write_revision(ctx.folder, ctx.blueprint, rid, revisions.Revision(
+                ctx.blueprint.id, state["description"], package_version("minecraft-assistant"), driver.name,
+                state["lock"], state["previous"], snap, None if snap else state["snapshot_choice"],
+                state["contents_from"], state["world_from"], state["test_run"],
+            ))
+            revisions.prune(ctx.folder, state["previous"])
+
+    steps = [s for s in STEP_ORDER if s != "restore_world" or state["world_from"]]
+    step = steps[0]
     try:
-        revisions.append(ctx.folder, "step", rid, step="snapshot")
-        # Putting a world back always snapshots the one it replaces first, whatever else changed.
-        before = _level(driver) if data["snapshot"] == "take" or world_from else None
-        if before is not None:
-            seed_before = before.seed
-            if now["running"]:
-                driver.console(service, "save-off")
-                paused = True
-                driver.console(service, "save-all flush")
-            snap = driver.snapshot(description, rid)
-        steps.append({"step": "snapshot", "outcome": "done"})
-
-        step = "stop"
-        if now["running"] and not players_ok:
-            now = status(ctx, service)  # people may have joined while the snapshot was taken
-            if now["players_online"]:
-                if paused:
-                    driver.console(service, "save-on")
-                revisions.append(ctx.folder, "failed", rid, step="stop", kind="players_online",
-                                 message="players joined during the snapshot: " + ", ".join(now["players_online"]))
-                raise PlayersOnline(now)
-        revisions.append(ctx.folder, "step", rid, step="stop")
-        driver.stop()
-        steps.append({"step": "stop", "outcome": "done"})
-
-        revisions.write_revision(ctx.folder, ctx.blueprint, rid, revisions.Revision(
-            ctx.blueprint.id, description, package_version("minecraft-assistant"), driver.name, lock,
-            previous, snap, None if snap else data["snapshot"], contents_from, world_from, _passed(data),
-        ))
-
-        if world_from:
-            step = "restore_world"
-            revisions.append(ctx.folder, "step", rid, step="restore_world")
-            driver.restore(world_from["id"], rid)
-            restored = _level(driver)
-            seed_before = restored.seed if restored else None
-            replaced = True
-            steps.append({"step": "restore_world", "outcome": "done"})
-
-        step = "deploy_package"
-        revisions.append(ctx.folder, "step", rid, step="deploy_package")
-        driver.deploy_package(text, ctx.folder / "config")
-        revisions.prune(ctx.folder, previous)
-        steps.append({"step": "deploy_package", "outcome": "done"})
-
-        step = "start"
-        revisions.append(ctx.folder, "step", rid, step="start")
-        started_at = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-        driver.start()
-        steps.append({"step": "start", "outcome": "done"})
-
-        step = "check"
-        revisions.append(ctx.folder, "step", rid, step="check")
+        for step in steps:
+            if STEP_ORDER.index(step) < first:
+                continue
+            if step == "start":
+                write_revision()
+            revisions.append(ctx.folder, "step", rid, step=step)
+            _save_state(ctx, state)
+            try:
+                if step == "check":
+                    return _check(ctx, state, evidence, readable, timeout, sleep, log_file, report, fail)
+                _do(ctx, state, step, players_ok, readable)
+            except DriverFailed as error:
+                if error.kind != "not_supported":
+                    raise
+                raise _by_hand(ctx, state, step) from error
+            state["steps"].append({"step": step, "outcome": "done"})
+    except Waiting as waiting:
+        revisions.append(ctx.folder, "waiting", rid, step=waiting.step)
+        _save_state(ctx, state)
+        return report("waiting", waiting)
     except DriverFailed as error:
         return fail(step, error.kind, str(error))
     except OSError as error:
         return fail(step, "failed", str(error))
+    raise AssertionError("the check step always returns")
 
+
+def _do(ctx: Context, state: dict[str, Any], step: str, players_ok: bool, readable: bool) -> None:
+    driver = ctx.driver
+    assert driver is not None
+    service, rid = state["service"], state["rid"]
+    if step == "snapshot":
+        # Putting a world back always snapshots the one it replaces first, whatever else changed.
+        if state["snapshot_choice"] != "take" and not state["world_from"]:
+            return
+        before = _level(driver) if readable else None
+        if readable and before is None:
+            return  # nothing to protect yet
+        state["seed_before"] = before.seed if before else None
+        if state["running"]:
+            driver.console(service, "save-off")
+            state["paused"] = True
+            driver.console(service, "save-all flush")
+        state["snap"] = driver.snapshot(state["description"], rid)
+    elif step == "stop":
+        if state["running"] and not players_ok:
+            now = status(ctx, service)  # people may have joined while the snapshot was taken
+            if now["players_online"]:
+                if state["paused"]:
+                    driver.console(service, "save-on")
+                revisions.append(ctx.folder, "failed", rid, step="stop", kind="players_online",
+                                 message="players joined during the snapshot: " + ", ".join(now["players_online"]))
+                _state_path(ctx).unlink(missing_ok=True)
+                raise PlayersOnline(now)
+        driver.stop()
+    elif step == "restore_world":
+        driver.restore(state["world_from"]["id"], rid)
+        restored = _level(driver) if readable else None
+        state["seed_before"] = restored.seed if restored else None
+        state["replaced"] = True
+    elif step == "deploy_package":
+        digest = driver.deploy_package(state["text"], ctx.folder / "config")
+        if digest:
+            state["lock"]["image_digest"] = digest
+    elif step == "start":
+        state["started_at"] = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        driver.start()
+
+
+def _check(
+    ctx: Context, state: dict[str, Any], evidence: Record, readable: bool, timeout: float,
+    sleep: Callable[[float], None], log_file: Path | None,
+    report: Callable[..., Deployed], fail: Callable[[str, str, str], Deployed],
+) -> Deployed:
+    driver = ctx.driver
+    assert driver is not None
+    service, rid = state["service"], state["rid"]
     log, ready = "", None
-    deadline = time.monotonic() + timeout
-    while True:
-        log = driver.logs(service, started_at)
+    try:
+        log = driver.logs(service, state["started_at"])
+        from_driver = True
+    except DriverFailed as error:
+        if error.kind != "not_supported":
+            raise
+        from_driver = False
+    if not from_driver:
+        if log_file is None:
+            raise _by_hand(ctx, state, "check")
+        log = log_file.read_text(encoding="utf-8", errors="replace")
         match = READY.search(log)
-        if match:
-            ready = match.group(0)
-            break
-        if not driver.running() or time.monotonic() > deadline:
-            break
-        sleep(3)
+        ready = match.group(0) if match else None
+    else:
+        deadline = time.monotonic() + timeout
+        while True:
+            match = READY.search(log)
+            if match:
+                ready = match.group(0)
+                break
+            if not driver.running() or time.monotonic() > deadline:
+                break
+            sleep(3)
+            log = driver.logs(service, state["started_at"])
     if ready is None:
-        reason = "the server stopped before it was ready" if not driver.running() else f"not ready after {timeout:.0f} seconds"
+        if not from_driver:
+            reason = "the log you gave doesn't show the server getting ready"
+        else:
+            reason = "the server stopped before it was ready" if not driver.running() else f"not ready after {timeout:.0f} seconds"
         evidence.check("server-ready").record("failed", reason)
     else:
         evidence.check("server-ready").record("passed", ready)
         before_ready = log[: log.find(ready)]
+        world_from, seed_before = state["world_from"], state["seed_before"]
         if world_from:
             evidence.check("world-loaded").name = "restored world was loaded"
-        if data["snapshot"] == "new_world" and not world_from:
+        if state["snapshot_choice"] == "new_world" and not world_from:
             evidence.check("world-loaded").name = "new world was created"
-            created = _level(driver)
-            if created is None:
+            created = _level(driver) if readable else None
+            if readable and created is None:
                 evidence.check("world-loaded").record("failed", "the server didn't write a world")
+            elif created is None:
+                evidence.check("world-loaded").record("passed", "the server got ready; its world can't be read through this driver")
             else:
                 evidence.check("world-loaded").record("passed", f'level "{created.name}"')
+        elif not readable:
+            if NEW_WORLD.search(before_ready):
+                evidence.check("world-loaded").record("failed", "the server generated a new world instead")
+            else:
+                evidence.check("world-loaded").record("passed", "no new world was generated, per the log")
         else:
             after = _level(driver)
             if NEW_WORLD.search(before_ready) or after is None or (seed_before is not None and after.seed != seed_before):
@@ -641,11 +834,12 @@ def deploy(
     if evidence.result != "passed":
         failed = next(c for c in evidence.checks if c.result == "failed")
         return fail("check", "failed", f"{failed.name}: {failed.detail}")
-    steps.append({"step": "check", "outcome": "done"})
+    state["steps"].append({"step": "check", "outcome": "done"})
     revisions.append(ctx.folder, "deployed", rid)
-    if replaced:  # the world it replaced is safe in this deploy's verified snapshot
+    if state["replaced"]:  # the world it replaced is safe in this deploy's verified snapshot
         driver.forget_replaced()
-    return report(True)
+    _state_path(ctx).unlink(missing_ok=True)
+    return report("passed")
 
 
 def _mods_from_log(evidence: Record, ctx: Context, log: str) -> None:

@@ -151,14 +151,16 @@ class Localhost:
         ids = linux_ids()
         return Placement(self.compose_project, self.world.resolve(), *(ids if ids else (None, None)))
 
-    def deploy_package(self, text: str, config: Path | None) -> None:
-        """Put the package in place; without ``config``, the server's config stays as it is."""
+    def deploy_package(self, text: str, config: Path | None) -> str | None:
+        """Put the package in place; without ``config``, the server's config stays as it is. The image was
+        pulled here before the deploy began, so its digest is already known: returns None."""
         if self.world is not None:
             self.world.mkdir(parents=True, exist_ok=True)
         if config is None:
             self.write_compose(text)
         else:
             self.write_package(text, config)
+        return None
 
     def read_world_file(self, path: str) -> bytes | None:
         assert self.world is not None
