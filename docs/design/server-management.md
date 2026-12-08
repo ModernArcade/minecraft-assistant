@@ -1150,6 +1150,11 @@ unless a check failed. The protocol has no step to remove a deployment yet,
 so the record ends with `left_behind`: the project name and world path to
 remove. Exit codes: 0 passed, 1 failed, 2 could not run.
 
+Some drivers can only reach servers their infrastructure already knows about,
+so they can't create `driver-test-<timestamp>`. For them, a later option could
+point the test at an existing, dedicated test server instead; it isn't
+designed yet, and changing the command needs the owner's sign-off.
+
 A test suite every driver can run, for
 each step the driver claims: results have the specified shapes and outcome
 kinds; claimed steps really work and unsupported ones say `not_supported`;
