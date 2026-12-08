@@ -10,6 +10,10 @@ from __future__ import annotations
 
 import hashlib
 import os
+import platform
+import shutil
+import subprocess
+import sys
 import tempfile
 import urllib.request
 from dataclasses import dataclass
@@ -106,3 +110,68 @@ MCA_SELECTOR = Tool(
     url="https://github.com/Querz/mcaselector/releases/download/2.9/mcaselector-2.9.jar",
     sha256="8e35eaa6a5119ce711b53530c22aaac531332e8fdffda2357d16eb6f52327267",
 )
+
+
+# packwiz publishes no releases, so it is built from a pinned version in a
+# pinned Go image (ADR-0026). Go checks the source against sum.golang.org.
+PACKWIZ_VERSION = "v0.0.0-20261014010756-170b22d78595"
+GO_IMAGE = "golang@sha256:60deed95d3888cc5e4d9ff8a10c54e5edc008c6ae3fba6187be6fb592e19e8c0"
+
+
+class ToolBuildFailed(Exception):
+    pass
+
+
+def _go_target() -> tuple[str, str]:
+    system = {"darwin": "darwin", "linux": "linux", "win32": "windows"}.get(sys.platform)
+    machine = {"arm64": "arm64", "aarch64": "arm64", "x86_64": "amd64", "amd64": "amd64"}.get(
+        platform.machine().lower()
+    )
+    if system is None or machine is None:
+        raise ToolBuildFailed(f"packwiz can't be built for {sys.platform} {platform.machine()}")
+    return system, machine
+
+
+def packwiz_path() -> Path:
+    system, machine = _go_target()
+    name = "packwiz.exe" if system == "windows" else "packwiz"
+    return cache_dir() / "tools" / "packwiz" / PACKWIZ_VERSION / f"{system}-{machine}" / name
+
+
+def build_command(output: Path, system: str, machine: str) -> list[str]:
+    """The docker command that builds packwiz into ``output`` (a folder)."""
+    user = [] if sys.platform == "win32" else ["--user", f"{os.getuid()}:{os.getgid()}"]
+    script = (
+        f"go install github.com/packwiz/packwiz@{PACKWIZ_VERSION} && "
+        f"cp \"$(find /tmp/go/bin -name 'packwiz*' -type f)\" /out/"
+    )
+    return [
+        "docker", "run", "--rm", *user,
+        "--mount", f"type=bind,source={output},target=/out",
+        "-e", f"GOOS={system}", "-e", f"GOARCH={machine}", "-e", "CGO_ENABLED=0",
+        "-e", "HOME=/tmp", "-e", "GOPATH=/tmp/go", "-e", "GOCACHE=/tmp/cache",
+        GO_IMAGE, "sh", "-c", script,
+    ]
+
+
+def ensure_packwiz(build: bool = True) -> Path:
+    """Return the cached packwiz program, building it first if needed."""
+    path = packwiz_path()
+    if path.is_file():
+        return path
+    if not build:
+        raise ToolBuildFailed(f"packwiz {PACKWIZ_VERSION} is not in the cache")
+    system, machine = _go_target()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(dir=path.parent, prefix=".build-"))
+    try:
+        result = subprocess.run(build_command(work, system, machine), capture_output=True, text=True)
+        built = next(work.glob("packwiz*"), None)
+        if result.returncode != 0 or built is None:
+            detail = (result.stderr or result.stdout).strip().splitlines()[-1:] or ["no output"]
+            raise ToolBuildFailed(f"building packwiz {PACKWIZ_VERSION} failed: {detail[0]}")
+        built.chmod(0o755)
+        built.replace(path)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    return path

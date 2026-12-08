@@ -6,9 +6,11 @@ Only release builds are used. Network access is required.
 from __future__ import annotations
 
 import json
+import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
+from typing import Any
 
 API = "https://api.modrinth.com/v2"
 USER_AGENT = "minecraft-assistant (https://github.com/)"
@@ -31,20 +33,77 @@ class ProjectVersion:
     version_id: str
 
 
-def release_for(project: str, loader: str, minecraft_version: str) -> ProjectVersion:
-    query = urllib.parse.urlencode(
-        {"loaders": json.dumps([loader]), "game_versions": json.dumps([minecraft_version])}
-    )
-    request = urllib.request.Request(
-        f"{API}/project/{project}/version?{query}", headers={"User-Agent": USER_AGENT}
-    )
+def get(path: str, params: dict[str, str] | None = None) -> Any:
+    """One Modrinth API request. Tests replace this function."""
+    query = f"?{urllib.parse.urlencode(params)}" if params else ""
+    request = urllib.request.Request(f"{API}{path}{query}", headers={"User-Agent": USER_AGENT})
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
-            versions = json.load(response)
+            return json.load(response)
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            raise ProjectNotFound(path) from error
+        raise ModrinthUnavailable(f"Modrinth answered {error.code} for {path}") from error
     except OSError as error:
         raise ModrinthUnavailable(f"could not reach Modrinth: {error}") from error
+
+
+class ProjectNotFound(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class Project:
+    id: str
+    slug: str
+    title: str
+    client_side: str
+    server_side: str
+
+
+@dataclass(frozen=True)
+class Release:
+    project_id: str
+    version_id: str
+    version_number: str
+    published: str
+    required: tuple[tuple[str | None, str | None], ...]
+    """Required dependencies, each (project id, exact version id), either may be absent."""
+
+
+def project(name: str) -> Project:
+    """A project by its slug or id."""
+    data = get(f"/project/{urllib.parse.quote(name)}")
+    return Project(data["id"], data["slug"], data["title"], data["client_side"], data["server_side"])
+
+
+def _release(data: dict[str, Any]) -> Release:
+    required = tuple(
+        (dep.get("project_id"), dep.get("version_id"))
+        for dep in data.get("dependencies", [])
+        if dep.get("dependency_type") == "required"
+    )
+    return Release(data["project_id"], data["id"], data["version_number"], data["date_published"], required)
+
+
+def newest_release(name: str, loader: str, minecraft_version: str) -> Release:
+    """The newest release build of a project for a mod loader and Minecraft version."""
+    params = {"loaders": json.dumps([loader]), "game_versions": json.dumps([minecraft_version])}
+    versions = get(f"/project/{urllib.parse.quote(name)}/version", params)
     releases = [v for v in versions if v.get("version_type") == "release"]
     if not releases:
-        raise NoCompatibleVersion(project, loader, minecraft_version)
-    newest = releases[0]
-    return ProjectVersion(project, newest["version_number"], newest["id"])
+        raise NoCompatibleVersion(name, loader, minecraft_version)
+    return _release(releases[0])
+
+
+def releases(version_ids: list[str]) -> dict[str, Release]:
+    """Several versions at once, by version id."""
+    if not version_ids:
+        return {}
+    data = get("/versions", {"ids": json.dumps(sorted(set(version_ids)))})
+    return {v["id"]: _release(v) for v in data}
+
+
+def release_for(project: str, loader: str, minecraft_version: str) -> ProjectVersion:
+    newest = newest_release(project, loader, minecraft_version)
+    return ProjectVersion(project, newest.version_number, newest.version_id)

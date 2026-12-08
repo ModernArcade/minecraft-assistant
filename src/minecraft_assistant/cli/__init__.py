@@ -12,7 +12,7 @@ from importlib.metadata import version
 
 import click
 
-from minecraft_assistant.cli import config, structure, world, worlds
+from minecraft_assistant.cli import config, server, structure, world, worlds
 from minecraft_assistant.cli.base import HelpGroup
 from minecraft_assistant.cli.output import EXIT_CANNOT_RUN, EXIT_OK, Refusal, block
 
@@ -26,6 +26,7 @@ CORE COMMANDS
   world       Inspect Minecraft worlds without changing them
   worlds      Work with the worlds repository that holds your Minecraft content
   structure   Work with saved builds: scrub them before sharing
+  server      Work with servers: their blueprints and mods
   config      Show your settings and where each one comes from
 
 FLAGS
@@ -53,6 +54,7 @@ def cli() -> None:
 cli.add_command(world.group)
 cli.add_command(worlds.group)
 cli.add_command(structure.group)
+cli.add_command(server.group)
 cli.add_command(config.group)
 
 

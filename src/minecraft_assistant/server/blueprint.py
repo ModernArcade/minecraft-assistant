@@ -222,3 +222,27 @@ def _message(issue: Any) -> str:
     if issue["loc"][-1:] == ("version",) and issue["type"] == "string_type":
         return "must be quoted text, such as \"1.21.1\""
     return str(issue["msg"])
+
+
+class ServerNotFound(Exception):
+    pass
+
+
+class InvalidBlueprint(Exception):
+    pass
+
+
+def find(repo: Path, server_id: str) -> tuple[Path, Blueprint]:
+    """The folder and blueprint of the server with this id."""
+    root = repo / SERVERS
+    for path in sorted(root.glob(f"*/{BLUEPRINT}")) if root.is_dir() else []:
+        try:
+            raw = YAML(typ="safe").load(path.read_text(encoding="utf-8"))
+        except YAMLError:
+            raw = None
+        if isinstance(raw, dict) and raw.get("id") == server_id:
+            try:
+                return path.parent, Blueprint.model_validate(raw)
+            except ValidationError as error:
+                raise InvalidBlueprint(path) from error
+    raise ServerNotFound(server_id)

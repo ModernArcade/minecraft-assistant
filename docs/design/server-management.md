@@ -549,7 +549,7 @@ to the tools people already use, such as `docker compose`.
 
 | Command | What it does |
 |---|---|
-| `server create <id> --world <world-id> --minecraft <version> [--mod-loader fabric\|neoforge] --memory <size>` | writes the blueprint, and an empty pack when there's a mod loader; refuses if the server exists |
+| `server create <id> --world <world-id> --minecraft <version> [--mod-loader fabric\|neoforge [--mod-loader-version <v>]] --memory <size>` | writes the blueprint, and an empty pack when there's a mod loader, pinning the newest mod loader build unless one is given; refuses if the server exists |
 | `server add-mod <id> <project> [--side <side>] [--update-dependencies]` | adds a mod and its required dependencies, after checking a build exists for the exact Minecraft version and mod loader; a mod already present is left alone and reported, with any newer version; a dependency that needs updating refuses unless `--update-dependencies` |
 | `server remove-mod <id> <project>` | removes a mod; refuses while another mod needs it |
 | `server plan <id>` | what a deploy would do; changes nothing |
