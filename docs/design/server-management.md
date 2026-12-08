@@ -402,7 +402,7 @@ servers/family-survival/
 ├── history.jsonl         # one timeline: deploys, rollbacks, test runs, adopted hand edits
 └── revisions/
     └── 20261206T140944Z/
-        ├── revision.yaml # previous, driver, snapshot, lock, summary, test run, made by
+        ├── revision.yaml # previous, driver, snapshot, lock, summary, assistant version
         └── contents/     # the blueprint, pack and config this revision was made of
             ├── blueprint.yaml
             ├── pack/
@@ -442,24 +442,38 @@ servers/family-survival/
 Illustrative contents:
 
 ```yaml
-# revision.yaml
+# revision.yaml (layout signed off 2026-12-07)
+schema_version: 1
+server: family-survival
 previous: 20261201T201004Z
-summary: add Create 6.0.4
-made_by: minecraft-assistant 0.2.0
+summary: Add Create 6.0.4
+assistant_version: 0.3.0
 driver: localhost
-snapshot: { driver: localhost, id: family-survival-20261206T140801Z.tar.gz }
+snapshot:
+  driver: localhost
+  id: family-survival-20261206T140801Z
 lock:
-  image: itzg/minecraft-server@sha256:…
-  minecraft: "1.21.1"
-  mod_loader: { type: fabric, version: "0.16.14" }
-  mods:
-    - { project: lithium, version: mc1.21.1-0.15.0, sha512: "…" }
-    - { project: create-fabric, version: 6.0.4, sha512: "…" }
-test_run:
-  at: 20261206T140102Z
-  result: passed
-  checks: { loaded: true, mods_present: true, named_mobs_lost: 0, items_lost: 0 }
+  image: itzg/minecraft-server:2026.11.1-java21
+  image_digest: sha256:4f1c…
 ```
+
+| Field | Required | Meaning |
+|---|---|---|
+| `schema_version` | yes | the file format's version, `1` for now |
+| `server` | yes | the server's `id` at the time of the deploy |
+| `previous` | no | the revision this one replaced; left out for the first deploy |
+| `summary` | yes | one line describing the change, for people; never drives logic |
+| `assistant_version` | yes | the Minecraft Assistant version that made it, since the Compose file is regenerated rather than stored |
+| `driver` | yes | the driver that deployed it; it changes when a server moves |
+| `snapshot` | unless skipped | the world snapshot taken just before: the `driver` that holds it, and its `id` |
+| `snapshot_skipped` | when no snapshot | why there's none: `client_only` (only the client pack changed) or `new_world` (nothing to protect yet), so a missing snapshot never looks like a mistake |
+| `lock` | yes | what the revision pins beyond its contents: the image and its digest, and anything else resolved at deploy time |
+
+The revision's id is its folder name; only the tool creates revision
+folders. Mod versions and checksums are pinned in the pack, and the
+Minecraft version and mod loader in the blueprint, both frozen in
+`contents/`, so the lock doesn't repeat them. Test run results join the
+revision in a later slice.
 
 ```json
 {"at":"20261206T140102Z","event":"test_run","result":"passed","for":"add Create 6.0.4"}
