@@ -150,11 +150,11 @@ def changes(old: Blueprint | None, old_folder: Path | None, new: Blueprint, new_
         if b == a:
             continue
         side = (a or b)[1]  # type: ignore[index]
-        entry: dict[str, Any] = {"kind": "mod", "project": slug, "side": side}
+        entry: dict[str, Any] = {"kind": "mod", "slug": slug, "side": side}
         if b is None:
-            found.append({"kind": "mod", "action": "add", "project": slug, "version": numbers.get(a[0] or "", a[0]), "side": side})  # type: ignore[index]
+            found.append({"kind": "mod", "action": "add", "slug": slug, "version": numbers.get(a[0] or "", a[0]), "side": side})  # type: ignore[index]
         elif a is None:
-            found.append({"kind": "mod", "action": "remove", "project": slug, "version": numbers.get(b[0] or "", b[0]), "side": side})
+            found.append({"kind": "mod", "action": "remove", "slug": slug, "version": numbers.get(b[0] or "", b[0]), "side": side})
         else:
             entry.update(action="change", **{"from": numbers.get(b[0] or "", b[0]), "to": numbers.get(a[0] or "", a[0])})
             found.append(entry)

@@ -696,7 +696,7 @@ def _context(ctx: click.Context, worlds_path: str | None, server_id: str, driver
 
 def _change_line(change: dict[str, object]) -> str:
     """One change for people: add mod chunky 1.4.23, change setting view-distance 10 -> 12."""
-    subject = change.get("project") or change.get("key")
+    subject = change.get("slug") or change.get("key")
     action, kind = change["action"], change["kind"]
     value = change.get("version")
     if action == "change":
@@ -712,7 +712,7 @@ def _describe(changes: list[dict[str, object]], first: bool) -> str:
         return "First deploy"
     parts = []
     for c in changes[:4]:
-        subject = c.get("project") or c.get("key") or c["kind"]
+        subject = c.get("slug") or c.get("key") or c["kind"]
         parts.append(f"{c['action']} {subject}")
     more = f" and {len(changes) - 4} more" if len(changes) > 4 else ""
     text = "; ".join(parts) + more
