@@ -1,0 +1,171 @@
+---
+name: minecraft-server-management
+description: Set up and change a Java Minecraft server on this computer with the minecraft-assistant CLI, safely. Use when someone wants to host a server for the people they play with, add or remove mods, see what a change would do, deploy it, look back at past deploys, or give players the mod pack and server address to join with.
+---
+
+# Running a Minecraft server on this computer
+
+A server is described by its **blueprint** (`servers/<id>/blueprint.yaml`
+in the worlds repository) and, when modded, its **pack** of mods beside it.
+Nothing runs until it's **deployed**: each deploy snapshots the world when the
+change could affect it, freezes a **revision**, updates the server, starts it,
+and checks it. Read
+[the server management design](../../docs/design/server-management.md) when
+you need the details.
+
+**Only use commands that exist.** Check `minecraft-assistant server --help`
+and each command's `--help`. What exists today:
+
+- Java Edition only: vanilla, Fabric or NeoForge, with mods from Modrinth.
+- One driver, `localhost`: Docker Compose on this computer.
+- **Not built yet, so never offer them:** test runs, updating a mod, rollback
+  to an earlier revision, moving or retiring a server, other drivers. If the
+  person needs one, say it isn't available yet and help by hand.
+
+Starting, stopping and reading logs are done with `docker compose`, not this
+CLI (see [Running the server by hand](#running-the-server-by-hand)).
+
+## How to work
+
+- **Clarify intent first.** If a request is ambiguous, restate it in full,
+  proper terms ("add the Create mod to family-survival, for everyone, and
+  restart it") and ask whether that's what they meant.
+- **Unset means ask.** If no setting covers a choice that matters, ask, say
+  in a line why it matters, and recommend an answer. Never choose silently.
+- **Never assume who's playing.** Say "the people you play with" or
+  "players" unless the person said otherwise.
+- **Show plans in plain words,** not files: read `server plan` and say what
+  will change.
+- **A snapshot is never a backup.** After a deploy takes one, say it protects
+  against mistakes (a bad mod, a broken change), not against losing this
+  computer or its disk. Suggest pointing `snapshots_dir` at another disk or a
+  backed-up folder (`minecraft-assistant config show` shows where it is).
+- **Don't accept the Minecraft EULA for the person.** Servers need it
+  (https://aka.ms/MinecraftEULA). Ask once; when they accept, add
+  `minecraft_eula: accepted` to their settings file
+  ([install guide: Save your settings](../../docs/install.md#save-your-settings)).
+
+## Setting up a server
+
+1. **Edition.** Explain before asking: only Java Edition has mods; it runs on
+   computers and is easy to host yourself. Bedrock runs on almost everything
+   else and is most simply hosted with Minecraft Realms. Recommend Java when
+   all else is equal. Bedrock servers aren't supported.
+2. **Situation check on this computer:** Docker is running (`docker info`),
+   there's enough free memory for the server, and the port (25565 unless
+   changed) is free. Players need to be on the same home network, or the
+   person needs to set up access from outside, which this tool doesn't do.
+3. **The world.** A server plays a world recorded in the worlds repository.
+   Record an existing Java world with `minecraft-assistant world add <path> --id <id>`.
+   A brand-new world can't be recorded by a command yet; say so.
+4. **Create the blueprint:**
+   `minecraft-assistant server create <id> --world <world-id> --minecraft <version> --memory <size>`,
+   adding `--mod-loader fabric` or `--mod-loader neoforge` for a modded
+   server. Use the world's own Minecraft version: opening a world in a newer
+   version can't be undone.
+5. **Add mods** (below), then **plan and deploy** (below). The first deploy
+   asks which driver: explain that `localhost` runs the server with Docker on
+   this computer and is the only one so far, confirm, then pass
+   `--driver localhost`. It's saved for next time.
+6. **Give players the client side** (below).
+
+## Adding and removing mods
+
+- `minecraft-assistant server add-mod <id> <project>` adds the newest release
+  for the server's exact Minecraft version and mod loader, with the mods it
+  needs. Use the Modrinth project slug (`sodium`, `create-fabric`).
+- **Side:** the default is `both`, unless Modrinth says one side isn't
+  supported. Modrinth's side data can be wrong. If the person knows a mod is
+  only for players' computers (a minimap, shaders) or only for the server,
+  pass `--side client` or `--side server`.
+- A refusal that a dependency needs updating names `--update-dependencies`.
+  Ask first: updating a mod can change what's been built with it.
+- A refusal that two mods can't be used together comes from Modrinth: say so,
+  and help choose one.
+- `minecraft-assistant server remove-mod <id> <project>` refuses while another
+  mod needs it. **Say plainly before removing:** once people have used a mod,
+  removing it deletes everything built with it, and the way back is restoring
+  the world snapshot, losing play since.
+- World-generation mods only change chunks generated from now on.
+- Nothing changes on the server until it's deployed. A client-only mod still
+  needs a deploy (which restarts the server) before `export-client` includes
+  it; say so.
+
+## Planning and deploying
+
+1. `minecraft-assistant server plan <id>` shows the changes since the
+   deployed revision, hand edits, whether a snapshot will be taken, anything
+   that blocks a deploy, and, separately, whether the server is running and
+   who is online right now. Read it to the person in plain words.
+2. **Hand edits** (someone changed the server's `compose.yaml` in Minecraft
+   Assistant's part): ask whether to keep them or overwrite them. To keep one,
+   put it in the blueprint (a setting goes under `settings:`), then plan
+   again. To overwrite, deploy with `--overwrite-hand-edits`. Recommend
+   keeping when it's unclear who made the edit or why.
+3. **Players online:** ask whether to warn them and count down, wait until
+   nobody's on, or go ahead now. To warn, send a message (see
+   [Running the server by hand](#running-the-server-by-hand)), wait, then
+   deploy with `--players-online ok`. Deploy checks again just before it
+   starts and before it stops the server, since people come and go.
+4. `minecraft-assistant server deploy <id> --description "<what changed>"`.
+   Write the description like a short commit message.
+5. **Read the result.** Every check must pass: server ready, the same world
+   loaded (or a new one created), the expected mods installed. Say what
+   wasn't checked: gameplay, and whether each mod works in game.
+6. **If it failed,** the server is left stopped and the report names the
+   snapshot. Rollback isn't built yet. Usually the fix is to undo the change
+   in the blueprint or pack and deploy again. If the world itself was harmed
+   (the world check failed), help restore the snapshot by hand: verify it with
+   `minecraft-assistant world verify <archive>`, move the damaged world aside
+   (never delete it), and unpack the snapshot in its place. Confirm each step
+   with the person.
+
+`minecraft-assistant server history <id>` lists every deploy and how it
+ended.
+
+## Giving players the client side
+
+After each deploy that changes mods, run
+`minecraft-assistant server export-client <id> --output <dir> --address <host:port>`.
+It's always made from the deployed revision, so players never get mods the
+server doesn't have.
+
+- **The address** for players on the same home network is this computer's
+  local address and the server's port (leave the port out when it's 25565).
+  Find it with `ipconfig getifaddr en0` on macOS, `hostname -I` on Linux, or
+  `ipconfig` on Windows.
+- **The `.mrpack`:** players import it into Prism Launcher, the Modrinth
+  App or ATLauncher
+  ([Prism Launcher](../../knowledge/prism-launcher.md)). Mods only the server
+  needs are skipped.
+- **`servers.dat`** lists the server in the game's multiplayer menu. Copying
+  it into an instance's game folder replaces that instance's server list, so
+  only suggest it for a new instance; otherwise players add the address by
+  hand.
+- Share the files however the person likes; this tool assumes no channel.
+- A vanilla server needs no client pack: players join with plain Minecraft
+  of the same version.
+
+## Running the server by hand
+
+The localhost driver keeps each server in the data folder:
+`~/.local/share/minecraft-assistant/servers/<id>/` (under `$XDG_DATA_HOME`
+when that's set), holding `compose.yaml`, `config/` and `data/`. The world
+itself stays where its world profile says. Show people where their world is
+when they need it.
+
+```bash
+cd ~/.local/share/minecraft-assistant/servers/family-survival
+docker compose ps                                    # running?
+docker compose logs --tail 100 minecraft             # recent log
+docker compose exec minecraft rcon-cli list          # who's online
+docker compose exec minecraft rcon-cli "say Restarting in 5 minutes for a new mod"
+docker compose stop                                  # stop
+docker compose up --detach                           # start
+```
+
+Never edit Minecraft Assistant's part of `compose.yaml` by hand (the server
+type and version, the mods, the `server.properties` settings, and the
+`x-minecraft-assistant` block): change the blueprint and deploy. Everything
+else in that file, such as memory, restart policy or extra environment, is
+set sensibly at first and is then the person's to change.
