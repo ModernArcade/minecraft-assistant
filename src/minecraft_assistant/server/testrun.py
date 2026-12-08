@@ -262,7 +262,7 @@ def test_run(
         )
 
         # The server, on the copy, with no ports.
-        text = package.render(ctx.blueprint, ctx.folder, tid, package.Placement(driver.project, copy, package.linux_ids()))
+        text = package.render(ctx.blueprint, ctx.folder, tid, package.Placement(driver.compose_project, copy, package.linux_ids()))
         yaml = YAML()
         compose = yaml.load(text)
         service = compose["services"][package.SERVICE]

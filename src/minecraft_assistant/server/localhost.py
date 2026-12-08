@@ -47,7 +47,7 @@ class Localhost:
             if configured
             else settings_file.data_dir(env) / "servers" / server_id
         )
-        self.project = f"minecraft-{server_id}"
+        self.compose_project = f"minecraft-{server_id}"
 
     # Everything that touches Docker goes through here, so tests can replace it.
     def docker(self, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:

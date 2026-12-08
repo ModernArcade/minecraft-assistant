@@ -441,7 +441,7 @@ def deploy(
     rid = revisions.unique_revision_id(ctx.folder)
     previous = data["current_revision"]
     existing = driver.read_package()
-    placement = package.Placement(driver.project, world.resolve(), package.linux_ids())
+    placement = package.Placement(driver.compose_project, world.resolve(), package.linux_ids())
     text = (
         package.update(existing, ctx.blueprint, ctx.folder, rid) if existing
         else package.render(ctx.blueprint, ctx.folder, rid, placement)

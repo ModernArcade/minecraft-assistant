@@ -95,7 +95,7 @@ ADD_MOD_HELP = """
 Add a mod and the mods it needs to a server's pack
 
 USAGE
-  minecraft-assistant server add-mod <id> <project> [flags]
+  minecraft-assistant server add-mod <id> <mod> [flags]
 
 FLAGS
   --side <side>           both, server, or client; decided from Modrinth otherwise
@@ -109,12 +109,13 @@ EXAMPLES
   $ minecraft-assistant server add-mod family-survival chunky --side server --json
 
 NOTES
-  <project> is the mod's Modrinth name or id. The newest release for the
-  server's exact Minecraft version and mod loader is added, with every mod it
-  requires. A mod already in the pack is left as it is, and the report says
-  whether a newer one exists. A mod Modrinth lists as incompatible with one in
-  the pack is refused. Sides default to both unless Modrinth says a side
-  can't run it. The pack changes; the server doesn't until it's deployed.
+  <mod> is the mod's slug on Modrinth, such as sodium, or its id. The newest
+  release for the server's exact Minecraft version and mod loader is added,
+  with every mod it requires. A mod already in the pack is left as it is,
+  and the report says whether a newer one exists. A mod Modrinth lists as
+  incompatible with one in the pack is refused. Sides default to both unless
+  Modrinth says a side can't run it. The pack changes; the server doesn't
+  until it's deployed.
 
 EXIT CODES
   0 added or already present   2 could not run
@@ -124,7 +125,7 @@ UPDATE_MOD_HELP = """
 Update a mod in a server's pack to a newer (or chosen) release
 
 USAGE
-  minecraft-assistant server update-mod <id> <project> [flags]
+  minecraft-assistant server update-mod <id> <mod> [flags]
 
 FLAGS
   --version <version>      Use this release instead of the newest, even an older one
@@ -184,7 +185,7 @@ REMOVE_MOD_HELP = """
 Remove a mod from a server's pack
 
 USAGE
-  minecraft-assistant server remove-mod <id> <project> [flags]
+  minecraft-assistant server remove-mod <id> <mod> [flags]
 
 FLAGS
   --worlds <path>  Use this worlds repository
@@ -293,23 +294,23 @@ def create_command(
 
 @group.command("add-mod", help_page=ADD_MOD_HELP)
 @click.argument("server_id", metavar="<id>")
-@click.argument("project", metavar="<project>")
+@click.argument("mod", metavar="<mod>")
 @click.option("--side", "side", type=click.Choice(mods.SIDES), metavar="<side>")
 @click.option("--update-dependencies", "update_dependencies", is_flag=True)
 @worlds_option
 @json_option
 @click.pass_context
 def add_mod_command(
-    ctx: click.Context, server_id: str, project: str, side: str | None,
+    ctx: click.Context, server_id: str, mod: str, side: str | None,
     update_dependencies: bool, worlds_path: str | None, as_json: bool,
 ) -> None:
     folder, found = _server(ctx, worlds_path, server_id)
     packwiz = _pack(ctx, folder, found)
     try:
         with _outside_refusals():
-            result = mods.add_mod(found, packwiz, project, side, update_dependencies)
+            result = mods.add_mod(found, packwiz, mod, side, update_dependencies)
     except modrinth.ProjectNotFound as error:
-        raise Refusal("No such mod on Modrinth", [project], code=EXIT_CANNOT_RUN) from error
+        raise Refusal("No such mod on Modrinth", [mod], code=EXIT_CANNOT_RUN) from error
     except modrinth.NoCompatibleVersion as error:
         raise Refusal("No build of that mod for this server", [str(error)], code=EXIT_CANNOT_RUN) from error
     except mods.Incompatible as error:
@@ -323,7 +324,7 @@ def add_mod_command(
             "A mod already in the pack would need updating",
             [str(error), "updating a mod can change what's built with it"],
             lead_in="To update it as well, run",
-            commands=[f"{ctx.command_path} {server_id} {project} --update-dependencies"],
+            commands=[f"{ctx.command_path} {server_id} {mod} --update-dependencies"],
             code=EXIT_CANNOT_RUN,
         ) from error
     if as_json:
@@ -344,25 +345,25 @@ def add_mod_command(
 
 @group.command("update-mod", help_page=UPDATE_MOD_HELP)
 @click.argument("server_id", metavar="<id>")
-@click.argument("project", metavar="<project>")
+@click.argument("mod", metavar="<mod>")
 @click.option("--version", "version", metavar="<version>")
 @click.option("--update-dependencies", "update_dependencies", is_flag=True)
 @worlds_option
 @json_option
 @click.pass_context
 def update_mod_command(
-    ctx: click.Context, server_id: str, project: str, version: str | None,
+    ctx: click.Context, server_id: str, mod: str, version: str | None,
     update_dependencies: bool, worlds_path: str | None, as_json: bool,
 ) -> None:
     folder, found = _server(ctx, worlds_path, server_id)
     packwiz = _pack(ctx, folder, found)
     try:
         with _outside_refusals():
-            result = mods.update_mod(found, packwiz, project, version, update_dependencies)
+            result = mods.update_mod(found, packwiz, mod, version, update_dependencies)
     except (mods.ModNotInPack, modrinth.ProjectNotFound) as error:
         raise Refusal(
-            "That mod isn't in the pack", [project],
-            lead_in="To add it, run", commands=[f"minecraft-assistant server add-mod {server_id} {project}"],
+            "That mod isn't in the pack", [mod],
+            lead_in="To add it, run", commands=[f"minecraft-assistant server add-mod {server_id} {mod}"],
             code=EXIT_CANNOT_RUN,
         ) from error
     except modrinth.NoCompatibleVersion as error:
@@ -378,7 +379,7 @@ def update_mod_command(
             "A mod already in the pack would need updating",
             [str(error), "updating a mod can change what's built with it"],
             lead_in="To update it as well, run",
-            commands=[f"{ctx.command_path} {server_id} {project}" + (f" --version {version}" if version else "")
+            commands=[f"{ctx.command_path} {server_id} {mod}" + (f" --version {version}" if version else "")
                       + " --update-dependencies"],
             code=EXIT_CANNOT_RUN,
         ) from error
@@ -456,18 +457,18 @@ def upgrade_command(
 
 @group.command("remove-mod", help_page=REMOVE_MOD_HELP)
 @click.argument("server_id", metavar="<id>")
-@click.argument("project", metavar="<project>")
+@click.argument("mod", metavar="<mod>")
 @worlds_option
 @json_option
 @click.pass_context
-def remove_mod_command(ctx: click.Context, server_id: str, project: str, worlds_path: str | None, as_json: bool) -> None:
+def remove_mod_command(ctx: click.Context, server_id: str, mod: str, worlds_path: str | None, as_json: bool) -> None:
     folder, found = _server(ctx, worlds_path, server_id)
     packwiz = _pack(ctx, folder, found)
     try:
         with _outside_refusals():
-            result = mods.remove_mod(found, packwiz, project)
+            result = mods.remove_mod(found, packwiz, mod)
     except (mods.ModNotInPack, modrinth.ProjectNotFound) as error:
-        raise Refusal("That mod isn't in the pack", [project], code=EXIT_CANNOT_RUN) from error
+        raise Refusal("That mod isn't in the pack", [mod], code=EXIT_CANNOT_RUN) from error
     except mods.StillNeeded as error:
         if as_json:
             emit_json({"server": found.id, "mods": [error.entry]})

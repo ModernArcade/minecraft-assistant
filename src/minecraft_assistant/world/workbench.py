@@ -159,7 +159,7 @@ def start_payload(session: Session, minecraft_version: str, player: str, schemat
         "op": player,
         "schematics": str(schematics),
         "server": {"image": image, "image_digest": digest},
-        "mods": [{"project": m.project, "version": m.version, "version_id": m.version_id} for m in mods],
+        "mods": [{"key": m.project, "version": m.version, "version_id": m.version_id} for m in mods],
     }
 
 

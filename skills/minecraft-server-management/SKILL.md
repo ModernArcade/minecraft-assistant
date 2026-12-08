@@ -75,14 +75,14 @@ CLI (see [Running the server by hand](#running-the-server-by-hand)).
 
 ## Adding and removing mods
 
-- `minecraft-assistant server add-mod <id> <project>` adds the newest release
+- `minecraft-assistant server add-mod <id> <mod>` adds the newest release
   for the server's exact Minecraft version and mod loader, with the mods it
   needs. Use the Modrinth project slug (`sodium`, `create-fabric`).
 - **Side:** the default is `both`, unless Modrinth says one side isn't
   supported. Modrinth's side data can be wrong. If the person knows a mod is
   only for players' computers (a minimap, shaders) or only for the server,
   pass `--side client` or `--side server`.
-- **Updating:** `minecraft-assistant server update-mod <id> <project>` moves a
+- **Updating:** `minecraft-assistant server update-mod <id> <mod>` moves a
   mod to its newest release for the server, keeping its side;
   `--version <version>` picks an exact one, even an older one when the
   newest misbehaves. `add-mod` reports when a newer release exists. Say
@@ -93,7 +93,7 @@ CLI (see [Running the server by hand](#running-the-server-by-hand)).
   Ask first: updating a mod can change what's been built with it.
 - A refusal that two mods can't be used together comes from Modrinth: say so,
   and help choose one.
-- `minecraft-assistant server remove-mod <id> <project>` refuses while another
+- `minecraft-assistant server remove-mod <id> <mod>` refuses while another
   mod needs it. **Say plainly before removing:** once people have used a mod,
   removing it deletes everything built with it, and the way back is restoring
   the world snapshot, losing play since.

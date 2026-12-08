@@ -134,7 +134,7 @@ def test_start_copies_the_world_and_reports_the_session(
     assert list(payload) == ["session", "world", "address", "minecraft_version", "op", "schematics", "server", "mods"]
     assert payload["address"] == "localhost:25571" and payload["op"] == "you"
     assert payload["schematics"] == str((repo / "structures").resolve())
-    assert payload["mods"][1] == {"project": "worldedit", "version": "7.3.8", "version_id": "WTAFvuRx"}
+    assert payload["mods"][1] == {"key": "worldedit", "version": "7.3.8", "version_id": "WTAFvuRx"}
     assert snapshot.fingerprint_folder(tmp_path / "work") == snapshot.fingerprint_folder(world)
     assert (repo / "structures").is_dir()
 

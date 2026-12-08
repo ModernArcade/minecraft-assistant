@@ -37,7 +37,7 @@ LANE_KEYS = (
 class Placement:
     """Where the driver puts things, decided outside the blueprint."""
 
-    project: str
+    compose_project: str
     world: Path
     uid_gid: tuple[int, int] | None = None
 
@@ -136,7 +136,7 @@ def render(blueprint: Blueprint, folder: Path, revision: str, placement: Placeme
     service["restart"] = "unless-stopped"
     service["stop_grace_period"] = "90s"
     service[BLOCK] = _block(blueprint, revision)
-    document = CommentedMap(name=placement.project)
+    document = CommentedMap(name=placement.compose_project)
     document["services"] = CommentedMap({SERVICE: service})
     out = io.StringIO()
     _yaml().dump(document, out)

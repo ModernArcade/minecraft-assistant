@@ -1286,8 +1286,8 @@ server, including the workbench, sets it.
   "schematics": "/Users/you/minecraft-worlds/structures",
   "server": { "image": "itzg/minecraft-server:2026.11.1-java21", "image_digest": "sha256:…" },
   "mods": [
-    { "project": "fabric-api", "version": "0.116.18+1.21.1", "version_id": "…" },
-    { "project": "worldedit", "version": "7.3.8", "version_id": "WTAFvuRx" }
+    { "key": "fabric-api", "version": "0.116.18+1.21.1", "version_id": "…" },
+    { "key": "worldedit", "version": "7.3.8", "version_id": "WTAFvuRx" }
   ]
 }
 
