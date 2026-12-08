@@ -831,3 +831,44 @@ def test_resume_repeats_a_step_a_crash_interrupted(setup: Path, tmp_path: Path, 
     assert done.passed, done.report
     assert [s["step"] for s in done.report["steps"]] == ["snapshot", "stop", "deploy_package", "start", "check"]
     assert "snapshot" in done.report, "the snapshot taken before the crash is kept"
+
+
+def compose_of(tmp_path: Path) -> str:
+    return (tmp_path / "data" / "minecraft-assistant" / "servers" / "family-survival" / "compose.yaml").read_text()
+
+
+def test_a_setting_leaving_the_blueprint_goes_back_to_its_default(setup: Path, tmp_path: Path) -> None:
+    first, _ = two_deploys(setup, tmp_path)  # the second deploy added view-distance: 12
+    blueprint = setup / "servers" / "family-survival" / "blueprint.yaml"
+    blueprint.write_text(blueprint.read_text().replace("settings:\n  view-distance: 12\n", "settings:\n  some-mod-option: 3\n"))
+    data = deploy.plan(context(setup)).data
+    assert [m["text"] for m in data["messages"]] == [
+        "view-distance leaves the blueprint, so it goes back to Minecraft's default (10), not necessarily to what it was before",
+    ]
+    assert deploy.deploy(context(setup), "Drop view-distance").passed
+    assert "view-distance=10" in compose_of(tmp_path) and "some-mod-option=3" in compose_of(tmp_path)
+    blueprint.write_text(blueprint.read_text().replace("settings:\n  some-mod-option: 3\n", ""))
+    data = deploy.plan(context(setup)).data
+    assert data["drift"] == [], "a setting at its default isn't a hand edit"
+    assert [m["text"] for m in data["messages"]] == [
+        "some-mod-option leaves the blueprint but its default isn't known, so it stays as it is on the server",
+    ]
+    assert deploy.deploy(context(setup), "Drop some-mod-option").passed
+    assert "some-mod-option" not in compose_of(tmp_path) and "view-distance" not in compose_of(tmp_path)
+    assert deploy.plan(context(setup)).data["drift"] == []
+
+
+def test_a_rollback_resets_settings_the_earlier_revision_didnt_have(setup: Path, tmp_path: Path) -> None:
+    first, _ = two_deploys(setup, tmp_path)
+    assert deploy.rollback(context(setup), first, "keep").passed
+    assert "view-distance=10" in compose_of(tmp_path)
+
+
+def test_the_defaults_come_from_a_fresh_server() -> None:
+    from minecraft_assistant.server import package
+    from minecraft_assistant.server.blueprint import REFUSED_SETTINGS
+
+    defaults = package.property_defaults()
+    assert len(defaults) == 55 and all(isinstance(v, str) for v in defaults.values())
+    assert (defaults["view-distance"], defaults["motd"], defaults["level-seed"]) == ("10", "A Minecraft Server", "")
+    assert not set(defaults) & set(REFUSED_SETTINGS), "the refused settings are never sent"

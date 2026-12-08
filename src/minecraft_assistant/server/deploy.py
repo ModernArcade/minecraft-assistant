@@ -252,7 +252,10 @@ def drift(
             continue
         if key == "CUSTOM_SERVER_PROPERTIES":
             pe, pf = _properties(e), _properties(f)
+            defaults = package.property_defaults()
             for name in sorted(set(pe) | set(pf)):
+                if name not in pe and pf.get(name) == defaults.get(name):
+                    continue  # a setting reset to its default when it left the blueprint
                 if pe.get(name) != pf.get(name):
                     entries.append({"kind": "setting", "key": name, "expected": pe.get(name), "found": pf.get(name)})
         elif key == "MODRINTH_PROJECTS":
@@ -329,6 +332,13 @@ def plan(ctx: Context, overwrite_hand_edits: bool = False, redeploy: bool = Fals
     snapshot_choice = "client_only" if client_only else "new_world" if new_world else "take"
     messages = [message("warning", "the manual driver can't see the server's files, so hand edits there "
                         "aren't checked, nor who is online: make sure nobody is playing")] if isinstance(ctx.driver, Manual) else []
+    defaults = package.property_defaults()
+    for c in found_changes:
+        if c["kind"] == "setting" and c["action"] == "remove":
+            messages.append(message("warning", (
+                f"{c['key']} leaves the blueprint, so it goes back to Minecraft's default ({defaults[c['key']] or 'empty'}), "
+                "not necessarily to what it was before" if c["key"] in defaults else
+                f"{c['key']} leaves the blueprint but its default isn't known, so it stays as it is on the server")))
     messages += [
         message("warning", f"{c['key']} has no effect: the world already exists and keeps its own "
                 + ("seed" if c["key"] == "level-seed" else "world generation"))
@@ -397,6 +407,13 @@ def _matching_test_run(ctx: Context) -> dict[str, str] | None:
     from minecraft_assistant.server.testrun import latest_matching  # testrun builds on this module
 
     return latest_matching(ctx.folder, revisions.fingerprint(ctx.folder, ctx.blueprint))
+
+
+def _reset(found_changes: list[dict[str, Any]]) -> dict[str, str]:
+    """Settings leaving the blueprint, at Minecraft's defaults, to send once."""
+    defaults = package.property_defaults()
+    removed = [c["key"] for c in found_changes if c["kind"] == "setting" and c["action"] == "remove"]
+    return {key: defaults[key] for key in removed if key in defaults}
 
 
 class Blocked(Exception):
@@ -607,9 +624,10 @@ def deploy(
     rid = revisions.unique_revision_id(ctx.folder)
     previous = data["current_revision"]
     existing = driver.read_package()
+    reset = _reset(data["changes"])
     text = (
-        package.update(existing, ctx.blueprint, ctx.folder, rid) if existing
-        else package.render(ctx.blueprint, ctx.folder, rid, driver.placement())
+        package.update(existing, ctx.blueprint, ctx.folder, rid, reset) if existing
+        else package.render(ctx.blueprint, ctx.folder, rid, driver.placement(), reset)
     )
     if data["snapshot"] == "client_only" and not data["drift"] and existing and previous and world_from is None:
         return _client_only(ctx, driver, rid, previous, description, text, contents_from, data)

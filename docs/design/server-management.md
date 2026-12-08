@@ -235,6 +235,15 @@ Beside it: `config/`, for mod config files, and the pack folder.
 **Rules:**
 
 - Unknown fields get a warning.
+- **A setting that leaves the blueprint goes back to Minecraft's default**
+  (signed off 2026-12-08). The server image writes only the settings it's
+  given, so a setting simply left out keeps its old value. When a deploy or a
+  rollback removes one, the package sends it once more at its default, from
+  `data/server-properties-defaults.yaml` (taken from a fresh vanilla 1.21.1
+  server). That isn't necessarily what it was before the blueprint set it,
+  and the plan says so; a setting whose default isn't known is left as it is
+  on the server, and the plan says that too. A setting at its default is
+  never reported as a hand edit.
 - Six settings are refused, with a message saying where each belongs:
   `server-port`, `query.port` and `rcon.port` (ports go in `expects.ports`;
   exposing them is the infrastructure tool's lane), `rcon.password` and

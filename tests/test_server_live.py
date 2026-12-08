@@ -74,6 +74,10 @@ def test_live_deploy_on_this_computer(make_worlds_repo: Callable[..., Path], tmp
         assert "snapshot" in second.report
         assert [c["result"] for c in second.report["checks"]] == ["passed", "passed", "passed"]
         assert "view-distance=12" in (server / "data" / "server.properties").read_text()
+        blueprint_file.write_text(blueprint_file.read_text().replace("settings:\n  view-distance: 12\n", ""))
+        third = deploy.deploy(context(), "Drop view-distance")
+        assert third.passed, third.report
+        assert "view-distance=10" in (server / "data" / "server.properties").read_text(), "back to Minecraft's default"
         assert deploy.plan(context()).data["blocked"][0].startswith("nothing to deploy")
 
         from minecraft_assistant.server import testrun

@@ -8,10 +8,12 @@ owner (ADR-0016); see docs/design/server-management.md.
 
 from __future__ import annotations
 
+import functools
 import io
 import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
+from importlib import resources
 from pathlib import Path, PurePath
 from typing import Any
 
@@ -71,8 +73,17 @@ def _setting(value: str | int | float | bool) -> str:
     return str(value).lower() if isinstance(value, bool) else str(value)
 
 
-def lane_environment(blueprint: Blueprint, folder: Path) -> dict[str, str]:
-    """The environment values Minecraft Assistant owns, from the blueprint and pack."""
+@functools.cache
+def property_defaults() -> dict[str, str]:
+    """Minecraft's defaults for server.properties (data/server-properties-defaults.yaml)."""
+    text = resources.files("minecraft_assistant").joinpath("data/server-properties-defaults.yaml").read_text(encoding="utf-8")
+    return {str(k): str(v) for k, v in (YAML(typ="safe").load(text)["properties"] or {}).items()}
+
+
+def lane_environment(blueprint: Blueprint, folder: Path, reset: Mapping[str, str] | None = None) -> dict[str, str]:
+    """The environment values Minecraft Assistant owns, from the blueprint and pack. ``reset`` sends
+    settings that just left the blueprint once more, at their defaults: the server image only writes
+    the settings it's given, so a setting simply left out would keep its old value."""
     loader = blueprint.minecraft.mod_loader
     env: dict[str, str] = {
         "EULA": "TRUE",
@@ -89,8 +100,10 @@ def lane_environment(blueprint: Blueprint, folder: Path) -> dict[str, str]:
             env["MODS"] = "\n".join(urls)
         env["MODRINTH_DOWNLOAD_DEPENDENCIES"] = "none"
         env["REMOVE_OLD_MODS"] = "TRUE"
-    if blueprint.settings:
-        env["CUSTOM_SERVER_PROPERTIES"] = "\n".join(f"{k}={_setting(v)}" for k, v in blueprint.settings.items())
+    lines = [f"{k}={_setting(v)}" for k, v in blueprint.settings.items()]
+    lines += [f"{k}={v}" for k, v in (reset or {}).items() if k not in blueprint.settings]
+    if lines:
+        env["CUSTOM_SERVER_PROPERTIES"] = "\n".join(lines)
     return env
 
 
@@ -123,9 +136,11 @@ def _scalar(value: str, key: str = "") -> str:
     return value
 
 
-def render(blueprint: Blueprint, folder: Path, revision: str, placement: Placement) -> str:
+def render(
+    blueprint: Blueprint, folder: Path, revision: str, placement: Placement, reset: Mapping[str, str] | None = None,
+) -> str:
     """A complete, new server package."""
-    env = CommentedMap((k, _scalar(v, k)) for k, v in lane_environment(blueprint, folder).items())
+    env = CommentedMap((k, _scalar(v, k)) for k, v in lane_environment(blueprint, folder, reset).items())
     memory = blueprint.recommends.memory if blueprint.recommends and blueprint.recommends.memory else None
     env["MEMORY"] = memory or blueprint.expects.memory
     if placement.uid is not None and placement.gid is not None:
@@ -160,13 +175,15 @@ def our_service(document: Mapping[str, Any]) -> tuple[str, Any]:
     raise NotOurPackage("no service carries an x-minecraft-assistant block")
 
 
-def update(text: str, blueprint: Blueprint, folder: Path, revision: str) -> str:
+def update(
+    text: str, blueprint: Blueprint, folder: Path, revision: str, reset: Mapping[str, str] | None = None,
+) -> str:
     """Change only Minecraft Assistant's lane of an existing package, in place."""
     yaml = _yaml()
     document = yaml.load(text)
     _, service = our_service(document)
     env = service.setdefault("environment", CommentedMap())
-    wanted = lane_environment(blueprint, folder)
+    wanted = lane_environment(blueprint, folder, reset)
     for key in LANE_KEYS:
         if key in wanted:
             env[key] = _scalar(wanted[key], key)
