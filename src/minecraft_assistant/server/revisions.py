@@ -16,7 +16,7 @@ import os
 import shutil
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -36,6 +36,17 @@ REVISIONS_KEPT = 10
 
 def revision_id(now: datetime | None = None) -> str:
     return (now or datetime.now(UTC)).strftime("%Y%m%dT%H%M%SZ")
+
+
+def unique_revision_id(folder: Path, now: datetime | None = None) -> str:
+    """A timestamp id no revision or history event uses yet; the next free second."""
+    moment = now or datetime.now(UTC)
+    taken = {e["revision"] for e in read(folder).events} | (
+        {p.name for p in (folder / REVISIONS).iterdir()} if (folder / REVISIONS).is_dir() else set()
+    )
+    while (rid := revision_id(moment)) in taken:
+        moment += timedelta(seconds=1)
+    return rid
 
 
 def timestamp(now: datetime | None = None) -> str:
@@ -79,7 +90,9 @@ def write_revision(folder: Path, blueprint: Blueprint, rid: str, revision: Revis
     if (folder / "config").is_dir():
         shutil.copytree(folder / "config", contents / "config")
     out = io.StringIO()
-    YAML().dump(revision.to_yaml(), out)
+    yaml = YAML()
+    yaml.width = 4096
+    yaml.dump(revision.to_yaml(), out)
     (target / REVISION_FILE).write_text(out.getvalue(), encoding="utf-8")
     return target
 

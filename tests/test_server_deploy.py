@@ -1,0 +1,316 @@
+"""Planning and deploying, with a fake localhost driver that keeps real files."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+from worldgen import make_java_world
+
+from minecraft_assistant import containers, modrinth
+from minecraft_assistant import settings as settings_file
+from minecraft_assistant.cli import run
+from minecraft_assistant.cli.output import EXIT_CANNOT_RUN, EXIT_FAILED, EXIT_OK
+from minecraft_assistant.server import deploy, revisions
+from minecraft_assistant.server import localhost as localhost_module
+from minecraft_assistant.server.blueprint import find
+from minecraft_assistant.server.create import create
+from minecraft_assistant.server.localhost import DriverFailed, Localhost
+
+READY_LINE = 'Done (2.580s)! For help, type "help"'
+
+
+class FakeLocalhost(Localhost):
+    """Keeps real files; plays the server's part instead of running Docker."""
+
+    players_online: list[str] = []
+    ready = True
+    console_log: list[str] = []
+    install_mods = True
+
+    def docker(self, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+        raise AssertionError(f"docker should not run: {args}")
+
+    def running(self) -> bool:
+        return (self.folder / ".running").exists()
+
+    def console(self, service: str, command: str) -> str:
+        FakeLocalhost.console_log.append(command)
+        return ""
+
+    def players(self, service: str) -> list[str] | None:
+        return list(FakeLocalhost.players_online) if self.running() else []
+
+    def stop(self) -> None:
+        (self.folder / ".running").unlink(missing_ok=True)
+
+    def start(self) -> None:
+        self.folder.mkdir(parents=True, exist_ok=True)
+        if FakeLocalhost.ready:
+            (self.folder / ".running").touch()
+            mounted = next(
+                line.strip()[2:].rsplit(":/data/world", 1)[0]
+                for line in (self.folder / "compose.yaml").read_text().splitlines()
+                if line.strip().endswith(":/data/world")
+            )
+            if not (Path(mounted) / "level.dat").exists():
+                make_java_world(Path(mounted), name="New World", seed=99)
+        if FakeLocalhost.install_mods:
+            mods = self.mods_folder()
+            mods.mkdir(parents=True, exist_ok=True)
+            for jar in FakeLocalhost.jars:
+                (mods / jar).write_text("jar")
+
+    jars: list[str] = []
+
+    hangs = False
+
+    def logs(self, service: str, since: str) -> str:
+        if FakeLocalhost.hangs:
+            return "Preparing spawn area: 0%\n"
+        return f"[Server thread/INFO]: {READY_LINE}\n" if FakeLocalhost.ready else "crashed\n"
+
+
+@pytest.fixture(autouse=True)
+def fakes(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(deploy, "Localhost", FakeLocalhost)
+    monkeypatch.setattr(localhost_module, "this_machine", lambda: "family-pc")
+    monkeypatch.setattr(deploy, "this_machine", lambda: "family-pc")
+    monkeypatch.setattr(deploy.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, "", ""))
+    monkeypatch.setattr(containers, "image_digest", lambda image: "sha256:abc")
+    monkeypatch.setattr(modrinth, "get", lambda path, params=None: [])
+    FakeLocalhost.players_online, FakeLocalhost.ready, FakeLocalhost.install_mods = [], True, True
+    FakeLocalhost.console_log, FakeLocalhost.jars, FakeLocalhost.hangs = [], [], False
+
+
+@pytest.fixture
+def setup(make_worlds_repo: Callable[..., Path], tmp_path: Path) -> Path:
+    repo = make_worlds_repo()
+    world = repo / "worlds" / "family-survival"
+    world.mkdir(parents=True)
+    (world / "world.yaml").write_text("schema_version: 1\nid: family-survival\nedition: java\nlocation: family-survival\n")
+    (tmp_path / "storage").mkdir()
+    (tmp_path / "no-config.yaml").write_text(f"minecraft_eula: accepted\nstorage: {tmp_path / 'storage'}\n")
+    create(repo, "family-survival", "family-survival", "1.21.1", "3G")
+    return repo
+
+
+def context(repo: Path, driver: str | None = "localhost") -> deploy.Context:
+    folder, blueprint = find(repo, "family-survival")
+    return deploy.context(repo, folder, blueprint, driver, settings_file.load(), os.environ)
+
+
+def world(tmp_path: Path) -> Path:
+    return tmp_path / "storage" / "family-survival"
+
+
+def events(repo: Path) -> list[tuple[str, str]]:
+    history = revisions.read(repo / "servers" / "family-survival")
+    return [(e["event"], e.get("step", "")) for e in history.events]
+
+
+def test_plan_for_a_first_deploy(setup: Path) -> None:
+    data = deploy.plan(context(setup)).data
+    assert data["current_revision"] is None and data["driver"] == "localhost"
+    assert (data["running"], data["players_online"]) == (False, [])
+    assert {(c["kind"], c["action"]) for c in data["changes"]} == {("minecraft", "add"), ("memory", "add")}
+    assert data["snapshot"] == "new_world" and data["blocked"] == [] and data["touches_world"] is True
+
+
+@pytest.mark.parametrize(
+    ("config", "driver", "reason"),
+    [
+        ("storage: {storage}\n", "localhost", "the Minecraft EULA isn't accepted: set minecraft_eula: accepted in the settings file"),
+        ("minecraft_eula: accepted\n", "localhost", "no storage folder is set, so the world's files can't be found"),
+        ("minecraft_eula: accepted\nstorage: {storage}\n", None, "no driver chosen: deploy with --driver localhost"),
+    ],
+)
+def test_plan_says_what_blocks_a_deploy(setup: Path, tmp_path: Path, config: str, driver: str | None, reason: str) -> None:
+    (tmp_path / "no-config.yaml").write_text(config.format(storage=tmp_path / "storage"))
+    assert deploy.plan(context(setup, driver)).data["blocked"] == [reason]
+
+
+def test_a_server_saved_for_another_computer_is_blocked(setup: Path) -> None:
+    folder = setup / "servers" / "family-survival"
+    (folder / "instance.yaml").write_text("schema_version: 1\ndriver: localhost\ndriver_settings:\n  machine: attic-pc\n")
+    assert deploy.plan(context(setup, None)).data["blocked"] == [
+        "this server runs on attic-pc, not on this computer (family-pc)"
+    ]
+
+
+def test_a_first_deploy(setup: Path, tmp_path: Path) -> None:
+    done = deploy.deploy(context(setup), "First deploy")
+    report = done.report
+    assert done.passed and report["result"] == "passed"
+    assert (report["format"], report["kind"], report["previous"]) == (1, "server-deploy", None)
+    assert report["snapshot_skipped"] == "new_world"
+    assert [s["step"] for s in report["steps"]] == ["snapshot", "stop", "deploy_package", "start", "check"]
+    assert [(c["id"], c["name"], c["result"]) for c in report["checks"]] == [
+        ("server-ready", "server ready", "passed"),
+        ("world-loaded", "new world was created", "passed"),
+        ("mods-loaded", "expected mods loaded", "passed"),
+    ]
+    assert events(setup) == [
+        ("deploying", ""), ("step", "snapshot"), ("step", "stop"), ("step", "deploy_package"),
+        ("step", "start"), ("step", "check"), ("deployed", ""),
+    ]
+    folder = setup / "servers" / "family-survival"
+    assert (folder / "instance.yaml").read_text() == (
+        "schema_version: 1\ndriver: localhost\ndriver_settings:\n  machine: family-pc\n"
+    )
+    revision = revisions.read_revision(folder, report["revision"])
+    assert revision["snapshot_skipped"] == "new_world" and revision["lock"]["image_digest"] == "sha256:abc"
+    assert "servers/*/history.jsonl merge=union" in (setup / ".gitattributes").read_text()
+
+
+def deployed_with_world(setup: Path, tmp_path: Path) -> None:
+    deploy.deploy(context(setup), "First deploy")
+    make_java_world(world(tmp_path), seed=1234)
+    blueprint = setup / "servers" / "family-survival" / "blueprint.yaml"
+    blueprint.write_text(blueprint.read_text() + "settings:\n  view-distance: 12\n")
+
+
+def test_a_change_to_a_running_server_snapshots_with_saving_paused(setup: Path, tmp_path: Path) -> None:
+    deployed_with_world(setup, tmp_path)
+    data = deploy.plan(context(setup)).data
+    assert data["changes"] == [{"kind": "setting", "action": "add", "key": "view-distance", "to": 12}]
+    assert data["snapshot"] == "take" and data["running"] is True
+    done = deploy.deploy(context(setup), "Add view-distance")
+    assert done.passed
+    assert FakeLocalhost.console_log == ["save-off", "save-all flush"]
+    archive = done.report["snapshot"]["id"]
+    assert (tmp_path / "data" / "minecraft-assistant" / "snapshots" / archive).is_file()
+    assert done.report["checks"][1] == {
+        **done.report["checks"][1], "id": "world-loaded", "name": "existing world was loaded",
+        "result": "passed", "detail": 'level "Test World", seed unchanged',
+    }
+
+
+def test_hand_edits_block_until_overwritten(setup: Path, tmp_path: Path) -> None:
+    deploy.deploy(context(setup), "First deploy")
+    compose = tmp_path / "data" / "minecraft-assistant" / "servers" / "family-survival" / "compose.yaml"
+    compose.write_text(compose.read_text().replace('TYPE: VANILLA', 'TYPE: PAPER'))
+    data = deploy.plan(context(setup)).data
+    assert data["drift"] == [{"kind": "mod_loader", "key": "TYPE", "expected": "VANILLA", "found": "PAPER"}]
+    assert data["blocked"] == [
+        "the server's package was edited by hand: put the edits in the blueprint, or deploy with --overwrite-hand-edits"
+    ]
+    with pytest.raises(deploy.Blocked):
+        deploy.deploy(context(setup), "x")
+    assert deploy.deploy(context(setup), "Overwrite", overwrite_hand_edits=True).passed
+    assert "TYPE: VANILLA" in compose.read_text()
+
+
+def test_players_online_need_a_go_ahead(setup: Path, tmp_path: Path) -> None:
+    deployed_with_world(setup, tmp_path)
+    FakeLocalhost.players_online = ["you"]
+    with pytest.raises(deploy.PlayersOnline):
+        deploy.deploy(context(setup), "Add view-distance")
+    assert deploy.deploy(context(setup), "Add view-distance", players_ok=True).passed
+
+
+def test_a_server_that_never_gets_ready_fails_and_is_left_stopped(setup: Path, tmp_path: Path) -> None:
+    deployed_with_world(setup, tmp_path)
+    FakeLocalhost.ready = False
+    done = deploy.deploy(context(setup), "Add view-distance", timeout=0, sleep=lambda _: None)
+    assert not done.passed and done.report["result"] == "failed"
+    assert done.report["steps"][-1] == {
+        "step": "check", "outcome": "failed", "kind": "failed",
+        "message": "server ready: the server stopped before it was ready",
+    }
+    assert "snapshot" in done.report
+    assert events(setup)[-1] == ("failed", "check")
+    assert revisions.read(setup / "servers" / "family-survival").current() != done.report["revision"]
+
+
+def test_missing_mods_fail_the_check(setup: Path, tmp_path: Path) -> None:
+    folder, blueprint = find(setup, "family-survival")
+    (folder / "pack" / "mods").mkdir(parents=True)
+    (folder / "pack" / "pack.toml").write_text("")
+    (folder / "pack" / "mods" / "chunky.pw.toml").write_text(
+        'name = "Chunky"\nfilename = "Chunky-1.4.23.jar"\nside = "server"\n\n[download]\nurl = "https://e.com/c.jar"\n\n'
+        '[update]\n[update.modrinth]\nmod-id = "CH"\nversion = "ch1"\n'
+    )
+    text = (folder / "blueprint.yaml").read_text().replace(
+        '  version: "1.21.1"\n', '  version: "1.21.1"\n  mod_loader:\n    type: fabric\n    version: "0.16.14"\n'
+    ) + "pack: pack/\n"
+    (folder / "blueprint.yaml").write_text(text)
+    FakeLocalhost.install_mods = False
+    done = deploy.deploy(context(setup), "First deploy")
+    assert not done.passed
+    assert done.report["checks"][2]["detail"] == "1 of 1 mods missing: Chunky-1.4.23.jar"
+    FakeLocalhost.install_mods, FakeLocalhost.jars = True, ["Chunky-1.4.23.jar"]
+    assert deploy.deploy(context(setup), "Again").report["checks"][2]["detail"] == "1 of 1 mods installed; the server started"
+
+
+def test_an_interrupted_deploy_is_closed_by_the_next(setup: Path) -> None:
+    folder = setup / "servers" / "family-survival"
+    revisions.append(folder, "deploying", "20261201T000000Z", description="Lost")
+    revisions.append(folder, "step", "20261201T000000Z", step="start")
+    deploy.deploy(context(setup), "First deploy")
+    history = revisions.read(folder)
+    closing = next(e for e in history.events if e["event"] == "failed")
+    assert closing["revision"] == "20261201T000000Z" and closing["step"] == "start"
+    assert closing["message"] == "interrupted at the start step; a new deploy replaced it"
+    assert history.interrupted() is None
+
+
+def test_nothing_to_deploy(setup: Path) -> None:
+    rid = deploy.deploy(context(setup), "First deploy").report["revision"]
+    assert deploy.plan(context(setup)).data["blocked"] == [f"nothing to deploy: the server already runs revision {rid}"]
+
+
+def invoke(capsys: pytest.CaptureFixture[str], *args: str) -> tuple[int, str, str]:
+    code = run(list(args))
+    out, err = capsys.readouterr()
+    return code, out, err
+
+
+def test_cli_plan(capsys: pytest.CaptureFixture[str], setup: Path) -> None:
+    code, out, err = invoke(capsys, "server", "plan", "family-survival", "--driver", "localhost", "--worlds", str(setup))
+    assert (code, out) == (EXIT_OK, "")
+    assert err.splitlines() == [
+        "Ready to deploy",
+        "  current revision  none: never deployed",
+        "  driver            localhost",
+        "  running           no",
+        "  players online    none",
+        "  snapshot          not needed: the world doesn't exist yet",
+        "  add minecraft 1.21.1",
+        "  add memory 3G",
+    ]
+
+
+def test_cli_deploy_refuses_while_blocked(capsys: pytest.CaptureFixture[str], setup: Path) -> None:
+    code, out, err = invoke(capsys, "server", "deploy", "family-survival", "--worlds", str(setup))
+    assert (code, out) == (EXIT_CANNOT_RUN, "")
+    assert err.splitlines() == ["Can't deploy yet", "  no driver chosen: deploy with --driver localhost"]
+
+
+def test_cli_deploy_json_and_failure(capsys: pytest.CaptureFixture[str], setup: Path, tmp_path: Path) -> None:
+    code, out, err = invoke(capsys, "server", "deploy", "family-survival", "--driver", "localhost", "--worlds", str(setup), "--json")
+    assert (code, err) == (EXIT_OK, "")
+    assert json.loads(out)["result"] == "passed"
+    make_java_world(world(tmp_path), seed=1234)
+    blueprint = setup / "servers" / "family-survival" / "blueprint.yaml"
+    blueprint.write_text(blueprint.read_text() + "settings:\n  view-distance: 12\n")
+    FakeLocalhost.ready = False
+    code, out, err = invoke(capsys, "server", "deploy", "family-survival", "--worlds", str(setup), "--timeout", "30")
+    assert (code, out) == (EXIT_FAILED, "")
+    lines = err.splitlines()
+    assert lines[0] == "Deploy failed"
+    assert lines[-1].startswith("  The server is stopped. Restore the world from snapshot family-survival-")
+
+
+def test_a_hung_server_is_stopped(setup: Path, tmp_path: Path) -> None:
+    deployed_with_world(setup, tmp_path)
+    FakeLocalhost.hangs = True
+    done = deploy.deploy(context(setup), "Add view-distance", timeout=0, sleep=lambda _: None)
+    assert not done.passed
+    assert done.report["steps"][-1]["message"] == "server ready: not ready after 0 seconds"
+    assert not (tmp_path / "data" / "minecraft-assistant" / "servers" / "family-survival" / ".running").exists()

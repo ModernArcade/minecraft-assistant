@@ -174,3 +174,12 @@ def test_history_files_are_union_merged(tmp_path: Path) -> None:
     assert revisions.ensure_union_merge(tmp_path) is True
     assert revisions.ensure_union_merge(tmp_path) is False
     assert (tmp_path / ".gitattributes").read_text() == "*.schem binary\nservers/*/history.jsonl merge=union\n"
+
+
+def test_revision_ids_stay_unique_within_a_second(tmp_path: Path) -> None:
+    from datetime import UTC, datetime
+
+    moment = datetime(2026, 12, 7, 12, 0, 0, tzinfo=UTC)
+    (tmp_path / "revisions" / "20261207T120000Z").mkdir(parents=True)
+    revisions.append(tmp_path, "deploying", "20261207T120001Z")
+    assert revisions.unique_revision_id(tmp_path, moment) == "20261207T120002Z"

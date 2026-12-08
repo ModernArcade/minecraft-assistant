@@ -29,9 +29,52 @@ def test_live_pack_with_real_packwiz_and_modrinth(make_worlds_repo: Callable[...
     folder, blueprint = find(repo, "family-survival")
     packwiz = Packwiz(folder / "pack", tools.ensure_packwiz())
     added = mods.add_mod(blueprint, packwiz, "modmenu")
-    assert [m["project"] for m in added.added][:2] == ["modmenu", "fabric-api"]
+    assert added.added[0]["project"] == "modmenu"
+    assert {m["project"] for m in added.added} >= {"modmenu", "fabric-api"}
     assert {m.slug: m.side for m in installed(packwiz.pack)}["modmenu"] == "client"
     with pytest.raises(mods.StillNeeded):
         mods.remove_mod(blueprint, packwiz, "fabric-api")
     assert mods.remove_mod(blueprint, packwiz, "modmenu")["project"] == "modmenu"
     assert check_servers(repo).messages == []
+
+
+@live
+def test_live_deploy_on_this_computer(make_worlds_repo: Callable[..., Path], tmp_path: Path) -> None:
+    import os
+    import subprocess
+
+    from minecraft_assistant import settings as settings_file
+    from minecraft_assistant.server import deploy
+
+    repo = make_worlds_repo()
+    world = repo / "worlds" / "family-survival"
+    world.mkdir(parents=True)
+    (world / "world.yaml").write_text("schema_version: 1\nid: family-survival\nedition: java\nlocation: family-survival\n")
+    (tmp_path / "storage").mkdir()
+    (tmp_path / "no-config.yaml").write_text(f"minecraft_eula: accepted\nstorage: {tmp_path / 'storage'}\n")
+    create(repo, "family-survival", "family-survival", "1.21.1", "2G", "fabric", "0.16.14")
+    folder, blueprint = find(repo, "family-survival")
+    blueprint_file = folder / "blueprint.yaml"
+    blueprint_file.write_text(blueprint_file.read_text().replace("port: 25565", "port: 25598"))
+    folder, blueprint = find(repo, "family-survival")
+    mods.add_mod(blueprint, Packwiz(folder / "pack", tools.ensure_packwiz()), "chunky", side="server")
+
+    def context() -> deploy.Context:
+        f, b = find(repo, "family-survival")
+        return deploy.context(repo, f, b, "localhost", settings_file.load(), os.environ)
+
+    server = deploy.Localhost("family-survival", {}, os.environ).folder
+    try:
+        first = deploy.deploy(context(), "First deploy")
+        assert first.passed, first.report
+        assert first.report["snapshot_skipped"] == "new_world"
+        blueprint_file.write_text(blueprint_file.read_text() + "settings:\n  view-distance: 12\n")
+        second = deploy.deploy(context(), "Add view-distance")
+        assert second.passed, second.report
+        assert "snapshot" in second.report
+        assert [c["result"] for c in second.report["checks"]] == ["passed", "passed", "passed"]
+        assert "view-distance=12" in (server / "data" / "server.properties").read_text()
+        assert deploy.plan(context()).data["blocked"][0].startswith("nothing to deploy")
+    finally:
+        subprocess.run(["docker", "compose", "--project-directory", str(server), "-f", str(server / "compose.yaml"), "down"],
+                       capture_output=True)

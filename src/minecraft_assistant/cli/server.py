@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -9,10 +10,10 @@ from pathlib import Path
 import click
 
 from minecraft_assistant import modrinth, tools
-from minecraft_assistant.cli.base import HelpGroup, json_option, worlds_option
+from minecraft_assistant.cli.base import HelpGroup, current_settings, json_option, worlds_option
 from minecraft_assistant.cli.output import EXIT_CANNOT_RUN, EXIT_FAILED, Refusal, columns, emit_json, say
 from minecraft_assistant.cli.worlds import locate_or_refuse
-from minecraft_assistant.server import blueprint, mods
+from minecraft_assistant.server import blueprint, deploy, mods
 from minecraft_assistant.server.create import InvalidServerRequest, ServerExists, create
 from minecraft_assistant.server.pack import Packwiz, PackwizFailed
 
@@ -26,6 +27,8 @@ COMMANDS
   create      Create a server's blueprint, and an empty pack for a modded server
   add-mod     Add a mod and the mods it needs to a server's pack
   remove-mod  Remove a mod from a server's pack
+  plan        Show what deploying a server would do, changing nothing
+  deploy      Deploy a server: snapshot, stop, revision, package, start, check
 
 FLAGS
   -h, --help  Show help for a command
@@ -33,6 +36,7 @@ FLAGS
 EXAMPLES
   $ minecraft-assistant server create family-survival --world family-survival --minecraft 1.21.1 --mod-loader fabric --memory 3G
   $ minecraft-assistant server add-mod family-survival modmenu
+  $ minecraft-assistant server deploy family-survival --driver localhost
 
 LEARN MORE
   Nothing runs until a server is deployed. Servers live in the worlds
@@ -271,3 +275,170 @@ def remove_mod_command(ctx: click.Context, server_id: str, project: str, worlds_
         emit_json({"server": found.id, "removed": [removed], "still_needed_by": []})
         return
     say("Mod removed", [f"removed {removed['name']} {removed['version']}", "The server changes when it's deployed."])
+
+
+PLAN_HELP = """
+Show what deploying a server would do, changing nothing
+
+USAGE
+  minecraft-assistant server plan <id> [flags]
+
+FLAGS
+  --driver <driver>  Plan for this driver when none is saved: localhost
+  --worlds <path>    Use this worlds repository
+  --json             Print the plan as JSON
+  -h, --help         Show help for this command
+
+EXAMPLES
+  $ minecraft-assistant server plan family-survival
+  $ minecraft-assistant server plan family-survival --driver localhost --json
+
+NOTES
+  Lists the changes since the deployed revision, hand edits found in the
+  running server's package, whether the world could be affected and so
+  snapshotted first, who is online, and anything that blocks a deploy.
+
+EXIT CODES
+  0 planned   2 could not run
+"""
+
+DEPLOY_HELP = """
+Deploy a server: snapshot, stop, revision, package, start, check
+
+USAGE
+  minecraft-assistant server deploy <id> [flags]
+
+FLAGS
+  --driver <driver>          Deploy with this driver, saved for next time if none is: localhost
+  --description <text>       What changed, for the history; made from the changes otherwise
+  --players-online <ok>      Go ahead while players are online: ok
+  --overwrite-hand-edits     Replace hand edits in the server's package with the blueprint
+  --timeout <seconds>        How long to wait for the server to be ready (default 600)
+  --worlds <path>            Use this worlds repository
+  --json                     Print the report as JSON
+  -h, --help                 Show help for this command
+
+EXAMPLES
+  $ minecraft-assistant server deploy family-survival --driver localhost
+  $ minecraft-assistant server deploy family-survival --description "Add Chunky" --json
+  $ minecraft-assistant server deploy family-survival --players-online ok
+
+NOTES
+  Snapshots the world first when the change could affect it, pausing saving
+  if the server is running. Each step is recorded in the history before it
+  starts. Afterwards it checks the server is ready, opened the same world,
+  and has every expected mod. A failure leaves the server stopped and names
+  the snapshot to restore. Refuses while anything blocks the deploy (see
+  server plan), or while players are online without --players-online ok.
+
+EXIT CODES
+  0 deployed   1 failed (the server is left stopped)   2 could not run
+"""
+
+
+def _context(ctx: click.Context, worlds_path: str | None, server_id: str, driver: str | None) -> deploy.Context:
+    repo = locate_or_refuse(ctx, worlds_path).path
+    folder, found = _server(ctx, worlds_path, server_id)
+    return deploy.context(repo, folder, found, driver, current_settings(), os.environ)
+
+
+def _change_line(change: dict[str, object]) -> str:
+    """One change for people: add mod chunky 1.4.23, change setting view-distance 10 -> 12."""
+    subject = change.get("project") or change.get("key")
+    action, kind = change["action"], change["kind"]
+    value = change.get("version")
+    if action == "change":
+        detail = f"{change['from']} -> {change['to']}"
+    else:
+        detail = str(value if value is not None else change.get("to" if action == "add" else "from", ""))
+    words = [str(action), str(kind)] + ([str(subject)] if subject else []) + ([detail] if detail else [])
+    return " ".join(words)
+
+
+def _describe(changes: list[dict[str, object]], first: bool) -> str:
+    if first:
+        return "First deploy"
+    parts = []
+    for c in changes[:4]:
+        subject = c.get("project") or c.get("key") or c["kind"]
+        parts.append(f"{c['action']} {subject}")
+    more = f" and {len(changes) - 4} more" if len(changes) > 4 else ""
+    text = "; ".join(parts) + more
+    return text[:1].upper() + text[1:] if text else "Redeploy"
+
+
+@group.command("plan", help_page=PLAN_HELP)
+@click.argument("server_id", metavar="<id>")
+@click.option("--driver", "driver", type=click.Choice(deploy.DRIVERS), metavar="<driver>")
+@worlds_option
+@json_option
+@click.pass_context
+def plan_command(ctx: click.Context, server_id: str, driver: str | None, worlds_path: str | None, as_json: bool) -> None:
+    context = _context(ctx, worlds_path, server_id, driver)
+    with _outside_refusals():
+        planned = deploy.plan(context).data
+    if as_json:
+        emit_json(planned)
+        return
+    lines = columns([
+        ("current revision", planned["current_revision"] or "none: never deployed"),
+        ("driver", planned["driver"] or "none chosen"),
+        ("running", {True: "yes", False: "no", None: "unknown"}[planned["running"]]),
+        ("players online", ", ".join(planned["players_online"]) if planned["players_online"] else
+         "none" if planned["players_online"] == [] else "unknown"),
+        ("snapshot", {"take": "taken first", "client_only": "not needed: only the client pack changes",
+                      "new_world": "not needed: the world doesn't exist yet"}[planned["snapshot"]]),
+    ])
+    for change in planned["changes"]:
+        lines.append(_change_line(change))
+    for entry in planned["drift"]:
+        lines.append(f"hand edit: {entry['kind']} {entry['key']}: expected {entry['expected']}, found {entry['found']}")
+    for reason in planned["blocked"]:
+        lines.append(f"blocked: {reason}")
+    say("Ready to deploy" if not planned["blocked"] else "Can't deploy yet", lines)
+
+
+@group.command("deploy", help_page=DEPLOY_HELP)
+@click.argument("server_id", metavar="<id>")
+@click.option("--driver", "driver", type=click.Choice(deploy.DRIVERS), metavar="<driver>")
+@click.option("--description", "description", metavar="<text>")
+@click.option("--players-online", "players_online", type=click.Choice(["ok"]), metavar="<ok>")
+@click.option("--overwrite-hand-edits", "overwrite", is_flag=True)
+@click.option("--timeout", "timeout", default=600, type=click.IntRange(min=30), metavar="<seconds>")
+@worlds_option
+@json_option
+@click.pass_context
+def deploy_command(
+    ctx: click.Context, server_id: str, driver: str | None, description: str | None, players_online: str | None,
+    overwrite: bool, timeout: int, worlds_path: str | None, as_json: bool,
+) -> None:
+    context = _context(ctx, worlds_path, server_id, driver)
+    with _outside_refusals():
+        planned = deploy.plan(context, overwrite).data
+    text = description or _describe(planned["changes"], planned["current_revision"] is None)
+    try:
+        with _outside_refusals():
+            done = deploy.deploy(context, text, players_online == "ok", overwrite, timeout)
+    except deploy.Blocked as error:
+        raise Refusal("Can't deploy yet", error.reasons, code=EXIT_CANNOT_RUN) from error
+    except deploy.PlayersOnline as error:
+        raise Refusal(
+            "Players are online", [", ".join(error.players)],
+            condition="Warn them, wait, or go ahead with --players-online ok.", code=EXIT_CANNOT_RUN,
+        ) from error
+    if as_json:
+        emit_json(done.report)
+    else:
+        body = done.report
+        rows = [("revision", body["revision"])]
+        rows.append(("snapshot", body["snapshot"]["id"] if "snapshot" in body else f"skipped: {body['snapshot_skipped']}"))
+        lines = columns(rows)
+        lines += [f"{s['step']}: {s['outcome']}" + (f": {s['message']}" if "message" in s else "") for s in body["steps"]]
+        lines += [f"{c['name']}: {c['result']}" + (f" ({c['detail']})" if c.get("detail") else "") for c in body["checks"]]
+        if not done.passed and "snapshot" in body:
+            lines.append(f"The server is stopped. Restore the world from snapshot {body['snapshot']['id']} if needed.")
+        elif not done.passed:
+            lines.append("The server is stopped.")
+        say("Server deployed" if done.passed else "Deploy failed", lines)
+    if not done.passed:
+        ctx.exit(EXIT_FAILED)
