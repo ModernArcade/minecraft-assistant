@@ -615,7 +615,9 @@ Blueprints and `instance.yaml` are checked by `worlds check`.
   "mods": [
     { "project": "create-fabric", "name": "Create", "action": "add", "from": null, "to": "6.0.4", "side": "both", "reason": "requested" },
     { "project": "fabric-api", "name": "Fabric API", "action": "add", "from": null, "to": "0.116.19+1.21.1", "side": "both", "reason": "required by create-fabric" },
-    { "project": "lithium", "name": "Lithium", "action": "keep", "from": "mc1.21.1-0.15.0", "to": "mc1.21.1-0.15.0", "side": "both", "reason": "already in the pack" } ] }
+    { "project": "lithium", "name": "Lithium", "action": "keep", "from": "mc1.21.1-0.15.0", "to": "mc1.21.1-0.15.0", "side": "both", "reason": "already in the pack" } ],
+  "upgradable": [
+    { "project": "lithium", "name": "Lithium", "from": "mc1.21.1-0.15.0", "to": "mc1.21.1-0.15.4" } ] }
 
 // server update-mod --json
 { "server": "family-survival",
@@ -650,7 +652,10 @@ The mod commands share one entry shape for each mod (signed off
 or `no_build`), `from` and `to` (version numbers, `null` where they don't
 apply), `side`, and `reason` (for people: `requested`, `required by <mod>`,
 `needed by <mods>` when a mod is kept because others need it, `already in
-the pack` with any newer release, `no build for <version>`). A
+the pack`, `no build for <version>`). `add-mod` also lists `upgradable`
+mods, as apt does: each mod it found already in the pack with a newer
+release for this server, as `{project, name, from, to}`; always present,
+empty when there are none. A
 `remove-mod` refused because other mods need it, and an `upgrade` stopped
 by a `no_build`, change nothing and exit 1. `upgrade`'s `mod_loader` is
 `null` on a vanilla server; `dry_run` says whether anything was written.

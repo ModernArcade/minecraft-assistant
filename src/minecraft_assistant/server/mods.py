@@ -65,6 +65,7 @@ def mod_entry(
 @dataclass
 class ModChanges:
     mods: list[Entry] = field(default_factory=list)
+    upgradable: list[dict[str, str]] = field(default_factory=list)  # {project, name, from, to}, as apt says it
 
     def of(self, *actions: str) -> list[Entry]:
         return [m for m in self.mods if m["action"] in actions]
@@ -110,15 +111,17 @@ class _Planner:
         self.present, self.update_dependencies = present, update_dependencies
         self.plan: dict[str, _Planned] = {}
         self.kept: list[Entry] = []
+        self.upgradable: list[dict[str, str]] = []
 
     def report_present(self, project: modrinth.Project, mod: InstalledMod) -> None:
         if any(p["project"] == project.slug for p in self.kept):
             return
         newest = modrinth.newest_release(project.id, self.loader, self.minecraft)
-        newer = f"; {newest.version_number} is newer" if newest.version_id != mod.version_id else ""
         version = modrinth.releases([mod.version_id]).get(mod.version_id) if mod.version_id else None
         number = version.version_number if version else mod.filename
-        self.kept.append(mod_entry(project.slug, project.title, "keep", number, number, mod.side, f"already in the pack{newer}"))
+        self.kept.append(mod_entry(project.slug, project.title, "keep", number, number, mod.side, "already in the pack"))
+        if newest.version_id != mod.version_id:
+            self.upgradable.append({"project": project.slug, "name": project.title, "from": number, "to": newest.version_number})
 
     def visit(
         self, project: modrinth.Project, reason: str, chosen_side: str | None,
@@ -195,7 +198,7 @@ def add_mod(
     _check_incompatible(planner.plan, present)
     entries = _planned_entries(planner.plan)
     _apply(planner.plan, packwiz)
-    return ModChanges(entries + planner.kept)
+    return ModChanges(entries + planner.kept, planner.upgradable)
 
 
 def _find_release(project: modrinth.Project, loader: str, minecraft: str, version: str) -> modrinth.Release:

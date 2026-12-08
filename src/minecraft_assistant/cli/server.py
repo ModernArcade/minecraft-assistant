@@ -327,16 +327,19 @@ def add_mod_command(
             code=EXIT_CANNOT_RUN,
         ) from error
     if as_json:
-        emit_json({"server": found.id, "mods": result.mods})
+        emit_json({"server": found.id, "mods": result.mods, "upgradable": result.upgradable})
         return
     lines = [_mod_line(m) for m in result.mods]
+    lines += [f"upgradable: {u['name']} {u['from']} -> {u['to']}" for u in result.upgradable]
     changed = result.of("add", "change")
     title = "Mods added" if changed else "Nothing to add"
-    if changed and all(m["side"] == "client" for m in changed):
-        closing = "Only players need these: deploying records them without restarting the server."
+    if not changed:
+        closing = []
+    elif all(m["side"] == "client" for m in changed):
+        closing = ["Only players need these: deploying records them without restarting the server."]
     else:
-        closing = "The server changes when it's deployed."
-    say(title, lines + [closing])
+        closing = ["The server changes when it's deployed."]
+    say(title, lines + closing)
 
 
 @group.command("update-mod", help_page=UPDATE_MOD_HELP)

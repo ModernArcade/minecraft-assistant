@@ -270,8 +270,9 @@ def test_adding_a_mod_already_present_changes_nothing(repo: Path) -> None:
     result = mods.add_mod(blueprint, packwiz, "fabric-api")
     assert result.mods == [
         {"project": "fabric-api", "name": "Fabric API", "action": "keep", "from": "0.116.0", "to": "0.116.0",
-         "side": "both", "reason": "already in the pack; 0.116.19 is newer"}
+         "side": "both", "reason": "already in the pack"}
     ]
+    assert result.upgradable == [{"project": "fabric-api", "name": "Fabric API", "from": "0.116.0", "to": "0.116.19"}]
     assert FakePackwiz.calls == []
 
 
@@ -396,7 +397,20 @@ def test_cli_add_mod_json(capsys: pytest.CaptureFixture[str], repo: Path) -> Non
         "server": "family-survival",
         "mods": [{"project": "chunky", "name": "Chunky", "action": "add", "from": None, "to": "1.4.23",
                   "side": "both", "reason": "requested"}],
+        "upgradable": [],
     }
+
+
+def test_cli_add_mod_lists_upgradable_mods(capsys: pytest.CaptureFixture[str], repo: Path) -> None:
+    _, packwiz = modded(repo)
+    packwiz.add_modrinth("FA", "fa1")
+    code, out, err = invoke(capsys, "server", "add-mod", "family-survival", "fabric-api", "--worlds", str(repo))
+    assert (code, out) == (EXIT_OK, "")
+    assert err.splitlines() == [
+        "Nothing to add",
+        "  kept Fabric API 0.116.0 (already in the pack)",
+        "  upgradable: Fabric API 0.116.0 -> 0.116.19",
+    ]
 
 
 def test_cli_add_mod_names_the_flag_for_updating(capsys: pytest.CaptureFixture[str], repo: Path) -> None:
