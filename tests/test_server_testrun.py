@@ -9,6 +9,7 @@ import subprocess
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 from pynbt import TAG_Compound, TAG_Int, TAG_List, TAG_String
@@ -88,7 +89,15 @@ JARS: dict[str, bytes] = {}
 @pytest.fixture(autouse=True)
 def test_server(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(testrun, "Localhost", FakeTestServer)
-    monkeypatch.setattr(testrun.tempfile, "mkdtemp", lambda prefix: str((tmp_path / "scratch").mkdir() or tmp_path / "scratch"))
+    original = testrun.tempfile.mkdtemp
+
+    def mkdtemp(*args: Any, **kwargs: Any) -> str:
+        if kwargs.get("prefix") == "minecraft-assistant-test-run-":
+            (tmp_path / "scratch").mkdir()
+            return str(tmp_path / "scratch")
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(testrun.tempfile, "mkdtemp", mkdtemp)
     monkeypatch.setattr(testrun, "CHUNK_WAIT", 0.5)
     FakeTestServer.loaded, FakeTestServer.errors, FakeTestServer.generates = ["chunky"], [], True
     FakeTestServer.removes, FakeTestServer.downs = [], 0

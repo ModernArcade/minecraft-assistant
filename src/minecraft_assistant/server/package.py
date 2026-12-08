@@ -12,7 +12,7 @@ import io
 import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import Any
 
 from ruamel.yaml import YAML
@@ -35,11 +35,16 @@ LANE_KEYS = (
 
 @dataclass(frozen=True)
 class Placement:
-    """Where the driver puts things, decided outside the blueprint."""
+    """Where the driver puts things, decided outside the blueprint (the placement step, signed off 2026-12-08).
 
-    compose_project: str
-    world: Path
-    uid_gid: tuple[int, int] | None = None
+    ``uid`` and ``gid`` are the itzg image's UID and GID; only the localhost driver sets them, as this
+    computer's infrastructure. On other hosts the infrastructure decides.
+    """
+
+    compose_project_name: str
+    world_path: PurePath
+    uid: int | None = None
+    gid: int | None = None
 
 
 def _yaml() -> YAML:
@@ -123,12 +128,12 @@ def render(blueprint: Blueprint, folder: Path, revision: str, placement: Placeme
     env = CommentedMap((k, _scalar(v, k)) for k, v in lane_environment(blueprint, folder).items())
     memory = blueprint.recommends.memory if blueprint.recommends and blueprint.recommends.memory else None
     env["MEMORY"] = memory or blueprint.expects.memory
-    if placement.uid_gid:
-        env["UID"], env["GID"] = (str(n) for n in placement.uid_gid)
+    if placement.uid is not None and placement.gid is not None:
+        env["UID"], env["GID"] = str(placement.uid), str(placement.gid)
     service = CommentedMap()
     service["image"] = image_for(blueprint.minecraft.version)
     service["environment"] = env
-    service["volumes"] = ["./config:/config:ro", "./data:/data", f"{placement.world}:/data/world"]
+    service["volumes"] = ["./config:/config:ro", "./data:/data", f"{placement.world_path}:/data/world"]
     service["ports"] = [
         DoubleQuotedScalarString(f"{p.port}:{p.port}" + ("/udp" if p.protocol == "udp" else ""))
         for p in blueprint.expects.ports
@@ -136,7 +141,7 @@ def render(blueprint: Blueprint, folder: Path, revision: str, placement: Placeme
     service["restart"] = "unless-stopped"
     service["stop_grace_period"] = "90s"
     service[BLOCK] = _block(blueprint, revision)
-    document = CommentedMap(name=placement.compose_project)
+    document = CommentedMap(name=placement.compose_project_name)
     document["services"] = CommentedMap({SERVICE: service})
     out = io.StringIO()
     _yaml().dump(document, out)

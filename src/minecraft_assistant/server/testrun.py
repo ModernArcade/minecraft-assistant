@@ -32,7 +32,7 @@ from typing import Any
 from ruamel.yaml import YAML
 
 from minecraft_assistant import tools
-from minecraft_assistant.server import deploy, jarscan, package, revisions
+from minecraft_assistant.server import deploy, external, jarscan, package, revisions
 from minecraft_assistant.server.deploy import Blocked, Context
 from minecraft_assistant.server.localhost import DriverFailed, Localhost
 from minecraft_assistant.world import chunks, entities, java, snapshot
@@ -191,6 +191,8 @@ def test_run(
     ctx: Context, timeout: float = 600, sleep: Callable[[float], None] = time.sleep,
     download: Download = _download, env: Mapping[str, str] | None = None,
 ) -> TestRun:
+    if isinstance(ctx.driver, external.ExternalDriver):
+        raise Blocked([f"test runs for servers on other hosts come later: this one runs on the {ctx.driver.name} driver"])
     planned = deploy.plan(ctx, redeploy=True)
     data = planned.data
     reasons = [r for r in data["blocked"] if not r.startswith("the server's package was edited by hand")]
@@ -262,7 +264,7 @@ def test_run(
         )
 
         # The server, on the copy, with no ports.
-        text = package.render(ctx.blueprint, ctx.folder, tid, package.Placement(driver.compose_project, copy, package.linux_ids()))
+        text = package.render(ctx.blueprint, ctx.folder, tid, package.Placement(driver.compose_project, copy, *(package.linux_ids() or (None, None))))
         yaml = YAML()
         compose = yaml.load(text)
         service = compose["services"][package.SERVICE]

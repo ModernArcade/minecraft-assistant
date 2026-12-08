@@ -9,16 +9,19 @@ its result comes from its stdout. Each line it writes to stderr is progress.
 
 from __future__ import annotations
 
+import base64
 import json
 import shutil
 import subprocess
+import tempfile
 import threading
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
-from minecraft_assistant.server.localhost import DriverFailed
+from minecraft_assistant.server.localhost import DriverFailed, parse_players
+from minecraft_assistant.server.package import Placement
 from minecraft_assistant.settings import DriverSettings
 
 PROTOCOL = 1
@@ -173,3 +176,89 @@ class External:
             protocol, str(found.get("name") or self.name), str(found.get("version") or "unknown"),
             [Step(s["step"], s.get("note")) for s in steps],
         )
+
+
+@dataclass
+class ExternalDriver:
+    """An external driver for one server, offering the same steps as the localhost driver."""
+
+    runner: External
+    description: Description | None = None
+
+    @property
+    def name(self) -> str:
+        return self.runner.name
+
+    def supports(self, step: str) -> bool:
+        if self.description is None:
+            self.description = self.runner.describe()
+        return self.description.supports(step)
+
+    def _call(self, step: str, operation: str | None = None, confirmed: bool = False, **inputs: Any) -> dict[str, Any]:
+        if not self.supports(step):
+            raise DriverFailed("not_supported", f"the {self.name} driver can't {step.replace('_', ' ')}")
+        return self.runner.call(step, operation, confirmed, **inputs)
+
+    def wrong_machine(self) -> str | None:
+        return None  # which machine runs the server is the driver's business
+
+    def placement(self) -> Placement:
+        found = self._call("placement")
+        return Placement(str(found["compose_project_name"]), PurePosixPath(str(found["world_path"])))
+
+    def read_package(self) -> str | None:
+        compose = self._call("read_package").get("compose")
+        return None if compose is None else str(compose)
+
+    def deploy_package(self, text: str, config: Path | None) -> None:
+        if config is None:
+            self._call("deploy_package", compose=text)
+            return
+        if config.is_dir():
+            self._call("deploy_package", compose=text, config=str(config.resolve()))
+            return
+        with tempfile.TemporaryDirectory(prefix="minecraft-assistant-config-") as empty:
+            self._call("deploy_package", compose=text, config=empty)
+
+    def running(self) -> bool:
+        return bool(self._call("status").get("running"))
+
+    def console(self, service: str, command: str) -> str:
+        return str(self._call("console", command=command).get("reply", ""))
+
+    def players(self, service: str) -> list[str] | None:
+        try:
+            return parse_players(self.console(service, "list"))
+        except DriverFailed:
+            return None
+
+    def stop(self) -> None:
+        self._call("stop")
+
+    def start(self) -> None:
+        self._call("start")
+
+    def logs(self, service: str, since: str) -> str:
+        try:
+            return str(self._call("logs", since=since).get("log", ""))
+        except DriverFailed:
+            return ""
+
+    def read_world_file(self, path: str) -> bytes | None:
+        content = self._call("read_world_file", path=path).get("content")
+        return None if content is None else base64.b64decode(content)
+
+    def snapshot(self, label: str, operation: str) -> dict[str, str]:
+        return {"driver": self.name, "id": str(self._call("snapshot", operation, label=label)["snapshot"])}
+
+    def check_snapshot(self, snapshot_id: str) -> str | None:
+        return None  # the driver keeps its own snapshots; restore says if one is gone
+
+    def restore(self, snapshot_id: str, operation: str) -> None:
+        self._call("restore", operation, confirmed=True, snapshot=snapshot_id)
+
+    def forget_replaced(self) -> None:
+        pass
+
+    def installed_mods(self) -> set[str] | None:
+        return None  # not visible from here; the loader's own list in the log is checked instead

@@ -15,7 +15,8 @@ from __future__ import annotations
 import hashlib
 import shutil
 import subprocess
-import tarfile
+import sys
+import tempfile
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
@@ -29,7 +30,7 @@ from ruamel.yaml import YAML
 from minecraft_assistant import containers, modrinth
 from minecraft_assistant.messages import message
 from minecraft_assistant import settings as settings_file
-from minecraft_assistant.server import package, revisions
+from minecraft_assistant.server import external, package, revisions
 from minecraft_assistant.server.blueprint import BLUEPRINT, INSTANCE, Blueprint, Instance
 from minecraft_assistant.server.localhost import COMPOSE, DriverFailed, Localhost, this_machine
 from minecraft_assistant.server.pack import installed
@@ -37,7 +38,8 @@ from minecraft_assistant.world import java, records, snapshot
 from minecraft_assistant.world.evidence import Record
 from minecraft_assistant.world.loadtest import NEW_WORLD, READY, UnsupportedVersion, parse_version
 
-DRIVERS = ("localhost",)
+BUILT_IN = ("localhost",)
+Driver = Localhost | external.ExternalDriver
 WORLD_CREATION = ("level-seed", "level-type", "generator-settings")  # read only when a world is made
 
 
@@ -47,12 +49,13 @@ class Context:
     folder: Path
     blueprint: Blueprint
     driver_name: str | None
-    driver: Localhost | None
+    driver: Driver | None
     world: Path | None
     world_problem: str | None
     eula: bool
     snapshots: Path
     instance: Instance | None = None
+    driver_problem: str | None = None
 
 
 def context(
@@ -63,7 +66,6 @@ def context(
     if (folder / INSTANCE).is_file():
         instance = Instance.model_validate(YAML(typ="safe").load((folder / INSTANCE).read_text(encoding="utf-8")))
     name = driver_flag or (instance.driver if instance else None)
-    driver = Localhost(blueprint.id, instance.driver_settings if instance else {}, env) if name == "localhost" else None
     world, problem = None, None
     profile_path = records.record_path(repo, blueprint.world)
     profile = records.load(profile_path) if profile_path.is_file() else None
@@ -77,7 +79,35 @@ def context(
     else:
         world = root / profile.location
     snapshots = config.path(config.snapshots_dir) or settings_file.data_dir(env) / "snapshots"
-    return Context(repo, folder, blueprint, name, driver, world, problem, config.minecraft_eula == "accepted", snapshots, instance)
+    server_settings = dict(instance.driver_settings) if instance else {}
+    driver: Driver | None = None
+    driver_problem = None
+    if name == "localhost":
+        driver = Localhost(blueprint.id, server_settings, env, world, snapshots)
+    elif name is not None:
+        problem = None  # the world is where the driver keeps it, not in this computer's storage folder
+        try:
+            program = external.find(name, config.drivers, env)
+        except external.DriverNotFound as error:
+            driver_problem = str(error)
+        else:
+            machine = config.drivers.get(name)
+            driver = external.ExternalDriver(external.External(
+                name, program, blueprint.id, dict(machine.settings) if machine else {}, server_settings,
+                on_progress=lambda line: print(f"  {line}", file=sys.stderr),
+            ))
+    return Context(repo, folder, blueprint, name, driver, world, problem, config.minecraft_eula == "accepted",
+                   snapshots, instance, driver_problem)
+
+
+def _level(driver: Driver) -> java.Level | None:
+    """The world's level.dat, read through the driver; None when there's no world yet."""
+    data = driver.read_world_file("level.dat")
+    if data is None:
+        return None
+    with tempfile.TemporaryDirectory(prefix="minecraft-assistant-level-") as scratch:
+        (Path(scratch) / "level.dat").write_bytes(data)
+        return java.read_level(Path(scratch))
 
 
 def _contents(ctx: Context, rid: str) -> tuple[Blueprint, Path]:
@@ -248,7 +278,7 @@ def plan(ctx: Context, overwrite_hand_edits: bool = False, redeploy: bool = Fals
     if ctx.driver_name is None:
         blocked.append("no driver chosen: deploy with --driver localhost")
     elif ctx.driver is None:
-        blocked.append(f"there's no {ctx.driver_name} driver; only localhost exists so far")
+        blocked.append(ctx.driver_problem or f"there's no {ctx.driver_name} driver")
     elif (elsewhere := ctx.driver.wrong_machine()) is not None:
         blocked.append(f"this server runs on {elsewhere}, not on this computer ({this_machine()})")
     else:
@@ -285,7 +315,7 @@ def plan(ctx: Context, overwrite_hand_edits: bool = False, redeploy: bool = Fals
         and package.lane_environment(old, old_folder) == package.lane_environment(ctx.blueprint, ctx.folder)
     )
     touches_world = bool(found_changes or found_drift) and not client_only
-    new_world = ctx.world is not None and (not ctx.world.is_dir() or not any(ctx.world.iterdir()))
+    new_world = ctx.driver is not None and ctx.world_problem is None and _world_level(ctx) is None and _readable(ctx)
     snapshot_choice = "client_only" if client_only else "new_world" if new_world else "take"
     messages = [
         message("warning", f"{c['key']} has no effect: the world already exists and keeps its own "
@@ -320,11 +350,30 @@ def status(ctx: Context, service: str = package.SERVICE) -> dict[str, Any]:
     return {"checked_at": revisions.timestamp(), "running": running, "players_online": players}
 
 
+def _readable(ctx: Context) -> bool:
+    """Whether the world can be looked at through the driver at all."""
+    if ctx.driver is None or ctx.world_problem is not None or ctx.driver.wrong_machine() is not None:
+        return False
+    try:
+        ctx.driver.read_world_file("level.dat")
+    except DriverFailed:
+        return False
+    return True
+
+
+def _world_level(ctx: Context) -> java.Level | None:
+    if not _readable(ctx):
+        return None
+    assert ctx.driver is not None
+    return _level(ctx.driver)
+
+
 def _older_than_world(ctx: Context) -> str | None:
     """A Minecraft version older than the one that last saved the world: the game can't go back."""
-    if ctx.world is None or not (ctx.world / "level.dat").is_file():
+    level = _world_level(ctx)
+    if level is None:
         return None
-    saved = java.read_level(ctx.world).version
+    saved = level.version
     try:
         older = saved is not None and parse_version(ctx.blueprint.minecraft.version) < parse_version(saved)
     except UnsupportedVersion:
@@ -366,10 +415,8 @@ class Deployed:
 
 def _save_instance(ctx: Context) -> None:
     if ctx.instance is None and ctx.driver is not None:
-        (ctx.folder / INSTANCE).write_text(
-            f"schema_version: 1\ndriver: {ctx.driver.name}\ndriver_settings:\n  machine: {this_machine()}\n",
-            encoding="utf-8",
-        )
+        settings = f"driver_settings:\n  machine: {this_machine()}\n" if ctx.driver.name == "localhost" else ""
+        (ctx.folder / INSTANCE).write_text(f"schema_version: 1\ndriver: {ctx.driver.name}\n{settings}", encoding="utf-8")
 
 
 def _passed(data: dict[str, Any]) -> str | None:
@@ -378,7 +425,7 @@ def _passed(data: dict[str, Any]) -> str | None:
 
 
 def _client_only(
-    ctx: Context, driver: Localhost, rid: str, previous: str, description: str, text: str, contents_from: str | None,
+    ctx: Context, driver: Driver, rid: str, previous: str, description: str, text: str, contents_from: str | None,
     planned_data: dict[str, Any],
 ) -> Deployed:
     """Only client mods changed: record the revision and touch nothing the server runs.
@@ -400,7 +447,7 @@ def _client_only(
             previous, None, "client_only", contents_from, test_run=_passed(planned_data),
         ))
         revisions.append(ctx.folder, "step", rid, step="deploy_package")
-        driver.write_compose(text)
+        driver.deploy_package(text, None)
         revisions.prune(ctx.folder, previous)
         steps.append({"step": "deploy_package", "outcome": "done"})
         revisions.append(ctx.folder, "deployed", rid)
@@ -429,8 +476,8 @@ def deploy(
     data = planned.data
     if data["blocked"]:
         raise Blocked(data["blocked"])
-    driver, world = ctx.driver, ctx.world
-    assert driver is not None and world is not None
+    driver = ctx.driver
+    assert driver is not None
     service = planned.service
     _save_instance(ctx)
     revisions.ensure_union_merge(ctx.repo)
@@ -441,10 +488,9 @@ def deploy(
     rid = revisions.unique_revision_id(ctx.folder)
     previous = data["current_revision"]
     existing = driver.read_package()
-    placement = package.Placement(driver.compose_project, world.resolve(), package.linux_ids())
     text = (
         package.update(existing, ctx.blueprint, ctx.folder, rid) if existing
-        else package.render(ctx.blueprint, ctx.folder, rid, placement)
+        else package.render(ctx.blueprint, ctx.folder, rid, driver.placement())
     )
     if data["snapshot"] == "client_only" and not data["drift"] and existing and previous and world_from is None:
         return _client_only(ctx, driver, rid, previous, description, text, contents_from, data)
@@ -460,7 +506,7 @@ def deploy(
                      **({"contents_from": contents_from} if contents_from else {}))
     steps: list[dict[str, str]] = []
     evidence: Record = Record.with_checks(*CHECKS)
-    replaced: Path | None = None
+    replaced = False
     snap: dict[str, str] | None = None
     started_at = ""
     seed_before: int | None = None
@@ -497,14 +543,14 @@ def deploy(
     try:
         revisions.append(ctx.folder, "step", rid, step="snapshot")
         # Putting a world back always snapshots the one it replaces first, whatever else changed.
-        if data["snapshot"] == "take" or (world_from and (world / "level.dat").is_file()):
-            seed_before = java.read_level(world).seed
+        before = _level(driver) if data["snapshot"] == "take" or world_from else None
+        if before is not None:
+            seed_before = before.seed
             if now["running"]:
                 driver.console(service, "save-off")
                 paused = True
                 driver.console(service, "save-all flush")
-            made = snapshot.create(world, ctx.snapshots, datetime.strptime(rid, "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC))
-            snap = {"driver": driver.name, "id": made.archive.name}
+            snap = driver.snapshot(description, rid)
         steps.append({"step": "snapshot", "outcome": "done"})
 
         step = "stop"
@@ -528,14 +574,15 @@ def deploy(
         if world_from:
             step = "restore_world"
             revisions.append(ctx.folder, "step", rid, step="restore_world")
-            replaced = _restore_world(world, ctx.snapshots / world_from["id"], rid)
-            seed_before = java.read_level(world).seed
+            driver.restore(world_from["id"], rid)
+            restored = _level(driver)
+            seed_before = restored.seed if restored else None
+            replaced = True
             steps.append({"step": "restore_world", "outcome": "done"})
 
         step = "deploy_package"
         revisions.append(ctx.folder, "step", rid, step="deploy_package")
-        world.mkdir(parents=True, exist_ok=True)
-        driver.write_package(text, ctx.folder / "config")
+        driver.deploy_package(text, ctx.folder / "config")
         revisions.prune(ctx.folder, previous)
         steps.append({"step": "deploy_package", "outcome": "done"})
 
@@ -573,47 +620,64 @@ def deploy(
             evidence.check("world-loaded").name = "restored world was loaded"
         if data["snapshot"] == "new_world" and not world_from:
             evidence.check("world-loaded").name = "new world was created"
-            try:
-                created = java.read_level(world).name
-            except OSError:
+            created = _level(driver)
+            if created is None:
                 evidence.check("world-loaded").record("failed", "the server didn't write a world")
             else:
-                evidence.check("world-loaded").record("passed", f'level "{created}"')
+                evidence.check("world-loaded").record("passed", f'level "{created.name}"')
         else:
-            seed_after = java.read_level(world).seed
-            if NEW_WORLD.search(before_ready) or (seed_before is not None and seed_after != seed_before):
+            after = _level(driver)
+            if NEW_WORLD.search(before_ready) or after is None or (seed_before is not None and after.seed != seed_before):
                 evidence.check("world-loaded").record("failed", "the server generated a new world instead")
             else:
-                name = java.read_level(world).name
-                evidence.check("world-loaded").record("passed", f'level "{name}", seed unchanged')
+                evidence.check("world-loaded").record("passed", f'level "{after.name}", seed unchanged')
         expected = {m.filename for m in installed(ctx.folder / ctx.blueprint.pack) if m.file.parent.name == "mods" and m.side != "client"} if ctx.blueprint.pack else set()
-        present = {p.name for p in driver.mods_folder().glob("*.jar")} if driver.mods_folder().is_dir() else set()
-        missing = sorted(expected - present)
-        if missing:
-            evidence.check("mods-loaded").record("failed", f"{len(missing)} of {len(expected)} mods missing: {', '.join(missing)}")
+        present = driver.installed_mods()
+        if present is None:
+            _mods_from_log(evidence, ctx, log)
         else:
-            evidence.check("mods-loaded").record("passed", f"{len(expected)} of {len(expected)} mods installed; the server started")
+            missing = sorted(expected - present)
+            if missing:
+                evidence.check("mods-loaded").record("failed", f"{len(missing)} of {len(expected)} mods missing: {', '.join(missing)}")
+            else:
+                evidence.check("mods-loaded").record("passed", f"{len(expected)} of {len(expected)} mods installed; the server started")
     if evidence.result != "passed":
         failed = next(c for c in evidence.checks if c.result == "failed")
         return fail("check", "failed", f"{failed.name}: {failed.detail}")
     steps.append({"step": "check", "outcome": "done"})
     revisions.append(ctx.folder, "deployed", rid)
-    if replaced is not None:  # the world it replaced is safe in this deploy's verified snapshot
-        shutil.rmtree(replaced)
+    if replaced:  # the world it replaced is safe in this deploy's verified snapshot
+        driver.forget_replaced()
     return report(True)
 
 
-def _restore_world(world: Path, archive: Path, rid: str) -> Path | None:
-    """Unpack a snapshot beside the world, then swap it in. Returns where the replaced world went."""
-    restoring = world.with_name(f"{world.name}.restoring-{rid}")
-    with tarfile.open(archive, "r:gz") as tar:
-        tar.extractall(restoring, filter="data")
-    replaced = None
-    if world.exists():
-        replaced = world.with_name(f"{world.name}.replaced-{rid}")
-        world.rename(replaced)
-    restoring.rename(world)
-    return replaced
+def _mods_from_log(evidence: Record, ctx: Context, log: str) -> None:
+    """When the mod files can't be seen, the mod loader's own list in the log is the evidence."""
+    from minecraft_assistant.server import jarscan, testrun  # testrun builds on this module
+
+    loader = ctx.blueprint.minecraft.mod_loader
+    if not ctx.blueprint.pack or loader is None:
+        evidence.check("mods-loaded").record("passed", "no mods: a vanilla server")
+        return
+    if loader.type != "fabric":
+        evidence.check("mods-loaded").record(
+            "passed", f"the server started; {loader.type}'s mod list isn't read yet, so which mods loaded isn't checked")
+        return
+    expected = set()
+    for side, name, content in testrun.fetch_jars(ctx.folder / ctx.blueprint.pack):
+        found = jarscan.read_jar(content, name)
+        if side != "client" and found and found[0].environment != "client":
+            expected.add(found[0].id)
+    loaded = testrun.loaded_fabric_mods(log)
+    if loaded is None:
+        evidence.check("mods-loaded").record("failed", "Fabric's mod list isn't in the log")
+        return
+    missing = sorted(expected - loaded)
+    evidence.check("mods-loaded").record(
+        "failed" if missing else "passed",
+        f"{len(missing)} of {len(expected)} not in the loader's list: {', '.join(missing)}" if missing
+        else f"{len(expected)} of {len(expected)} mods in the loader's list",
+    )
 
 
 class WorldChoiceNeeded(Exception):
@@ -659,16 +723,14 @@ def rollback(
         if world_choice is None:
             raise WorldChoiceNeeded(to, first["id"])
         if world_choice == "restore":
-            archive = ctx.snapshots / first["id"]
-            if not archive.is_file():
-                raise Blocked([f"the snapshot {first['id']} isn't in {ctx.snapshots} any more, so the world can't be put back"])
-            if problems := snapshot.verify(archive).problems:
-                raise Blocked([f"the snapshot {first['id']} doesn't match its checksums: {problems[0]}"])
+            if ctx.driver is not None and (gone := ctx.driver.check_snapshot(first["id"])) is not None:
+                raise Blocked([gone])
             world_from = {"driver": first["driver"], "id": first["id"]}
     elif world_choice == "restore":
         raise Blocked([f"no deploy since {to} could have changed the world, so there's nothing to put back; leave out --world"])
-    if world_from is None and ctx.world is not None and (ctx.world / "level.dat").is_file():
-        saved = java.read_level(ctx.world).version
+    level = _world_level(ctx) if world_from is None else None
+    if level is not None:
+        saved = level.version
         try:
             older = saved is not None and parse_version(target.minecraft.version) < parse_version(saved)
         except UnsupportedVersion:

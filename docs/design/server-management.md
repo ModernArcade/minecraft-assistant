@@ -809,6 +809,46 @@ Assistant chose.
 | test run (optional) | run a disposable copy on the host (a filesystem clone can be instant) | the server package and a snapshot or clone | the server's log, for Minecraft Assistant to judge |
 | publish / notify | share the client pack; tell players | the file; a message | where it was published |
 
+**The steps built so far** (protocol version 1, inputs and results signed
+off 2026-12-08). A driver needs no Minecraft knowledge: who is online, which
+world loaded and which mods loaded, Minecraft Assistant works out itself
+from these.
+
+| Step | Inputs | Result |
+|---|---|---|
+| `placement` | — | `compose_project_name` (Docker Compose's project name on that host) and `world_path` (the world folder there, mounted as the server's world); used before the first deploy |
+| `status` | — | `running` |
+| `stop`, `start` | — | nothing; stopping a stopped server succeeds |
+| `console` | `command` | `reply` |
+| `logs` | `since` | `log` |
+| `read_package` | — | `compose`, `null` before the first deploy |
+| `deploy_package` | `compose`; `config`, a folder on this computer to copy, left out to keep the server's config as it is | nothing |
+| `snapshot` | `label` | `snapshot`, the driver's own id, recorded as `{driver, id}` |
+| `restore` | `snapshot` | nothing; needs `confirmed` |
+| `read_world_file` | `path`, inside the world folder | `content` (base64), `null` when the file doesn't exist |
+
+The server's user and group are left to the infrastructure on other hosts;
+only the localhost driver sets them (the image's `UID` and `GID`), as this
+computer's infrastructure. Test runs for a server on an external driver are
+refused for now: they need `export world`, which comes later.
+
+```json
+// driver list --json; driver check <name> --json prints one entry, and exits 1 when it has errors
+{ "drivers": [
+    { "name": "localhost", "built_in": true, "program": null, "protocol": null, "version": "0.3.0",
+      "steps": [ { "step": "describe" }, { "step": "status" } ], "messages": [] },
+    { "name": "old-panel", "built_in": false, "program": "/opt/drivers/old-panel",
+      "protocol": null, "version": null, "steps": [],
+      "messages": [ { "level": "error", "source": "minecraft-assistant",
+                      "text": "the old-panel driver speaks protocol 2; this Minecraft Assistant speaks 1" } ] } ] }
+```
+
+- `built_in`: shipped with Minecraft Assistant. `program`: an external
+  driver's file. `protocol`, `version`, `steps`: from `describe`; built-in
+  drivers carry Minecraft Assistant's version and no protocol. `messages`:
+  the shared format; a driver with an `error` can't be used. Listing runs
+  each external driver's harmless `describe`.
+
 **Only `describe` is required.** Anything a driver can't do falls back to the
 manual way, and Minecraft Assistant says so: "your driver can't take
 snapshots, so I'll make one from a copy; that takes a few minutes". A driver
@@ -1249,6 +1289,9 @@ fallback that starts with the last mods that worked is worth designing.
 
 ## Open questions
 
+- Who decides the user and group a server runs as on another host.
+  Leaning: the infrastructure tool; Minecraft Assistant sets none for
+  external drivers.
 - Names: "server blueprint" is a working name.
 - Whether the server image can start with the mods already on disk when its
   download sources (Modrinth, Fabric's servers) can't be reached; today it

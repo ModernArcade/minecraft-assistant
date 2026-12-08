@@ -62,7 +62,7 @@ def test_a_vanilla_package(tmp_path: Path) -> None:
         "EULA": "TRUE", "TYPE": "VANILLA", "VERSION": "1.21.1",
         "CUSTOM_SERVER_PROPERTIES": "difficulty=normal\npvp=false", "MEMORY": "4G",
     }
-    assert service["volumes"] == ["./config:/config:ro", "./data:/data", f"{WORLD.world}:/data/world"]
+    assert service["volumes"] == ["./config:/config:ro", "./data:/data", f"{WORLD.world_path}:/data/world"]
     assert service["ports"] == ["25565:25565"]
     assert service["x-minecraft-assistant"] == {
         "server": "family-survival", "revision": "20261207T120000Z",

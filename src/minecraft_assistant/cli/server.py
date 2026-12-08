@@ -723,7 +723,7 @@ def _describe(changes: list[dict[str, object]], first: bool) -> str:
 
 @group.command("plan", help_page=PLAN_HELP)
 @click.argument("server_id", metavar="<server>")
-@click.option("--driver", "driver", type=click.Choice(deploy.DRIVERS), metavar="<driver>")
+@click.option("--driver", "driver", metavar="<driver>")
 @worlds_option
 @json_option
 @click.pass_context
@@ -762,7 +762,7 @@ def plan_command(ctx: click.Context, server_id: str, driver: str | None, worlds_
 
 @group.command("deploy", help_page=DEPLOY_HELP)
 @click.argument("server_id", metavar="<server>")
-@click.option("--driver", "driver", type=click.Choice(deploy.DRIVERS), metavar="<driver>")
+@click.option("--driver", "driver", metavar="<driver>")
 @click.option("--description", "description", metavar="<text>")
 @click.option("--players-online", "players_online", type=click.Choice(["ok"]), metavar="<ok>")
 @click.option("--overwrite-hand-edits", "overwrite", is_flag=True)
