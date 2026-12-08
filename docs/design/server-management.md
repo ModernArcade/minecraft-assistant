@@ -174,50 +174,75 @@ instance is a copy of the blueprint.
 ### Server blueprint
 
 The Minecraft truth for one server, in `servers/<id>/blueprint.yaml`. The
-field list is approved; the `mods` section waits for a prototype, and the
-whole shape is signed off together before it's implemented.
+layout was signed off on 2026-12-07
+([ADR-0016](../decisions/ADR-0016-owner-signs-off-data-structures.md)).
 
 ```yaml
 schema_version: 1
+id: family-survival
 name: Family Survival
 description: A relaxed survival world with a few quality-of-life mods.
 
 minecraft:
   edition: java
   version: "1.21.1"
-  mod_loader: { type: fabric, version: "0.16.14" }
+  mod_loader:
+    type: fabric
+    version: "0.16.14"
 
-pack: pack/                       # the mod list: a packwiz pack beside the blueprint
+pack: pack/
 
 settings:
   difficulty: normal
   view-distance: 10
+  max-players: 8
+  motd: Welcome back!
 
-world: family-survival            # a world profile's id
+world: family-survival
 
 expects:
-  memory: 3G                       # worked out by Minecraft Assistant; the person has the final say
+  memory: 3G
   ports:
-    - { port: 25565, protocol: tcp, label: game }
-recommends:                        # optional
+    - port: 25565
+      protocol: tcp
+      label: game
+recommends:
   memory: 4G
 ```
 
-| Field | Meaning |
-|---|---|
-| `schema_version` | the file format's version, so later versions can read or upgrade old blueprints |
-| *(no `id`)* | the server's id is its folder name, so the two can't disagree |
-| `name` | optional display name, for people; never drives logic |
-| `description` | optional free text, for people and the agent; never drives logic |
-| `minecraft.edition` | `java` only for now; explicit because Bedrock servers may come later |
-| `minecraft.version` | the exact Minecraft version, quoted so YAML doesn't read it as a number |
-| `minecraft.mod_loader` | `type` (`fabric`, `neoforge`) and exact `version`; left out for vanilla |
-| `pack` | the folder holding the server's packwiz pack: its mod list; left out for a vanilla server with no mods |
-| `settings` | `server.properties` values, by their own names |
-| `world` | the id of the world profile it plays |
-| `expects` | what the server counts on: `memory`, and `ports` (number, `tcp` or `udp`, optional label) |
-| `recommends` | optional suggestions, the same fields as `expects` |
-| *(beside it)* | `config/` for mod config files, and `pack/`, the packwiz pack |
+| Field | Required | Meaning |
+|---|---|---|
+| `schema_version` | yes | the file format's version, `1` for now |
+| `id` | yes | the server's identity: lowercase words joined by hyphens, unique in the worlds repository; it survives a folder rename, and a folder that doesn't match gets a note |
+| `name` | no | a display name for people; never drives logic |
+| `description` | no | free text; never drives logic |
+| `minecraft.edition` | yes | `java`, for now |
+| `minecraft.version` | yes | the exact Minecraft version, quoted; also the source of the pack's versions |
+| `minecraft.mod_loader` | modded only | `type` (`fabric` or `neoforge`) and the exact `version`; left out for vanilla |
+| `pack` | modded only | the folder holding the packwiz pack, relative to the blueprint; almost always `pack/`; left out for vanilla |
+| `settings` | no | `server.properties` values by their own names |
+| `world` | yes | the id of the world profile it plays |
+| `expects.memory` | yes | memory the server counts on, such as `3G` or `1536M` |
+| `expects.ports` | yes | each port: `port` (1–65535), `protocol` (`tcp` or `udp`), optional `label` |
+| `recommends` | no | optional suggestions, the same fields as `expects` |
+
+Beside it: `config/`, for mod config files, and the pack folder.
+
+**Rules:**
+
+- Unknown fields get a warning.
+- Six settings are refused, with a message saying where each belongs:
+  `server-port`, `query.port` and `rcon.port` (ports go in `expects.ports`;
+  exposing them is the infrastructure tool's lane), `rcon.password` and
+  `enable-rcon` (console access is the driver's job, and passwords never go
+  in these files), and `level-name` (the world is chosen by `world`). The
+  list doesn't change between Minecraft releases.
+- Other settings pass through. Once the server has started, or after a test
+  run, each key is compared with the `server.properties` the server wrote,
+  its own complete list, and one it didn't recognise gets a warning with the
+  closest match ("did you mean `view-distance`?").
+- `pack` must hold a `pack.toml`; `world` must name a world profile;
+  `mod_loader` and `pack` come together.
 
 - **The mod list is a packwiz pack** (*decided*) beside the blueprint, in
   `pack/`. The blueprint is still the source of truth: the source of truth is
