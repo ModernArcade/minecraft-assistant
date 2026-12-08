@@ -402,7 +402,7 @@ servers/family-survival/
 ├── history.jsonl         # one timeline: deploys, rollbacks, test runs, adopted hand edits
 └── revisions/
     └── 20261206T140944Z/
-        ├── revision.yaml # previous, driver, snapshot, lock, summary, assistant version
+        ├── revision.yaml # previous, driver, snapshot, lock, description, assistant version
         └── contents/     # the blueprint, pack and config this revision was made of
             ├── blueprint.yaml
             ├── pack/
@@ -411,9 +411,10 @@ servers/family-survival/
 
 - **Revision ids are UTC timestamps**, like world snapshots: unique without
   coordination, sortable, and free of merge conflicts.
-- **A revision never changes.** Its status (deploying, deployed, superseded,
-  failed) is an event in the history; the current revision is the latest one
-  the history records as deployed. A rollback writes a new revision.
+- **A revision never changes.** Its status (deploying, deployed, failed) is
+  an event in the history; the current revision is the latest one the
+  history records as deployed, and every earlier deployed one is superseded
+  (worked out, never stored). A rollback writes a new revision.
 - **`contents/`**, not "deployed": a failed deploy still has a revision.
 - **Not stored:** the Compose file (regenerated from the blueprint and the
   lock; the revision records which Minecraft Assistant version made it),
@@ -425,14 +426,16 @@ servers/family-survival/
   expired still records what changed and can restore configuration that
   doesn't affect the world (settings, memory, a client-only mod), but can't
   undo a world change.
-- **The change summary** is free text, for display only.
+- **`description` always describes its own file's subject:** the server in a
+  blueprint, the change in a revision. Free text, for people; never drives
+  logic.
 - **Kept snapshots** (*decided*): a world snapshot can be marked kept, and
   retention skips it. The final snapshot taken when retiring a server is kept
   automatically.
-- **History events** (*decided*, exact fields to sign off): test run,
-  deploying, deployed, superseded, failed, rolled back, hand edit adopted,
-  moved, paused, archived, deleted, and the step a change has reached, so an
-  interrupted change can be resumed.
+- **History events** (*decided*): deploying, step, deployed and failed (signed
+  off, below); later slices add test run, rolled back, hand edit adopted,
+  moved, paused, archived and deleted, each signed off when its slice needs
+  it.
 - **Safe to write** (*decided*): each event is one complete line, flushed to
   disk before the step it describes starts; an unfinished last line is
   ignored, with a warning. In a git worlds repository, `history.jsonl` is
@@ -446,7 +449,7 @@ Illustrative contents:
 schema_version: 1
 server: family-survival
 previous: 20261201T201004Z
-summary: Add Create 6.0.4
+description: Add Create 6.0.4
 assistant_version: 0.3.0
 driver: localhost
 snapshot:
@@ -462,7 +465,7 @@ lock:
 | `schema_version` | yes | the file format's version, `1` for now |
 | `server` | yes | the server's `id` at the time of the deploy |
 | `previous` | no | the revision this one replaced; left out for the first deploy |
-| `summary` | yes | one line describing the change, for people; never drives logic |
+| `description` | yes | the change, for people; short, like a commit's subject line; never drives logic |
 | `assistant_version` | yes | the Minecraft Assistant version that made it, since the Compose file is regenerated rather than stored |
 | `driver` | yes | the driver that deployed it; it changes when a server moves |
 | `snapshot` | unless skipped | the world snapshot taken just before: the `driver` that holds it, and its `id` |
@@ -476,11 +479,33 @@ Minecraft version and mod loader in the blueprint, both frozen in
 revision in a later slice.
 
 ```json
-{"at":"20261206T140102Z","event":"test_run","result":"passed","for":"add Create 6.0.4"}
-{"at":"20261206T140944Z","event":"deployed","revision":"20261206T140944Z","summary":"add Create 6.0.4"}
-{"at":"20261206T140944Z","event":"superseded","revision":"20261201T201004Z"}
-{"at":"20261206T153010Z","event":"test_run","result":"failed","for":"add a world-generation mod","reason":"mod failed to load"}
+{"at":"2026-12-06T14:08:01Z","event":"deploying","revision":"20261206T140801Z","description":"Add Create 6.0.4"}
+{"at":"2026-12-06T14:08:01Z","event":"step","revision":"20261206T140801Z","step":"snapshot"}
+{"at":"2026-12-06T14:08:30Z","event":"step","revision":"20261206T140801Z","step":"stop"}
+{"at":"2026-12-06T14:08:41Z","event":"step","revision":"20261206T140801Z","step":"deploy_package"}
+{"at":"2026-12-06T14:08:43Z","event":"step","revision":"20261206T140801Z","step":"start"}
+{"at":"2026-12-06T14:09:40Z","event":"step","revision":"20261206T140801Z","step":"check"}
+{"at":"2026-12-06T14:09:44Z","event":"deployed","revision":"20261206T140801Z"}
+{"at":"2026-12-07T09:12:05Z","event":"failed","revision":"20261207T091130Z","step":"start","kind":"failed","message":"server exited: mod 'create' needs Fabric API 0.92 or newer"}
 ```
+
+History events, layout signed off 2026-12-07:
+
+| Field | In | Meaning |
+|---|---|---|
+| `at` | every event | when it was written, UTC, as `2026-12-06T14:09:44Z` (revision ids keep the compact form) |
+| `event` | every event | `deploying`, `step`, `deployed` or `failed` |
+| `revision` | every event | the revision it's about |
+| `description` | `deploying` | the revision's description, so the history reads on its own |
+| `step` | `step`, `failed` | the step about to start, or the one that failed: `snapshot`, `stop`, `deploy_package`, `start`, `check` |
+| `kind` | `failed` | the driver's outcome kind |
+| `message` | `failed` | what went wrong, for people; never drives logic |
+
+A revision whose last line is a `step`, with no `deployed` or `failed`
+after it, was interrupted at that step; every step is safe to repeat, so it
+resumes there. A reader skips unknown events and fields with a warning,
+never failing: a newer Minecraft Assistant may write kinds an older one
+doesn't know. Who made a change isn't recorded yet.
 
 ```yaml
 # instance.yaml (layout signed off 2026-12-07)
