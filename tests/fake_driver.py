@@ -60,7 +60,10 @@ def main() -> None:
         answer(reply="There are 0 of a max of 20 players online: " if request["command"] == "list" else "")
     elif step == "logs":
         mods = "".join(f"\t- {mod} 1.0\n" for mod in settings.get("mods", []))
-        answer(log=f"[main/INFO]: Loading {len(settings.get('mods', []))} mods:\n{mods}"
+        files = "".join(
+            f'[main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "{name}" '
+            "[locator: {mods folder locator at /data/mods}, reader: mod manifest]\n" for name in settings.get("neoforge_files", []))
+        answer(log=f"{files}[main/INFO]: Loading {len(settings.get('mods', []))} mods:\n{mods}"
                    '[Server thread/INFO]: Done (1.0s)! For help, type "help"\n')
     elif step == "read_package":
         compose = root / "compose.yaml"

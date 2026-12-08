@@ -872,3 +872,40 @@ def test_the_defaults_come_from_a_fresh_server() -> None:
     assert len(defaults) == 55 and all(isinstance(v, str) for v in defaults.values())
     assert (defaults["view-distance"], defaults["motd"], defaults["level-seed"]) == ("10", "A Minecraft Server", "")
     assert not set(defaults) & set(REFUSED_SETTINGS), "the refused settings are never sent"
+
+
+def test_neoforge_mods_are_checked_against_its_own_list(setup: Path, on_fake_driver: Path, tmp_path: Path) -> None:
+    folder = setup / "servers" / "family-survival"
+    (folder / "pack" / "mods").mkdir(parents=True)
+    (folder / "pack" / "pack.toml").write_text("")
+    for slug, side in (("create", "both"), ("chunky", "server"), ("sodium", "client")):
+        (folder / "pack" / "mods" / f"{slug}.pw.toml").write_text(
+            f'name = "{slug}"\nfilename = "{slug}.jar"\nside = "{side}"\n\n[download]\nurl = "https://e.com/{slug}.jar"\n'
+        )
+    text = (folder / "blueprint.yaml").read_text().replace(
+        '  version: "1.21.1"\n', '  version: "1.21.1"\n  mod_loader:\n    type: neoforge\n    version: "21.1.244"\n'
+    ) + "pack: pack/\n"
+    (folder / "blueprint.yaml").write_text(text)
+    config = tmp_path / "no-config.yaml"
+    config.write_text(config.read_text() + "      neoforge_files: [create.jar, chunky.jar]\n")
+    done = deploy.deploy(context(setup, "fake"), "First deploy")
+    assert done.passed, done.report
+    assert done.report["checks"][2]["detail"] == "2 of 2 mod files found by NeoForge, and the server got ready"
+    config.write_text(config.read_text().replace("neoforge_files: [create.jar, chunky.jar]", "neoforge_files: [create.jar]"))
+    (folder / "pack" / "mods" / "lithium.pw.toml").write_text(
+        'name = "lithium"\nfilename = "lithium.jar"\nside = "both"\n\n[download]\nurl = "https://e.com/l.jar"\n')
+    failed = deploy.deploy(context(setup, None), "Add lithium")
+    assert not failed.passed
+    assert failed.report["steps"][-1]["message"] == (
+        "expected mods loaded: 2 of 3 mod files not found by NeoForge: chunky.jar, lithium.jar")
+
+
+def test_neoforges_mod_file_lines() -> None:
+    from minecraft_assistant.server import testrun
+
+    log = ('[08Dec2026 17:03:39.804] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: '
+           'Found mod file "abridged-2.0.2-neoforge-21.1.jar" [locator: {mods folder locator at /data/mods}, reader: mod manifest]\n'
+           '[main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: '
+           'Found mod file "neoforge-21.1.244-universal.jar" [locator: {maven libraries}, reader: mod manifest]\n')
+    assert testrun.found_neoforge_files(log) == {"abridged-2.0.2-neoforge-21.1.jar"}, "only the mods folder"
+    assert testrun.found_neoforge_files("Done (1.0s)!") is None

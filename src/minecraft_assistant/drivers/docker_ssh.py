@@ -40,6 +40,14 @@ STEPS = [
     {"step": "restore"}, {"step": "read_world_file"},
 ]
 NONE = "__minecraft_assistant_none__"
+# What each step tells the person while it runs; quick reads say nothing.
+PROGRESS = {
+    "deploy_package": "putting the server package in place",
+    "start": "starting the server",
+    "stop": "stopping the server",
+    "snapshot": "taking a snapshot of the world",
+    "restore": "putting the world back from a snapshot",
+}
 
 
 class Failed(Exception):
@@ -67,7 +75,6 @@ class Host:
 
     def run(self, script: str, data: bytes | None = None) -> bytes:
         command = ["ssh", "-o", "BatchMode=yes", str(self.host), script] if self.host else ["sh", "-c", script]
-        print(f"running: {'ssh ' + str(self.host) if self.host else 'sh'}: {script}", file=sys.stderr)
         try:
             done = subprocess.run(command, input=data, capture_output=True)
         except FileNotFoundError as error:
@@ -87,6 +94,8 @@ class Host:
 
 def handle(step: str, request: dict[str, Any]) -> dict[str, Any]:
     host = Host(request)
+    if step in PROGRESS:
+        print(f"{PROGRESS[step]} on {host.host or 'this computer'}", file=sys.stderr)
     folder, world = path(host.folder), path(host.world)
     operation = request.get("operation")
     if step == "describe":

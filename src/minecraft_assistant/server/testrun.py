@@ -169,6 +169,16 @@ def loaded_fabric_mods(log: str) -> set[str] | None:
     return found
 
 
+NEOFORGE_MOD_FILE = re.compile(r'Found mod file "([^"]+)" \[locator: \{mods folder locator')
+
+
+def found_neoforge_files(log: str) -> set[str] | None:
+    """The mod files NeoForge found in the mods folder, or None if the log shows none. NeoForge stops
+    before getting ready if a mod it found fails to load, so found, then ready, means loaded."""
+    found = set(NEOFORGE_MOD_FILE.findall(log))
+    return found or None
+
+
 def far_chunk(world: Path) -> tuple[int, int]:
     """A chunk well beyond every region the overworld has, so it can only be generated fresh."""
     regions = list((world / "region").glob("r.*.*.mca")) + list((world / "dimensions" / "minecraft" / "overworld" / "region").glob("r.*.*.mca"))
@@ -353,16 +363,19 @@ def _mods_loaded(
             else f"{len(expected)} of {len(expected)} mods in the loader's list",
         )
         return
-    present = {p.name for p in driver.mods_folder().glob("*.jar")} if driver.mods_folder().is_dir() else set()
-    missing = sorted(set(server_jars) - present)
     if not server_jars:
         evidence.check("mods-loaded").record("passed", "no mods: a vanilla server")
-    else:
-        evidence.check("mods-loaded").record(
-            "failed" if missing else "passed",
-            f"{loader}'s mod list isn't read yet; " + (f"{len(missing)} of {len(server_jars)} mod files missing" if missing
-                                                       else f"{len(server_jars)} of {len(server_jars)} mod files installed"),
-        )
+        return
+    found = found_neoforge_files(log)
+    if found is None:
+        evidence.check("mods-loaded").record("failed", "NeoForge's list of mod files isn't in the log")
+        return
+    missing = sorted(set(server_jars) - found)
+    evidence.check("mods-loaded").record(
+        "failed" if missing else "passed",
+        f"{len(missing)} of {len(server_jars)} mod files not found by NeoForge: {', '.join(missing)}" if missing
+        else f"{len(server_jars)} of {len(server_jars)} mod files found by NeoForge, and the server got ready",
+    )
 
 
 def _new_chunk(evidence: Record, driver: Localhost, world: Path, chunk: tuple[int, int], sleep: Callable[[float], None]) -> None:

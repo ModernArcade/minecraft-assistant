@@ -125,3 +125,13 @@ def test_a_host_that_cant_be_reached(host: Path) -> None:
         "kind": "unreachable", "retry": True,
         "message": "can't reach you@example.com: ssh: connect to host example.com port 22: Connection refused",
     }
+
+
+def test_progress_is_one_plain_line_per_step(host: Path) -> None:
+    request = {"protocol": 1, "step": "stop", "server": "family-survival", "operation": None, "confirmed": False,
+               "machine_settings": {}, "server_settings": {"folder": str(host / "server")}}
+    done = subprocess.run([*PROGRAM, "stop"], input=json.dumps(request), capture_output=True, text=True, env=os.environ)
+    assert done.stderr.splitlines() == ["stopping the server on this computer"]
+    request["step"] = "status"
+    quiet = subprocess.run([*PROGRAM, "status"], input=json.dumps(request), capture_output=True, text=True, env=os.environ)
+    assert quiet.stderr == "", "quick reads say nothing"

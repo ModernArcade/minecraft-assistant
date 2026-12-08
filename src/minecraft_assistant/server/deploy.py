@@ -868,6 +868,19 @@ def _mods_from_log(evidence: Record, ctx: Context, log: str) -> None:
     if not ctx.blueprint.pack or loader is None:
         evidence.check("mods-loaded").record("passed", "no mods: a vanilla server")
         return
+    if loader.type == "neoforge":
+        files = {m.filename for m in installed(ctx.folder / ctx.blueprint.pack) if m.file.parent.name == "mods" and m.side != "client"}
+        seen = testrun.found_neoforge_files(log)
+        if seen is None:
+            evidence.check("mods-loaded").record("failed", "NeoForge's list of mod files isn't in the log")
+            return
+        missing = sorted(files - seen)
+        evidence.check("mods-loaded").record(
+            "failed" if missing else "passed",
+            f"{len(missing)} of {len(files)} mod files not found by NeoForge: {', '.join(missing)}" if missing
+            else f"{len(files)} of {len(files)} mod files found by NeoForge, and the server got ready",
+        )
+        return
     if loader.type != "fabric":
         evidence.check("mods-loaded").record(
             "passed", f"the server started; {loader.type}'s mod list isn't read yet, so which mods loaded isn't checked")
