@@ -590,6 +590,7 @@ to the tools people already use, such as `docker compose`.
 |---|---|
 | `server create <id> --world <world-id> [--new-world [--seed <seed>]] --minecraft <version> [--mod-loader fabric\|neoforge [--mod-loader-version <v>]] --memory <size>` | writes the blueprint, and an empty pack when there's a mod loader, pinning the newest mod loader build unless one is given; refuses if the server exists. `--new-world` also records the world's profile, pointing at an empty folder named after it in storage; the server makes a normal world there on its first start, with a random seed unless `--seed` is given (written as the `level-seed` setting). It refuses a world that already has a profile or a non-empty folder, and `--seed` without `--new-world` |
 | `server add-mod <id> <project> [--side <side>] [--update-dependencies]` | adds the newest release (by date) for the exact Minecraft version and mod loader, with its required dependencies; refuses a mod Modrinth lists as incompatible with one in the pack, either way round; a mod already present is left alone and reported, with any newer version; a dependency that needs updating refuses unless `--update-dependencies` |
+| `server update-mod <id> <project> [--version <version>] [--update-dependencies]` | moves a mod in the pack to the newest release (by date) for the exact Minecraft version and mod loader, or to the release `--version` names, even an older one; keeps the mod's side; adds dependencies the new release needs, and refuses a dependency that would need updating unless `--update-dependencies`, a release incompatible with the pack, and a mod not in the pack. A mod already on that release is reported and left alone (signed off 2026-12-08) |
 | `server remove-mod <id> <project>` | removes a mod; refuses while another mod needs it |
 | `server plan <id>` | what a deploy would do; changes nothing. Shows, apart from the plan, whether the server is running and who is online right now |
 | `server deploy <id> [--driver <name>] [--description <text>] [--players-online ok] [--overwrite-hand-edits] [--timeout <seconds>]` | snapshot (pausing saving if the server is running), stop, revision, deploy the package, start, check, record; refuses while anything is blocked, or while players are online without `--players-online ok` (asked again just before the deploy starts and again just before the server is stopped, since people come and go; players who joined during the snapshot cancel the deploy, saving resumes, and the server keeps running); hand edits block it until they're put in the blueprint or `--overwrite-hand-edits` is given; a failure leaves the server stopped and names the snapshot to restore. The first deploy with `--driver` saves the choice in `instance.yaml`, with this computer as the localhost driver's `machine`. A deploy interrupted earlier is closed with a `failed` event when the next one starts; two deploys in the same second get distinct revision ids. When only client-side mods change (the server's part of the package comes out the same), it only records the revision and rewrites `compose.yaml` for its revision label: no snapshot, stop, start, image pull or players check; the previous lock carries over, and the report lists only the steps run |
@@ -597,8 +598,7 @@ to the tools people already use, such as `docker compose`.
 | `server history <id>` | the history, oldest first: one line per revision with its description and how it ended (current, superseded, failed at a step, cancelled because players joined, or unfinished at a step) |
 | `server export-client <id> --output <dir> --address <host:port>` | the `.mrpack` and `servers.dat`, always from the deployed revision, so players never get mods the server doesn't have. The `.mrpack` is named after the blueprint's `name` (or `id`) and the revision, and carries both, so a launcher shows which version it is; server-only mods stay in it marked unsupported on the client, so launchers skip them. The port can be left out. Files already in the folder are never overwritten; a vanilla server is refused, since players need no client pack |
 
-Blueprints and `instance.yaml` are checked by `worlds check`. Updating a mod
-comes with safe changes, later.
+Blueprints and `instance.yaml` are checked by `worlds check`.
 
 ```json
 // server create --json
@@ -613,6 +613,14 @@ comes with safe changes, later.
     { "project": "fabric-api", "name": "Fabric API", "version": "0.116.19+1.21.1", "side": "both", "source": "modrinth", "reason": "required by create-fabric" } ],
   "already_present": [
     { "project": "lithium", "name": "Lithium", "version": "mc1.21.1-0.15.0", "newer_available": null } ] }
+
+// server update-mod --json
+{ "server": "family-survival",
+  "updated": [
+    { "project": "create-fabric", "name": "Create", "from": "6.0.4", "to": "6.0.6", "side": "both", "reason": "requested" },
+    { "project": "fabric-api", "name": "Fabric API", "from": "0.116.0+1.21.1", "to": "0.116.19+1.21.1", "side": "both", "reason": "required by create-fabric" } ],
+  "added": [],
+  "up_to_date": [] }
 
 // server remove-mod --json
 { "server": "family-survival",

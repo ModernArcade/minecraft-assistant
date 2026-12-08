@@ -93,10 +93,21 @@ def _release(data: dict[str, Any]) -> Release:
     )
 
 
+def _versions(name: str, loader: str, minecraft_version: str) -> list[dict[str, Any]]:
+    params = {"loaders": json.dumps([loader]), "game_versions": json.dumps([minecraft_version])}
+    found: list[dict[str, Any]] = get(f"/project/{urllib.parse.quote(name)}/version", params)
+    return found
+
+
+def builds(name: str, loader: str, minecraft_version: str) -> list[Release]:
+    """Every build of a project for a mod loader and Minecraft version, betas included, newest first."""
+    versions = sorted(_versions(name, loader, minecraft_version), key=lambda v: v["date_published"], reverse=True)
+    return [_release(v) for v in versions]
+
+
 def newest_release(name: str, loader: str, minecraft_version: str) -> Release:
     """The newest release build of a project for a mod loader and Minecraft version."""
-    params = {"loaders": json.dumps([loader]), "game_versions": json.dumps([minecraft_version])}
-    versions = get(f"/project/{urllib.parse.quote(name)}/version", params)
+    versions = _versions(name, loader, minecraft_version)
     releases = [v for v in versions if v.get("version_type") == "release"]
     if not releases:
         raise NoCompatibleVersion(name, loader, minecraft_version)

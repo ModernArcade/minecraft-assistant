@@ -29,6 +29,7 @@ USAGE
 COMMANDS
   create         Create a server's blueprint, and an empty pack for a modded server
   add-mod        Add a mod and the mods it needs to a server's pack
+  update-mod     Update a mod in a server's pack to a newer (or chosen) release
   remove-mod     Remove a mod from a server's pack
   plan           Show what deploying a server would do, changing nothing
   deploy         Deploy a server: snapshot, stop, revision, package, start, check
@@ -113,6 +114,35 @@ NOTES
 
 EXIT CODES
   0 added or already present   2 could not run
+"""
+
+UPDATE_MOD_HELP = """
+Update a mod in a server's pack to a newer (or chosen) release
+
+USAGE
+  minecraft-assistant server update-mod <id> <project> [flags]
+
+FLAGS
+  --version <version>      Use this release instead of the newest, even an older one
+  --update-dependencies    Also update mods in the pack that the new release needs newer
+  --worlds <path>          Use this worlds repository
+  --json                   Print the result as JSON
+  -h, --help               Show help for this command
+
+EXAMPLES
+  $ minecraft-assistant server update-mod family-survival create-fabric
+  $ minecraft-assistant server update-mod family-survival create-fabric --version 6.0.4 --json
+
+NOTES
+  Takes the newest release, by date, for the server's exact Minecraft
+  version and mod loader, keeping the mod's side. Mods the new release
+  needs that aren't in the pack are added. Updating a mod can change what's
+  been built with it: deploying snapshots the world first, and server
+  rollback is the way back. Nothing changes on the server until it's
+  deployed.
+
+EXIT CODES
+  0 updated or already up to date   2 could not run
 """
 
 REMOVE_MOD_HELP = """
@@ -274,6 +304,63 @@ def add_mod_command(
     else:
         closing = "The server changes when it's deployed."
     say(title, lines + [closing])
+
+
+@group.command("update-mod", help_page=UPDATE_MOD_HELP)
+@click.argument("server_id", metavar="<id>")
+@click.argument("project", metavar="<project>")
+@click.option("--version", "version", metavar="<version>")
+@click.option("--update-dependencies", "update_dependencies", is_flag=True)
+@worlds_option
+@json_option
+@click.pass_context
+def update_mod_command(
+    ctx: click.Context, server_id: str, project: str, version: str | None,
+    update_dependencies: bool, worlds_path: str | None, as_json: bool,
+) -> None:
+    folder, found = _server(ctx, worlds_path, server_id)
+    packwiz = _pack(ctx, folder, found)
+    try:
+        with _outside_refusals():
+            result = mods.update_mod(found, packwiz, project, version, update_dependencies)
+    except (mods.ModNotInPack, modrinth.ProjectNotFound) as error:
+        raise Refusal(
+            "That mod isn't in the pack", [project],
+            lead_in="To add it, run", commands=[f"minecraft-assistant server add-mod {server_id} {project}"],
+            code=EXIT_CANNOT_RUN,
+        ) from error
+    except modrinth.NoCompatibleVersion as error:
+        raise Refusal("No such build of that mod for this server", [str(error)], code=EXIT_CANNOT_RUN) from error
+    except mods.Incompatible as error:
+        raise Refusal(
+            "Mods that can't be used together",
+            [f"{error.mod} can't be used with {error.other}, says Modrinth"],
+            code=EXIT_CANNOT_RUN,
+        ) from error
+    except mods.DependencyNeedsUpdate as error:
+        raise Refusal(
+            "A mod already in the pack would need updating",
+            [str(error), "updating a mod can change what's built with it"],
+            lead_in="To update it as well, run",
+            commands=[f"{ctx.command_path} {server_id} {project}" + (f" --version {version}" if version else "")
+                      + " --update-dependencies"],
+            code=EXIT_CANNOT_RUN,
+        ) from error
+    if as_json:
+        emit_json({"server": found.id, "updated": result.updated, "added": result.added, "up_to_date": result.up_to_date})
+        return
+    if result.up_to_date:
+        m = result.up_to_date[0]
+        say("Already up to date", [f"{m['name']} {m['version']} is " + (
+            "the version asked for" if version else "the newest release for this server")])
+        return
+    lines = [f"updated {m['name']} {m['from']} -> {m['to']} ({m['side']}, {m['reason']})" for m in result.updated]
+    lines += [f"added {m['name']} {m['version']} ({m['side']}, {m['reason']})" for m in result.added]
+    if all(m["side"] == "client" for m in [*result.updated, *result.added]):
+        lines.append("Only players need these: deploying records them without restarting the server.")
+    else:
+        lines.append("The server changes when it's deployed, after a world snapshot; server rollback undoes it.")
+    say("Mod updated", lines)
 
 
 @group.command("remove-mod", help_page=REMOVE_MOD_HELP)

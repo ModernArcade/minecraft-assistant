@@ -4,7 +4,8 @@ Before anything is added: a release exists for the exact Minecraft version
 and mod loader; every required dependency comes along; each mod's side is
 decided deliberately. A mod already in the pack is never changed by adding
 it again, and a dependency that would need a different version refuses
-unless updating it was asked for. A mod still needed by another isn't
+unless updating it was asked for. Updating a mod keeps its side, and follows
+the same rules for its dependencies. A mod still needed by another isn't
 removed.
 """
 
@@ -77,6 +78,78 @@ def _loader(blueprint: Blueprint) -> tuple[str, str]:
     return loader.type, loader.version
 
 
+class _Planner:
+    """Works out what to add or replace, following required dependencies, before anything changes."""
+
+    def __init__(self, loader: str, minecraft: str, present: dict[str, InstalledMod], update_dependencies: bool) -> None:
+        self.loader, self.minecraft = loader, minecraft
+        self.present, self.update_dependencies = present, update_dependencies
+        self.plan: dict[str, _Planned] = {}
+        self.already_present: list[dict[str, str | None]] = []
+
+    def report_present(self, project: modrinth.Project, mod: InstalledMod) -> None:
+        if any(p["project"] == project.slug for p in self.already_present):
+            return
+        newest = modrinth.newest_release(project.id, self.loader, self.minecraft)
+        newer = newest.version_number if newest.version_id != mod.version_id else None
+        version = modrinth.releases([mod.version_id]).get(mod.version_id) if mod.version_id else None
+        self.already_present.append(
+            {"project": project.slug, "name": project.title,
+             "version": version.version_number if version else mod.filename, "newer_available": newer}
+        )
+
+    def visit(
+        self, project: modrinth.Project, reason: str, chosen_side: str | None,
+        exact: str | None = None, release: modrinth.Release | None = None,
+    ) -> None:
+        """Plan one mod and its dependencies. Passing ``release`` replaces a mod in the pack on purpose."""
+        if project.id in self.plan:
+            return
+        mod = self.present.get(project.id)
+        if release is None:
+            if mod is not None and (exact is None or exact == mod.version_id):
+                self.report_present(project, mod)
+                return
+            release = modrinth.releases([exact])[exact] if exact else modrinth.newest_release(project.id, self.loader, self.minecraft)
+            if mod is not None:
+                if not self.update_dependencies:
+                    have = modrinth.releases([mod.version_id]) if mod.version_id else {}
+                    raise DependencyNeedsUpdate(
+                        reason.removeprefix("required by "), project.title,
+                        have[mod.version_id].version_number if mod.version_id in have else mod.filename,
+                        release.version_number,
+                    )
+                reason = f"{reason}, updated"
+        side = chosen_side or (mod.side if mod else default_side(project))  # a replaced mod keeps its side
+        self.plan[project.id] = _Planned(project, release, side, reason, mod)
+        for dep_project, dep_version in release.required:
+            if dep_project is None and dep_version:
+                dep_project = modrinth.releases([dep_version])[dep_version].project_id
+            if dep_project:
+                self.visit(modrinth.project(dep_project), f"required by {project.slug}", None, dep_version)
+
+
+def _apply(plan: dict[str, _Planned], packwiz: Packwiz) -> list[_Planned]:
+    """Make the planned changes with packwiz, dependencies first; returns them in plan order."""
+    for planned in reversed(list(plan.values())):
+        if planned.replaces is not None:
+            packwiz.remove(planned.replaces.slug)
+        packwiz.add_modrinth(planned.project.id, planned.release.version_id)
+        mod = next(m for m in installed(packwiz.pack) if m.project_id == planned.project.id)
+        set_side(mod, planned.side)
+    if plan:
+        packwiz.refresh()
+    return list(plan.values())
+
+
+def _entry(planned: _Planned, reason: str) -> dict[str, str]:
+    return {
+        "project": planned.project.slug, "name": planned.project.title,
+        "version": planned.release.version_number, "side": planned.side,
+        "source": "modrinth", "reason": reason,
+    }
+
+
 def add_mod(
     blueprint: Blueprint, packwiz: Packwiz, name: str, side: str | None = None, update_dependencies: bool = False
 ) -> Added:
@@ -84,62 +157,62 @@ def add_mod(
     minecraft = blueprint.minecraft.version
     sync_versions(packwiz.pack, minecraft, loader, loader_version)
     present = {m.project_id: m for m in installed(packwiz.pack) if m.project_id}
-    plan: dict[str, _Planned] = {}
-    result = Added()
-
-    def report_present(project: modrinth.Project, mod: InstalledMod) -> None:
-        if any(p["project"] == project.slug for p in result.already_present):
-            return
-        newest = modrinth.newest_release(project.id, loader, minecraft)
-        newer = newest.version_number if newest.version_id != mod.version_id else None
-        version = modrinth.releases([mod.version_id]).get(mod.version_id) if mod.version_id else None
-        result.already_present.append(
-            {"project": project.slug, "name": project.title,
-             "version": version.version_number if version else mod.filename, "newer_available": newer}
-        )
-
-    def visit(project: modrinth.Project, reason: str, chosen_side: str | None, exact: str | None = None) -> None:
-        if project.id in plan:
-            return
-        mod = present.get(project.id)
-        if mod is not None and (exact is None or exact == mod.version_id):
-            report_present(project, mod)
-            return
-        release = modrinth.releases([exact])[exact] if exact else modrinth.newest_release(project.id, loader, minecraft)
-        if mod is not None:
-            if not update_dependencies:
-                have = modrinth.releases([mod.version_id]) if mod.version_id else {}
-                raise DependencyNeedsUpdate(
-                    reason.removeprefix("required by "), project.title,
-                    have[mod.version_id].version_number if mod.version_id in have else mod.filename,
-                    release.version_number,
-                )
-            reason = f"{reason}, updated"
-        plan[project.id] = _Planned(project, release, chosen_side or default_side(project), reason, mod)
-        for dep_project, dep_version in release.required:
-            if dep_project is None and dep_version:
-                dep_project = modrinth.releases([dep_version])[dep_version].project_id
-            if dep_project:
-                visit(modrinth.project(dep_project), f"required by {project.slug}", None, dep_version)
-
     if side is not None and side not in SIDES:
         raise ValueError(side)
-    visit(modrinth.project(name), "requested", side)
-    _check_incompatible(plan, present)
+    planner = _Planner(loader, minecraft, present, update_dependencies)
+    planner.visit(modrinth.project(name), "requested", side)
+    _check_incompatible(planner.plan, present)
+    done = _apply(planner.plan, packwiz)
+    return Added([_entry(p, p.reason) for p in done], planner.already_present)
 
-    for planned in reversed(list(plan.values())):
-        if planned.replaces is not None:
-            packwiz.remove(planned.replaces.slug)
-        packwiz.add_modrinth(planned.project.id, planned.release.version_id)
-        mod = next(m for m in installed(packwiz.pack) if m.project_id == planned.project.id)
-        set_side(mod, planned.side)
-        result.added.insert(0, {
+
+@dataclass
+class Updated:
+    updated: list[dict[str, str]] = field(default_factory=list)
+    added: list[dict[str, str]] = field(default_factory=list)
+    up_to_date: list[dict[str, str]] = field(default_factory=list)
+
+
+def _find_release(project: modrinth.Project, loader: str, minecraft: str, version: str) -> modrinth.Release:
+    """A release by its version number or id, for this mod loader and Minecraft version."""
+    for candidate in modrinth.builds(project.id, loader, minecraft):
+        if version in (candidate.version_number, candidate.version_id):
+            return candidate
+    raise modrinth.NoCompatibleVersion(f"{project.slug} {version}", loader, minecraft)
+
+
+def update_mod(
+    blueprint: Blueprint, packwiz: Packwiz, name: str, version: str | None = None, update_dependencies: bool = False
+) -> Updated:
+    loader, loader_version = _loader(blueprint)
+    minecraft = blueprint.minecraft.version
+    sync_versions(packwiz.pack, minecraft, loader, loader_version)
+    present = {m.project_id: m for m in installed(packwiz.pack) if m.project_id}
+    project = modrinth.project(name)
+    mod = present.get(project.id)
+    if mod is None:
+        raise ModNotInPack(name)
+    release = _find_release(project, loader, minecraft, version) if version else modrinth.newest_release(project.id, loader, minecraft)
+    old = modrinth.releases([v for v in [mod.version_id] if v])
+    if release.version_id == mod.version_id:
+        return Updated(up_to_date=[{"project": project.slug, "name": project.title, "version": release.version_number}])
+    planner = _Planner(loader, minecraft, present, update_dependencies)
+    planner.visit(project, "requested", None, release=release)
+    _check_incompatible(planner.plan, present)
+    before = {pid: p.replaces for pid, p in planner.plan.items()}
+    old.update(modrinth.releases([m.version_id for m in before.values() if m and m.version_id and m.version_id not in old]))
+    result = Updated()
+    for planned in _apply(planner.plan, packwiz):
+        replaced = planned.replaces
+        if replaced is None:
+            result.added.append(_entry(planned, planned.reason))
+            continue
+        was = old.get(replaced.version_id or "")
+        result.updated.append({
             "project": planned.project.slug, "name": planned.project.title,
-            "version": planned.release.version_number, "side": planned.side,
-            "source": "modrinth", "reason": planned.reason,
+            "from": was.version_number if was else replaced.filename, "to": planned.release.version_number,
+            "side": planned.side, "reason": planned.reason.removesuffix(", updated"),
         })
-    if plan:
-        packwiz.refresh()
     return result
 
 

@@ -18,8 +18,8 @@ and each command's `--help`. What exists today:
 
 - Java Edition only: vanilla, Fabric or NeoForge, with mods from Modrinth.
 - One driver, `localhost`: Docker Compose on this computer.
-- **Not built yet, so never offer them:** test runs, updating a mod, moving
-  or retiring a server, other drivers. If the
+- **Not built yet, so never offer them:** test runs, moving or retiring a
+  server, other drivers. If the
   person needs one, say it isn't available yet and help by hand.
 
 Starting, stopping and reading logs are done with `docker compose`, not this
@@ -82,6 +82,13 @@ CLI (see [Running the server by hand](#running-the-server-by-hand)).
   supported. Modrinth's side data can be wrong. If the person knows a mod is
   only for players' computers (a minimap, shaders) or only for the server,
   pass `--side client` or `--side server`.
+- **Updating:** `minecraft-assistant server update-mod <id> <project>` moves a
+  mod to its newest release for the server, keeping its side;
+  `--version <version>` picks an exact one, even an older one when the
+  newest misbehaves. `add-mod` reports when a newer release exists. Say
+  plainly: an update can change what's been built with the mod, a
+  world-generation mod's changes only reach chunks generated from now on, and
+  `server rollback` is the way back while the deploy's snapshot is kept.
 - A refusal that a dependency needs updating names `--update-dependencies`.
   Ask first: updating a mod can change what's been built with it.
 - A refusal that two mods can't be used together comes from Modrinth: say so,

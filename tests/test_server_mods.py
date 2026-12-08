@@ -14,7 +14,7 @@ from minecraft_assistant.server import create as create_module
 from minecraft_assistant.server import mods
 from minecraft_assistant.server.blueprint import Blueprint, check_servers, find
 from minecraft_assistant.server.create import InvalidServerRequest, ServerExists, create
-from minecraft_assistant.server.pack import Packwiz, installed
+from minecraft_assistant.server.pack import Packwiz, installed, set_side
 
 PROJECTS = {
     "MM": {"id": "MM", "slug": "modmenu", "title": "Mod Menu", "client_side": "required", "server_side": "unsupported"},
@@ -507,3 +507,113 @@ def test_cli_refuses_incompatible_mods(capsys: pytest.CaptureFixture[str], repo:
         VERSIONS["CH"] = [version("ch1", "CH", "1.4.23")]
     assert (code, out) == (EXIT_CANNOT_RUN, "")
     assert err.splitlines() == ["Mods that can't be used together", "  Chunky can't be used with Placeholder API, says Modrinth"]
+
+
+def dated(vid: str, number: str, published: str, deps: list[tuple[str | None, str | None]] = ()) -> dict[str, Any]:  # type: ignore[assignment]
+    entry = version(vid, "CH", number, deps)
+    entry["date_published"] = published
+    return entry
+
+
+@pytest.fixture
+def chunky_versions() -> Any:
+    VERSIONS["CH"] = [dated("ch1", "1.4.23", "2026-01-01T00:00:00Z"), dated("ch2", "1.5.0", "2026-06-01T00:00:00Z")]
+    yield VERSIONS["CH"]
+    VERSIONS["CH"] = [version("ch1", "CH", "1.4.23")]
+
+
+def with_old_chunky(repo: Path) -> tuple[Blueprint, FakePackwiz]:
+    blueprint, packwiz = modded(repo)
+    packwiz.add_modrinth("CH", "ch1")
+    set_side(next(m for m in installed(packwiz.pack) if m.slug == "chunky"), "server")
+    return blueprint, packwiz
+
+
+def test_update_takes_the_newest_release_and_keeps_the_side(repo: Path, chunky_versions: Any) -> None:
+    blueprint, packwiz = with_old_chunky(repo)
+    result = mods.update_mod(blueprint, packwiz, "chunky")
+    assert result.updated == [{"project": "chunky", "name": "Chunky", "from": "1.4.23", "to": "1.5.0",
+                               "side": "server", "reason": "requested"}]
+    assert result.added == [] and result.up_to_date == []
+    chunky = next(m for m in installed(packwiz.pack) if m.slug == "chunky")
+    assert (chunky.version_id, chunky.side) == ("ch2", "server")
+
+
+def test_update_to_a_chosen_older_release(repo: Path, chunky_versions: Any) -> None:
+    blueprint, packwiz = with_old_chunky(repo)
+    mods.update_mod(blueprint, packwiz, "chunky")
+    result = mods.update_mod(blueprint, packwiz, "chunky", version="1.4.23")
+    assert [(m["from"], m["to"]) for m in result.updated] == [("1.5.0", "1.4.23")]
+    with pytest.raises(modrinth.NoCompatibleVersion):
+        mods.update_mod(blueprint, packwiz, "chunky", version="9.9.9")
+
+
+def test_a_mod_on_the_newest_release_is_left_alone(repo: Path) -> None:
+    blueprint, packwiz = modded(repo)
+    packwiz.add_modrinth("CH", "ch1")
+    FakePackwiz.calls = []
+    result = mods.update_mod(blueprint, packwiz, "chunky")
+    assert result.up_to_date == [{"project": "chunky", "name": "Chunky", "version": "1.4.23"}]
+    assert result.updated == [] and FakePackwiz.calls == []
+
+
+def test_update_refuses_a_mod_not_in_the_pack(repo: Path) -> None:
+    blueprint, packwiz = modded(repo)
+    with pytest.raises(mods.ModNotInPack):
+        mods.update_mod(blueprint, packwiz, "chunky")
+
+
+def test_update_follows_dependencies(repo: Path, chunky_versions: Any) -> None:
+    chunky_versions[1]["dependencies"] = [
+        {"project_id": "FA", "version_id": "fa2", "dependency_type": "required"},
+        {"project_id": "PH", "version_id": None, "dependency_type": "required"},
+    ]
+    blueprint, packwiz = with_old_chunky(repo)
+    packwiz.add_modrinth("FA", "fa1")
+    with pytest.raises(mods.DependencyNeedsUpdate, match="chunky needs Fabric API 0.116.19; the pack has 0.116.0"):
+        mods.update_mod(blueprint, packwiz, "chunky")
+    assert next(m for m in installed(packwiz.pack) if m.slug == "chunky").version_id == "ch1", "nothing changed"
+    result = mods.update_mod(blueprint, packwiz, "chunky", update_dependencies=True)
+    assert [(m["project"], m["from"], m["to"], m["reason"]) for m in result.updated] == [
+        ("chunky", "1.4.23", "1.5.0", "requested"),
+        ("fabric-api", "0.116.0", "0.116.19", "required by chunky"),
+    ]
+    assert [(m["project"], m["reason"]) for m in result.added] == [("placeholder-api", "required by chunky")]
+
+
+def test_cli_update_mod(capsys: pytest.CaptureFixture[str], repo: Path, chunky_versions: Any) -> None:
+    with_old_chunky(repo)
+    code, out, err = invoke(capsys, "server", "update-mod", "family-survival", "chunky", "--worlds", str(repo))
+    assert (code, out) == (EXIT_OK, "")
+    assert err.splitlines() == [
+        "Mod updated",
+        "  updated Chunky 1.4.23 -> 1.5.0 (server, requested)",
+        "  The server changes when it's deployed, after a world snapshot; server rollback undoes it.",
+    ]
+    code, out, err = invoke(capsys, "server", "update-mod", "family-survival", "chunky", "--worlds", str(repo), "--json")
+    assert (code, err) == (EXIT_OK, "")
+    assert json.loads(out) == {
+        "server": "family-survival", "updated": [], "added": [],
+        "up_to_date": [{"project": "chunky", "name": "Chunky", "version": "1.5.0"}],
+    }
+    code, out, err = invoke(capsys, "server", "update-mod", "family-survival", "chunky", "--worlds", str(repo))
+    assert err.splitlines() == ["Already up to date", "  Chunky 1.5.0 is the newest release for this server"]
+
+
+def test_cli_update_mod_not_in_the_pack(capsys: pytest.CaptureFixture[str], repo: Path) -> None:
+    modded(repo)
+    code, out, err = invoke(capsys, "server", "update-mod", "family-survival", "chunky", "--worlds", str(repo))
+    assert (code, out) == (EXIT_CANNOT_RUN, "")
+    assert err.splitlines() == [
+        "That mod isn't in the pack", "  chunky", "To add it, run:",
+        "  minecraft-assistant server add-mod family-survival chunky",
+    ]
+
+
+def test_update_refuses_a_release_incompatible_with_the_pack(repo: Path, chunky_versions: Any) -> None:
+    chunky_versions[1]["dependencies"] = [{"project_id": "MM", "version_id": None, "dependency_type": "incompatible"}]
+    blueprint, packwiz = with_old_chunky(repo)
+    packwiz.add_modrinth("MM", "mm2")
+    with pytest.raises(mods.Incompatible):
+        mods.update_mod(blueprint, packwiz, "chunky")
+    assert next(m for m in installed(packwiz.pack) if m.slug == "chunky").version_id == "ch1"
