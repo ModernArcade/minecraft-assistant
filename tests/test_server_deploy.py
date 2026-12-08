@@ -117,7 +117,9 @@ def events(repo: Path) -> list[tuple[str, str]]:
 def test_plan_for_a_first_deploy(setup: Path) -> None:
     data = deploy.plan(context(setup)).data
     assert data["current_revision"] is None and data["driver"] == "localhost"
-    assert (data["running"], data["players_online"]) == (False, [])
+    assert "running" not in data and "players_online" not in data
+    now = deploy.status(context(setup))
+    assert (now["running"], now["players_online"]) == (False, [])
     assert {(c["kind"], c["action"]) for c in data["changes"]} == {("minecraft", "add"), ("memory", "add")}
     assert data["snapshot"] == "new_world" and data["blocked"] == [] and data["touches_world"] is True
 
@@ -179,7 +181,7 @@ def test_a_change_to_a_running_server_snapshots_with_saving_paused(setup: Path, 
     deployed_with_world(setup, tmp_path)
     data = deploy.plan(context(setup)).data
     assert data["changes"] == [{"kind": "setting", "action": "add", "key": "view-distance", "to": 12}]
-    assert data["snapshot"] == "take" and data["running"] is True
+    assert data["snapshot"] == "take" and deploy.status(context(setup))["running"] is True
     done = deploy.deploy(context(setup), "Add view-distance")
     assert done.passed
     assert FakeLocalhost.console_log == ["save-off", "save-all flush"]
@@ -209,8 +211,13 @@ def test_hand_edits_block_until_overwritten(setup: Path, tmp_path: Path) -> None
 def test_players_online_need_a_go_ahead(setup: Path, tmp_path: Path) -> None:
     deployed_with_world(setup, tmp_path)
     FakeLocalhost.players_online = ["you"]
-    with pytest.raises(deploy.PlayersOnline):
+    before = deploy.plan(context(setup)).data
+    with pytest.raises(deploy.PlayersOnline) as refused:
         deploy.deploy(context(setup), "Add view-distance")
+    assert refused.value.status["players_online"] == ["you"]
+    assert events(setup)[-1] == ("deployed", ""), "refused before anything was recorded"
+    FakeLocalhost.players_online = ["you", "someone"]
+    assert deploy.plan(context(setup)).data == before, "who is online never changes the plan"
     assert deploy.deploy(context(setup), "Add view-distance", players_ok=True).passed
 
 
@@ -278,11 +285,39 @@ def test_cli_plan(capsys: pytest.CaptureFixture[str], setup: Path) -> None:
         "Ready to deploy",
         "  current revision  none: never deployed",
         "  driver            localhost",
-        "  running           no",
-        "  players online    none",
         "  snapshot          not needed: the world doesn't exist yet",
         "  add minecraft 1.21.1",
         "  add memory 3G",
+        "Right now",
+        "  running         no",
+        "  players online  none",
+    ]
+
+
+def test_cli_plan_json_keeps_status_outside_the_plan(capsys: pytest.CaptureFixture[str], setup: Path) -> None:
+    code, out, err = invoke(
+        capsys, "server", "plan", "family-survival", "--driver", "localhost", "--worlds", str(setup), "--json"
+    )
+    assert (code, err) == (EXIT_OK, "")
+    data = json.loads(out)
+    assert list(data) == ["server", "plan", "status"]
+    assert list(data["plan"]) == [
+        "current_revision", "driver", "changes", "drift", "touches_world", "snapshot", "blocked"
+    ]
+    assert data["server"] == "family-survival"
+    assert data["status"] == {**data["status"], "running": False, "players_online": []}
+    assert list(data["status"]) == ["checked_at", "running", "players_online"]
+
+
+def test_cli_deploy_refuses_while_players_are_online(
+    capsys: pytest.CaptureFixture[str], setup: Path, tmp_path: Path
+) -> None:
+    deployed_with_world(setup, tmp_path)
+    FakeLocalhost.players_online = ["you", "someone"]
+    code, out, err = invoke(capsys, "server", "deploy", "family-survival", "--worlds", str(setup))
+    assert (code, out) == (EXIT_CANNOT_RUN, "")
+    assert err.splitlines() == [
+        "Players are online", "  you, someone", "Warn them, wait, or go ahead with --players-online ok.",
     ]
 
 

@@ -587,8 +587,8 @@ to the tools people already use, such as `docker compose`.
 | `server create <id> --world <world-id> --minecraft <version> [--mod-loader fabric\|neoforge [--mod-loader-version <v>]] --memory <size>` | writes the blueprint, and an empty pack when there's a mod loader, pinning the newest mod loader build unless one is given; refuses if the server exists |
 | `server add-mod <id> <project> [--side <side>] [--update-dependencies]` | adds the newest release (by date) for the exact Minecraft version and mod loader, with its required dependencies; refuses a mod Modrinth lists as incompatible with one in the pack, either way round; a mod already present is left alone and reported, with any newer version; a dependency that needs updating refuses unless `--update-dependencies` |
 | `server remove-mod <id> <project>` | removes a mod; refuses while another mod needs it |
-| `server plan <id>` | what a deploy would do; changes nothing |
-| `server deploy <id> [--driver <name>] [--description <text>] [--players-online ok] [--overwrite-hand-edits] [--timeout <seconds>]` | snapshot (pausing saving if the server is running), stop, revision, deploy the package, start, check, record; refuses while anything is blocked, or while players are online without `--players-online ok`; hand edits block it until they're put in the blueprint or `--overwrite-hand-edits` is given; a failure leaves the server stopped and names the snapshot to restore. The first deploy with `--driver` saves the choice in `instance.yaml`, with this computer as the localhost driver's `machine`. A deploy interrupted earlier is closed with a `failed` event when the next one starts; two deploys in the same second get distinct revision ids |
+| `server plan <id>` | what a deploy would do; changes nothing. Shows, apart from the plan, whether the server is running and who is online right now |
+| `server deploy <id> [--driver <name>] [--description <text>] [--players-online ok] [--overwrite-hand-edits] [--timeout <seconds>]` | snapshot (pausing saving if the server is running), stop, revision, deploy the package, start, check, record; refuses while anything is blocked, or while players are online without `--players-online ok` (asked again just before the deploy starts, since people come and go); hand edits block it until they're put in the blueprint or `--overwrite-hand-edits` is given; a failure leaves the server stopped and names the snapshot to restore. The first deploy with `--driver` saves the choice in `instance.yaml`, with this computer as the localhost driver's `machine`. A deploy interrupted earlier is closed with a `failed` event when the next one starts; two deploys in the same second get distinct revision ids |
 | `server history <id>` | the history, oldest first |
 | `server export-client <id> --output <dir> --address <host:port>` | the `.mrpack` and `servers.dat`, always from the deployed revision, so players never get mods the server doesn't have |
 
@@ -628,20 +628,27 @@ first.
 ```json
 // server plan --json
 { "server": "family-survival",
-  "current_revision": "20261201T201004Z",
-  "driver": "localhost",
-  "running": true,
-  "players_online": ["you", "someone"],
-  "changes": [
-    { "kind": "mod", "action": "add", "project": "create-fabric", "version": "6.0.4", "side": "both" },
-    { "kind": "setting", "action": "change", "key": "view-distance", "from": 10, "to": 12 } ],
-  "drift": [
-    { "kind": "setting", "key": "motd", "expected": "Welcome back!", "found": "Happy birthday!" } ],
-  "touches_world": true,
-  "snapshot": "take",
-  "blocked": [] }
+  "plan": {
+    "current_revision": "20261201T201004Z",
+    "driver": "localhost",
+    "changes": [
+      { "kind": "mod", "action": "add", "project": "create-fabric", "version": "6.0.4", "side": "both" },
+      { "kind": "setting", "action": "change", "key": "view-distance", "from": 10, "to": 12 } ],
+    "drift": [
+      { "kind": "setting", "key": "motd", "expected": "Welcome back!", "found": "Happy birthday!" } ],
+    "touches_world": true,
+    "snapshot": "take",
+    "blocked": [] },
+  "status": {
+    "checked_at": "2026-12-07T21:14:03Z",
+    "running": true,
+    "players_online": ["you", "someone"] } }
 ```
 
+- `plan` depends only on the blueprint, the deployed revision and the
+  server's files, so planning twice gives the same answer. `status` is what
+  the server is doing at `checked_at`, and is kept outside the plan because
+  it changes from minute to minute; deploy asks for it again itself.
 - `current_revision`, `driver`: `null` before the first deploy, or before a
   driver is chosen. `running`, `players_online`: `null` when the driver can't
   tell.

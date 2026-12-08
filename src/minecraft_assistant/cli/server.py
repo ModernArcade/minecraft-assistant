@@ -296,7 +296,9 @@ EXAMPLES
 NOTES
   Lists the changes since the deployed revision, hand edits found in the
   running server's package, whether the world could be affected and so
-  snapshotted first, who is online, and anything that blocks a deploy.
+  snapshotted first, and anything that blocks a deploy. Then, apart from
+  the plan, whether the server is running and who is online right now:
+  deploy checks that again just before it starts.
 
 EXIT CODES
   0 planned   2 could not run
@@ -376,16 +378,15 @@ def _describe(changes: list[dict[str, object]], first: bool) -> str:
 def plan_command(ctx: click.Context, server_id: str, driver: str | None, worlds_path: str | None, as_json: bool) -> None:
     context = _context(ctx, worlds_path, server_id, driver)
     with _outside_refusals():
-        planned = deploy.plan(context).data
+        found = deploy.plan(context)
+        now = deploy.status(context, found.service)
+    planned = found.data
     if as_json:
-        emit_json(planned)
+        emit_json({"server": context.blueprint.id, "plan": planned, "status": now})
         return
     lines = columns([
         ("current revision", planned["current_revision"] or "none: never deployed"),
         ("driver", planned["driver"] or "none chosen"),
-        ("running", {True: "yes", False: "no", None: "unknown"}[planned["running"]]),
-        ("players online", ", ".join(planned["players_online"]) if planned["players_online"] else
-         "none" if planned["players_online"] == [] else "unknown"),
         ("snapshot", {"take": "taken first", "client_only": "not needed: only the client pack changes",
                       "new_world": "not needed: the world doesn't exist yet"}[planned["snapshot"]]),
     ])
@@ -396,6 +397,11 @@ def plan_command(ctx: click.Context, server_id: str, driver: str | None, worlds_
     for reason in planned["blocked"]:
         lines.append(f"blocked: {reason}")
     say("Ready to deploy" if not planned["blocked"] else "Can't deploy yet", lines)
+    say("Right now", columns([
+        ("running", {True: "yes", False: "no", None: "unknown"}[now["running"]]),
+        ("players online", ", ".join(now["players_online"]) if now["players_online"] else
+         "none" if now["players_online"] == [] else "unknown"),
+    ]))
 
 
 @group.command("deploy", help_page=DEPLOY_HELP)
@@ -423,7 +429,7 @@ def deploy_command(
         raise Refusal("Can't deploy yet", error.reasons, code=EXIT_CANNOT_RUN) from error
     except deploy.PlayersOnline as error:
         raise Refusal(
-            "Players are online", [", ".join(error.players)],
+            "Players are online", [", ".join(error.status["players_online"])],
             condition="Warn them, wait, or go ahead with --players-online ok.", code=EXIT_CANNOT_RUN,
         ) from error
     if as_json:

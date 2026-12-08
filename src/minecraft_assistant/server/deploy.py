@@ -1,7 +1,10 @@
 """Planning and deploying a server.
 
 ``plan`` says what a deploy would change, finds hand edits in the running
-server's package (drift), and says what blocks a deploy. ``deploy`` follows
+server's package (drift), and says what blocks a deploy. It depends only on
+the blueprint, the deployed revision and the server's files, so it never
+includes who is online: ``status`` says that, and deploy asks it again
+just before starting. ``deploy`` follows
 the signed-off steps: snapshot, stop, write the revision, deploy the package,
 start, check. Each step is recorded in the history before it starts. A
 failure stops the server and names the snapshot to restore.
@@ -199,8 +202,6 @@ def plan(ctx: Context, overwrite_hand_edits: bool = False) -> Plan:
     old, old_folder = _contents(ctx, current) if current else (None, None)
     found_changes = changes(old, old_folder, ctx.blueprint, ctx.folder)
     blocked: list[str] = []
-    running: bool | None = None
-    players: list[str] | None = None
     found_drift: list[dict[str, Any]] = []
     service = package.SERVICE
     if ctx.driver_name is None:
@@ -213,12 +214,8 @@ def plan(ctx: Context, overwrite_hand_edits: bool = False) -> Plan:
         text = ctx.driver.read_package()
         if text is not None:
             service = package.our_service(YAML(typ="safe").load(text))[0]
-            running = ctx.driver.running()
-            players = ctx.driver.players(service) if running else []
             if old is not None and old_folder is not None:
                 found_drift = drift(package.lane_environment(old, old_folder), package.lane(text)["environment"])
-        else:
-            running, players = False, []
     if found_drift and not overwrite_hand_edits:
         blocked.append(
             "the server's package was edited by hand: put the edits in the blueprint, "
@@ -235,11 +232,8 @@ def plan(ctx: Context, overwrite_hand_edits: bool = False) -> Plan:
     new_world = ctx.world is not None and (not ctx.world.is_dir() or not any(ctx.world.iterdir()))
     snapshot_choice = "client_only" if client_only else "new_world" if new_world else "take"
     data = {
-        "server": ctx.blueprint.id,
         "current_revision": current,
         "driver": ctx.driver_name,
-        "running": running,
-        "players_online": players,
         "changes": found_changes,
         "drift": found_drift,
         "touches_world": touches_world,
@@ -249,6 +243,19 @@ def plan(ctx: Context, overwrite_hand_edits: bool = False) -> Plan:
     return Plan(data, service)
 
 
+def status(ctx: Context, service: str = package.SERVICE) -> dict[str, Any]:
+    """What the server is doing right now: running, and who is online. ``None`` when the driver can't tell."""
+    running: bool | None = None
+    players: list[str] | None = None
+    if ctx.driver is not None and ctx.driver.wrong_machine() is None:
+        if ctx.driver.read_package() is None:
+            running, players = False, []
+        else:
+            running = ctx.driver.running()
+            players = ctx.driver.players(service) if running else []
+    return {"checked_at": revisions.timestamp(), "running": running, "players_online": players}
+
+
 class Blocked(Exception):
     def __init__(self, reasons: list[str]) -> None:
         super().__init__("; ".join(reasons))
@@ -256,9 +263,9 @@ class Blocked(Exception):
 
 
 class PlayersOnline(Exception):
-    def __init__(self, players: list[str]) -> None:
-        super().__init__(", ".join(players))
-        self.players = players
+    def __init__(self, status: dict[str, Any]) -> None:
+        super().__init__(", ".join(status["players_online"]))
+        self.status = status
 
 
 CHECKS = [("server-ready", "server ready"), ("world-loaded", "existing world was loaded"), ("mods-loaded", "expected mods loaded")]
@@ -287,8 +294,6 @@ def deploy(
     data = planned.data
     if data["blocked"]:
         raise Blocked(data["blocked"])
-    if data["players_online"] and not players_ok:
-        raise PlayersOnline(data["players_online"])
     driver, world = ctx.driver, ctx.world
     assert driver is not None and world is not None
     service = planned.service
@@ -311,6 +316,9 @@ def deploy(
     if pulled.returncode != 0:
         raise Blocked([f"the server image {image} couldn't be downloaded"])
     lock = {"image": image, "image_digest": containers.image_digest(image) or "unknown"}
+    now = status(ctx, service)  # asked after the download, the slow part, so it's as fresh as it can be
+    if now["players_online"] and not players_ok:
+        raise PlayersOnline(now)
     revisions.append(ctx.folder, "deploying", rid, description=description)
     steps: list[dict[str, str]] = []
     evidence: Record = Record.with_checks(*CHECKS)
@@ -346,7 +354,7 @@ def deploy(
         revisions.append(ctx.folder, "step", rid, step="snapshot")
         if data["snapshot"] == "take":
             seed_before = java.read_level(world).seed
-            if data["running"]:
+            if now["running"]:
                 driver.console(service, "save-off")
                 driver.console(service, "save-all flush")
             made = snapshot.create(world, ctx.snapshots)
