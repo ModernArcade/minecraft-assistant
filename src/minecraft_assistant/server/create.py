@@ -1,6 +1,8 @@
 """Creating a server: its blueprint, and an empty pack when it has a mod loader.
 
-Nothing runs until the server is deployed.
+With a new world, it also records the world's profile, pointing at a folder in
+storage that the server fills on its first start: a normal world, with a
+random seed unless one is given. Nothing runs until the server is deployed.
 """
 
 from __future__ import annotations
@@ -12,7 +14,7 @@ from pathlib import Path
 
 from minecraft_assistant.server.blueprint import BLUEPRINT, MEMORY_PATTERN, SERVERS
 from minecraft_assistant.server.pack import PACK_FILE, Packwiz
-from minecraft_assistant.world.records import ID_PATTERN, record_path
+from minecraft_assistant.world.records import ID_PATTERN, WorldRecord, record_path, write_new
 
 PACK_FOLDER = "pack"
 
@@ -41,6 +43,9 @@ def create(
     mod_loader: str | None = None,
     mod_loader_version: str | None = None,
     packwiz: type[Packwiz] | None = None,
+    new_world: bool = False,
+    seed: str | None = None,
+    storage: Path | None = None,
 ) -> Created:
     if not re.fullmatch(ID_PATTERN, server_id):
         raise InvalidServerRequest(f"{server_id} isn't a valid id: use lowercase words joined by hyphens")
@@ -48,7 +53,19 @@ def create(
         raise InvalidServerRequest(f"{memory} isn't a memory size: use a number and M or G, such as 3G")
     if mod_loader_version and not mod_loader:
         raise InvalidServerRequest("--mod-loader-version needs --mod-loader")
-    if not record_path(repo, world).is_file():
+    if seed is not None and not new_world:
+        raise InvalidServerRequest("--seed needs --new-world: an existing world keeps its own seed")
+    if new_world:
+        if not re.fullmatch(ID_PATTERN, world):
+            raise InvalidServerRequest(f"{world} isn't a valid id: use lowercase words joined by hyphens")
+        if record_path(repo, world).exists():
+            raise InvalidServerRequest(f"a world profile named {world} already exists: leave out --new-world to use it")
+        if storage is None:
+            raise InvalidServerRequest("no storage folder is set, so there's nowhere to put the new world")
+        place = storage / world
+        if place.exists() and (not place.is_dir() or any(place.iterdir())):
+            raise InvalidServerRequest(f"{place} already exists and isn't empty: record that world with world add")
+    elif not record_path(repo, world).is_file():
         raise InvalidServerRequest(f"there's no world profile named {world}")
     folder = repo / SERVERS / server_id
     if folder.exists():
@@ -76,7 +93,8 @@ def create(
         f"  version: {json.dumps(minecraft)}\n"
         f"{loader_block}"
         f"{pack_line}"
-        f"world: {world}\n"
+        + (f"settings:\n  level-seed: {json.dumps(seed)}\n" if seed is not None else "")
+        + f"world: {world}\n"
         "expects:\n"
         f"  memory: {memory}\n"
         "  ports:\n"
@@ -85,6 +103,9 @@ def create(
         "      label: game\n",
         encoding="utf-8",
     )
+    if new_world:  # last, so a failure above never leaves a world profile without its server
+        write_new(repo, WorldRecord(id=world, edition="java", location=world))
+        written.append(f"../../worlds/{world}/world.yaml")
     return Created(server_id, folder, [BLUEPRINT, *written])
 
 

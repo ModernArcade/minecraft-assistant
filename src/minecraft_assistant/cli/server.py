@@ -18,6 +18,7 @@ from minecraft_assistant.cli.worlds import locate_or_refuse
 from minecraft_assistant.server import blueprint, client, deploy, mods, revisions
 from minecraft_assistant.server.create import InvalidServerRequest, ServerExists, create
 from minecraft_assistant.server.pack import Packwiz, PackwizFailed
+from minecraft_assistant.world import records
 
 GROUP_HELP = """
 Work with servers: their blueprints and mods
@@ -60,6 +61,8 @@ FLAGS
   --memory <size>                Memory the server counts on, such as 3G or 1536M
   --mod-loader <loader>          fabric or neoforge; leave out for a vanilla server
   --mod-loader-version <version> Pin this mod loader build; the newest is used otherwise
+  --new-world                    Start a new world, recorded as <world-id>, made on the first deploy
+  --seed <seed>                  The new world's seed; random otherwise
   --worlds <path>                Use this worlds repository
   --json                         Print the result as JSON
   -h, --help                     Show help for this command
@@ -67,12 +70,15 @@ FLAGS
 EXAMPLES
   $ minecraft-assistant server create family-survival --world family-survival --minecraft 1.21.1 --memory 3G
   $ minecraft-assistant server create family-survival --world family-survival --minecraft 1.21.1 --mod-loader neoforge --memory 4G --json
+  $ minecraft-assistant server create creative-build --world creative-build --new-world --seed 8675309 --minecraft 1.21.1 --memory 2G
 
 NOTES
   Writes servers/<id>/blueprint.yaml, and for a modded server an empty
   packwiz pack in servers/<id>/pack/. The server listens on port 25565; edit
-  the blueprint to change that, or to add settings. Nothing runs until the
-  server is deployed. packwiz is built the first time a pack is made, which
+  the blueprint to change that, or to add settings. With --new-world, it
+  also records the world's profile, pointing at an empty folder in storage;
+  the server makes a normal world there on its first start, with a random
+  seed unless --seed is given. Nothing runs until the server is deployed. packwiz is built the first time a pack is made, which
   takes about a minute and needs Docker.
 
 EXIT CODES
@@ -182,17 +188,24 @@ def _pack(ctx: click.Context, folder: Path, found: blueprint.Blueprint) -> Packw
 @click.option("--memory", "memory", required=True, metavar="<size>")
 @click.option("--mod-loader", "mod_loader", type=click.Choice(["fabric", "neoforge"]), metavar="<loader>")
 @click.option("--mod-loader-version", "mod_loader_version", metavar="<version>")
+@click.option("--new-world", "new_world", is_flag=True)
+@click.option("--seed", "seed", metavar="<seed>")
 @worlds_option
 @json_option
 @click.pass_context
 def create_command(
     ctx: click.Context, server_id: str, world: str, minecraft: str, memory: str,
-    mod_loader: str | None, mod_loader_version: str | None, worlds_path: str | None, as_json: bool,
+    mod_loader: str | None, mod_loader_version: str | None, new_world: bool, seed: str | None,
+    worlds_path: str | None, as_json: bool,
 ) -> None:
     repo = locate_or_refuse(ctx, worlds_path).path
+    storage = records.storage_root(None, os.environ, current_settings().storage)
     try:
         with _outside_refusals():
-            made = create(repo, server_id, world, minecraft, memory, mod_loader, mod_loader_version)
+            made = create(
+                repo, server_id, world, minecraft, memory, mod_loader, mod_loader_version,
+                new_world=new_world, seed=seed, storage=storage,
+            )
     except InvalidServerRequest as error:
         raise Refusal("Can't create that server", [str(error)], code=EXIT_CANNOT_RUN) from error
     except ServerExists as error:
@@ -206,6 +219,8 @@ def create_command(
     say(
         f"Server {made.server} created",
         columns([("folder", str(made.folder)), ("written", ", ".join(made.written))])
+        + ([f"The world {world} is made on the first deploy: a normal world, "
+            + (f"with seed {seed}." if seed is not None else "with a random seed.")] if new_world else [])
         + ["Nothing is running yet; deploying it starts it."],
     )
 

@@ -57,11 +57,15 @@ CLI (see [Running the server by hand](#running-the-server-by-hand)).
    person needs to set up access from outside, which this tool doesn't do.
 3. **The world.** A server plays a world recorded in the worlds repository.
    Record an existing Java world with `minecraft-assistant world add <path> --id <id>`.
-   A brand-new world can't be recorded by a command yet; say so.
+   For a brand-new world, use `--new-world` in the next step. Ask whether
+   they want a random world or have a seed in mind (from a seed website, or
+   another world), and pass it with `--seed`. The seed only matters when the
+   world is made: changing it later does nothing to an existing world.
 4. **Create the blueprint:**
    `minecraft-assistant server create <id> --world <world-id> --minecraft <version> --memory <size>`,
    adding `--mod-loader fabric` or `--mod-loader neoforge` for a modded
-   server. Use the world's own Minecraft version: opening a world in a newer
+   server, and `--new-world` (with `--seed <seed>` if they chose one) for a
+   new world. Use the world's own Minecraft version: opening a world in a newer
    version can't be undone.
 5. **Add mods** (below), then **plan and deploy** (below). The first deploy
    asks which driver: explain that `localhost` runs the server with Docker on

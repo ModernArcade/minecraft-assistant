@@ -165,6 +165,74 @@ def test_a_failed_pack_leaves_no_half_made_server(repo: Path, monkeypatch: pytes
     assert not (repo / "servers" / "family-survival").exists()
 
 
+def test_create_with_a_new_world_records_its_profile(repo: Path, tmp_path: Path) -> None:
+    storage = tmp_path / "storage"
+    made = create(repo, "creative-build", "creative-build", "1.21.1", "2G", new_world=True, storage=storage)
+    assert made.written == ["blueprint.yaml", "../../worlds/creative-build/world.yaml"]
+    assert (repo / "worlds" / "creative-build" / "world.yaml").read_text() == (
+        "schema_version: 1\nid: creative-build\nedition: java\nlocation: creative-build\nprotected_regions: []\n"
+    )
+    _, blueprint = find(repo, "creative-build")
+    assert blueprint.settings == {}, "random seed, normal world: nothing set"
+    assert not (storage / "creative-build").exists(), "the server makes the world on its first deploy"
+    assert check_servers(repo).messages == []
+
+
+def test_a_chosen_seed_goes_in_the_settings(repo: Path, tmp_path: Path) -> None:
+    create(repo, "creative-build", "creative-build", "1.21.1", "2G", new_world=True, seed="-4172144997902289642",
+           storage=tmp_path)
+    folder, blueprint = find(repo, "creative-build")
+    assert blueprint.settings == {"level-seed": "-4172144997902289642"}
+    assert 'level-seed: "-4172144997902289642"' in (folder / "blueprint.yaml").read_text()
+
+
+@pytest.mark.parametrize(
+    ("world", "seed", "storage", "message"),
+    [
+        ("family-survival", None, True, "a world profile named family-survival already exists: leave out --new-world"),
+        ("creative-build", None, False, "no storage folder is set"),
+        ("creative-build", None, "full", "already exists and isn't empty: record that world with world add"),
+    ],
+)
+def test_a_new_world_is_never_one_that_exists(
+    repo: Path, tmp_path: Path, world: str, seed: str | None, storage: bool | str, message: str
+) -> None:
+    root = tmp_path / "storage"
+    if storage == "full":
+        (root / world / "region").mkdir(parents=True)
+    with pytest.raises(InvalidServerRequest, match=message):
+        create(repo, "creative-build", world, "1.21.1", "2G", new_world=True, seed=seed, storage=root if storage else None)
+    assert not (repo / "servers").exists() and not (repo / "worlds" / "creative-build").exists()
+
+
+def test_a_seed_needs_a_new_world(repo: Path) -> None:
+    with pytest.raises(InvalidServerRequest, match="--seed needs --new-world: an existing world keeps its own seed"):
+        create(repo, "family-survival", "family-survival", "1.21.1", "3G", seed="1")
+
+
+def test_a_failed_pack_leaves_no_world_profile(repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(FakePackwiz, "init", lambda self, *a: (_ for _ in ()).throw(RuntimeError("no network")))
+    with pytest.raises(RuntimeError):
+        create(repo, "creative-build", "creative-build", "1.21.1", "2G", "fabric", new_world=True, storage=tmp_path)
+    assert not (repo / "worlds" / "creative-build").exists()
+
+
+def test_cli_create_with_a_new_world(capsys: pytest.CaptureFixture[str], repo: Path, tmp_path: Path) -> None:
+    (tmp_path / "no-config.yaml").write_text(f"storage: {tmp_path / 'storage'}\n")
+    code, out, err = invoke(
+        capsys, "server", "create", "creative-build", "--world", "creative-build", "--new-world", "--seed", "8675309",
+        "--minecraft", "1.21.1", "--memory", "2G", "--worlds", str(repo),
+    )
+    assert (code, out) == (EXIT_OK, "")
+    assert err.splitlines() == [
+        "Server creative-build created",
+        f"  folder   {repo / 'servers' / 'creative-build'}",
+        "  written  blueprint.yaml, ../../worlds/creative-build/world.yaml",
+        "  The world creative-build is made on the first deploy: a normal world, with seed 8675309.",
+        "  Nothing is running yet; deploying it starts it.",
+    ]
+
+
 def test_adding_brings_required_mods_and_decides_sides(repo: Path) -> None:
     blueprint, packwiz = modded(repo)
     result = mods.add_mod(blueprint, packwiz, "modmenu")

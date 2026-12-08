@@ -584,7 +584,7 @@ to the tools people already use, such as `docker compose`.
 
 | Command | What it does |
 |---|---|
-| `server create <id> --world <world-id> --minecraft <version> [--mod-loader fabric\|neoforge [--mod-loader-version <v>]] --memory <size>` | writes the blueprint, and an empty pack when there's a mod loader, pinning the newest mod loader build unless one is given; refuses if the server exists |
+| `server create <id> --world <world-id> [--new-world [--seed <seed>]] --minecraft <version> [--mod-loader fabric\|neoforge [--mod-loader-version <v>]] --memory <size>` | writes the blueprint, and an empty pack when there's a mod loader, pinning the newest mod loader build unless one is given; refuses if the server exists. `--new-world` also records the world's profile, pointing at an empty folder named after it in storage; the server makes a normal world there on its first start, with a random seed unless `--seed` is given (written as the `level-seed` setting). It refuses a world that already has a profile or a non-empty folder, and `--seed` without `--new-world` |
 | `server add-mod <id> <project> [--side <side>] [--update-dependencies]` | adds the newest release (by date) for the exact Minecraft version and mod loader, with its required dependencies; refuses a mod Modrinth lists as incompatible with one in the pack, either way round; a mod already present is left alone and reported, with any newer version; a dependency that needs updating refuses unless `--update-dependencies` |
 | `server remove-mod <id> <project>` | removes a mod; refuses while another mod needs it |
 | `server plan <id>` | what a deploy would do; changes nothing. Shows, apart from the plan, whether the server is running and who is online right now |
