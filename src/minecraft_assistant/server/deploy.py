@@ -180,7 +180,7 @@ def _mod_drift(expected: dict[str, str], found: dict[str, str], pack: Path | Non
     changed = sorted(pid for pid in set(expected) | set(found) if expected.get(pid) != found.get(pid))
     if not changed:
         return []
-    keys = {m.project_id: m.slug for m in installed(pack) if m.project_id} if pack and pack.is_dir() else {}
+    keys = {m.provider_project_id: m.slug for m in installed(pack) if m.provider_project_id} if pack and pack.is_dir() else {}
     versions = [v for pid in changed for v in (expected.get(pid), found.get(pid)) if v]
     try:
         numbers = {vid: r.version_number for vid, r in modrinth.releases(versions).items()}

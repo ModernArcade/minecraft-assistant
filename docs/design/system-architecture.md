@@ -91,7 +91,7 @@ The following priorities should guide implementation, in approximately this orde
 
 The project will not initially attempt to:
 
-- Become a comprehensive Minecraft mod repository.
+- Become a comprehensive Minecraft mod provider.
 - Replace Modrinth or CurseForge.
 - Replace packwiz.
 - Replace Prism Launcher.

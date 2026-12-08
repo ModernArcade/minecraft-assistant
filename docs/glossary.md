@@ -58,12 +58,12 @@ running or stopped.
 
 | Term | Status | Meaning |
 |---|---|---|
-| **Mod** | Draft | Code that adds to or changes Minecraft (gameplay, visuals, mechanics, world generation), loaded by a mod loader. Usually published on a mod repository. |
+| **Mod** | Draft | Code that adds to or changes Minecraft (gameplay, visuals, mechanics, world generation), loaded by a mod loader. Usually published on a mod provider. |
 | **Modpack** | Draft | A curated set of mods, with their config files and sometimes resource packs and quests, chosen to work together. |
 | **Mod loader** | Draft | The software that loads mods into Minecraft: it patches the game as it starts and gives mods an API to work through. Fabric, NeoForge, Forge. Say "mod loader", not bare "loader". |
 | **Mod runtime** | Draft | What actually runs a modded game: a Java version plus a mod loader build, at exact versions, on a server or a client. |
 | **Lock** | Draft | What a revision pins beyond its contents: the exact image (by digest), and anything else resolved at deploy time. Mod versions and checksums are pinned in the pack, and the Minecraft version and mod loader in the blueprint, both frozen in the revision's contents. |
-| **Mod repository** | Existing | A site that hosts mods and modpacks for download: Modrinth, CurseForge. |
+| **Mod provider** | Draft | A site that hosts mods and modpacks for download, each one a project with its own id and versions: Modrinth, CurseForge. Not "mod repository": here a repository is the worlds repository. |
 | **Modpack manager** | Existing | A tool that keeps a modpack's definition reproducible and up to date: packwiz. |
 
 ## Players

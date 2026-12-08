@@ -29,7 +29,7 @@ class InstalledMod:
     name: str
     filename: str
     side: str
-    project_id: str | None
+    provider_project_id: str | None  # the mod's project on its provider (Modrinth's mod-id)
     version_id: str | None
     url: str | None = None
 

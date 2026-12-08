@@ -55,8 +55,8 @@ def server_mods(pack: Path) -> tuple[list[str], list[str]]:
     for mod in installed(pack):
         if mod.file.parent.name != "mods" or mod.side == "client":
             continue
-        if mod.project_id and mod.version_id:
-            projects.append(f"{mod.project_id}:{mod.version_id}")
+        if mod.provider_project_id and mod.version_id:
+            projects.append(f"{mod.provider_project_id}:{mod.version_id}")
         elif mod.url:
             urls.append(mod.url)
     return projects, urls
