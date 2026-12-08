@@ -16,6 +16,9 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 
+from minecraft_assistant.messages import message
+from minecraft_assistant.server.blueprint import check_servers
+
 MARKER = "minecraft-worlds.yaml"
 ENV_VAR = "MINECRAFT_WORLDS"
 SCHEMA_VERSION = 1
@@ -82,41 +85,47 @@ def locate(
 @dataclass
 class CheckResult:
     path: Path
-    problems: list[str] = field(default_factory=list)
+    messages: list[dict[str, str]] = field(default_factory=list)
 
     @property
     def valid(self) -> bool:
-        return not self.problems
+        return not any(m["level"] == "error" for m in self.messages)
 
 
 def check(path: Path) -> CheckResult:
+    """Check the marker file, then every server's blueprint and instance file."""
     result = CheckResult(path)
+    _check_marker(path, result)
+    if result.valid:
+        result.messages += check_servers(path).messages
+    return result
+
+
+def _check_marker(path: Path, result: CheckResult) -> None:
+    def problem(text: str) -> None:
+        result.messages.append(message("error", text, MARKER))
     try:
         raw: Any = YAML(typ="safe").load((path / MARKER).read_text(encoding="utf-8"))
     except YAMLError as error:
-        result.problems.append(f"{MARKER} is not valid YAML: {_first_line(error)}")
-        return result
+        problem(f"not valid YAML: {_first_line(error)}")
+        return
     if not isinstance(raw, dict):
-        result.problems.append(f"{MARKER} must be a mapping of settings")
-        return result
+        problem("must be a mapping of settings")
+        return
     version = raw.get("schema_version")
     if version is None:
-        result.problems.append(f"{MARKER} has no schema_version")
-        return result
+        problem("no schema_version")
+        return
     if version != SCHEMA_VERSION:
-        result.problems.append(
-            f"{MARKER} has schema_version {version}; this version of "
-            f"minecraft-assistant reads {SCHEMA_VERSION}"
-        )
-        return result
+        problem(f"schema_version {version}: this version of minecraft-assistant reads {SCHEMA_VERSION}")
+        return
     try:
         WorldsConfig.model_validate(raw)
     except ValidationError as error:
         for issue in error.errors():
             where = ".".join(str(part) for part in issue["loc"])
-            message = "unknown setting" if issue["type"] == "extra_forbidden" else issue["msg"]
-            result.problems.append(f"{MARKER}: {where}: {message}")
-    return result
+            text = "unknown setting" if issue["type"] == "extra_forbidden" else issue["msg"]
+            problem(f"{where}: {text}")
 
 
 def _first_line(error: YAMLError) -> str:

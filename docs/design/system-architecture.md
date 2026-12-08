@@ -500,7 +500,7 @@ Directories are created when their first real content arrives, not before. Modul
 
 ## Worlds Repository Contract
 
-A worlds repository is any directory containing a `minecraft-worlds.yaml` marker file. The marker currently holds only `schema_version: 1`. Unknown settings are rejected, so a typo can't pass silently. Shared defaults are added to the schema when a command first uses them. `minecraft-assistant worlds check` validates the marker. Its JSON Schema is `schemas/minecraft-worlds.schema.json`.
+A worlds repository is any directory containing a `minecraft-worlds.yaml` marker file. The marker currently holds only `schema_version: 1`. Unknown settings are rejected, so a typo can't pass silently. Shared defaults are added to the schema when a command first uses them. `minecraft-assistant worlds check` validates the marker, then every server's `blueprint.yaml` and `instance.yaml` ([server management](server-management.md#server-blueprint)). Its JSON Schema is `schemas/minecraft-worlds.schema.json`. With `--json` it reports `path`, `source`, `valid`, and `messages` in the shared format below, each with a `file` relative to the repository; `valid` is false only when a message is an `error`, so warnings never fail the check. `world snapshot` and `world verify` report their verification `messages` the same way.
 
 The world record format is in [World Metadata](#world-metadata). `minecraft-assistant world add` writes new records and never overwrites one.
 
@@ -1027,7 +1027,7 @@ The fields work as follows:
 - `world.record` is present only when the tested world matches a recorded world.
 - `version`, `data_version`, `last_played` and `last_modified` describe the world at that moment. `last_played` comes from `level.dat` and is updated by Minecraft whenever it saves. `last_modified` is the newest file modification time, so it also catches offline edits by other tools. Both are hints. `content_sha256` is the exact identity.
 - A snapshot manifest records the same world fields as the load-test `world` section.
-- `messages` lists what tools reported, in order. Each entry has `level` (`error` or `warning`; `info` and `debug` are reserved), `source` (`minecraft-server`, `chunker`, or `minecraft-assistant`), an optional `check` id it relates to, and the `text`, verbatim when it comes from a tool.
+- `messages` lists what tools reported, in order. Each entry has `level` (`error` or `warning`; `info` and `debug` are reserved), `source` (`minecraft-server`, `chunker`, or `minecraft-assistant`), an optional `check` id it relates to, an optional `file` it is about, and the `text`, verbatim when it comes from a tool.
 
 ### Trim plan
 

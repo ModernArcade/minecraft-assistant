@@ -24,6 +24,7 @@ from minecraft_assistant.cli.output import (
 )
 from minecraft_assistant.cli.worlds import locate_or_refuse
 from minecraft_assistant import settings as settings_file
+from minecraft_assistant.messages import message
 from minecraft_assistant.paths import OutputNotEmpty, prepare_output_dir
 from minecraft_assistant import worlds as worlds_repo
 from minecraft_assistant.containers import (
@@ -635,7 +636,7 @@ def snapshot_command(ctx: click.Context, path: Path, output: Path | None, as_jso
                 "archive_sha256": made.archive_sha256,
                 "content_sha256": made.content_sha256,
                 "verified": checked.ok,
-                "problems": checked.problems,
+                "messages": [message("error", text) for text in checked.problems],
             }
         )
     rows = [("archive", str(made.archive)), ("manifest", str(made.manifest)), ("files", f"{made.files:,}")]
@@ -657,7 +658,7 @@ def verify_command(ctx: click.Context, archive: Path, as_json: bool) -> None:
         raise Refusal("No such snapshot", [str(archive.resolve())], code=EXIT_CANNOT_RUN)
     checked = snapshot.verify(archive)
     if as_json:
-        emit_json({"archive": str(checked.archive), "checked": checked.checked, "ok": checked.ok, "problems": checked.problems})
+        emit_json({"archive": str(checked.archive), "checked": checked.checked, "ok": checked.ok, "messages": [message("error", text) for text in checked.problems]})
     elif checked.ok:
         say("Snapshot matches its manifest", columns([("archive", str(checked.archive)), ("files", f"{checked.checked:,}")]))
     else:

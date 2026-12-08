@@ -54,10 +54,10 @@ def test_valid_marker_has_no_problems(make_worlds_repo: Callable[..., Path]) -> 
 @pytest.mark.parametrize(
     ("marker", "problem"),
     [
-        ("schema_version: [1\n", "is not valid YAML"),
+        ("schema_version: [1\n", "not valid YAML"),
         ("- 1\n", "must be a mapping"),
-        ("{}\n", "has no schema_version"),
-        ("schema_version: 2\n", "has schema_version 2; this version of minecraft-assistant reads 1"),
+        ("{}\n", "no schema_version"),
+        ("schema_version: 2\n", "schema_version 2: this version of minecraft-assistant reads 1"),
         ("schema_version: 1\ncolour: blue\n", "colour: unknown setting"),
     ],
 )
@@ -66,7 +66,9 @@ def test_invalid_markers_are_reported(
 ) -> None:
     result = worlds.check(make_worlds_repo(marker=marker))
     assert not result.valid
-    assert any(problem in line for line in result.problems), result.problems
+    texts = [m["text"] for m in result.messages if m["level"] == "error"]
+    assert any(problem in text for text in texts), texts
+    assert all(m["file"] == worlds.MARKER for m in result.messages)
 
 
 def test_the_install_guide_marker_is_valid(tmp_path: Path) -> None:

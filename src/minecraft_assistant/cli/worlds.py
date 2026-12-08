@@ -8,6 +8,7 @@ from pathlib import Path
 import click
 
 from minecraft_assistant import worlds
+from minecraft_assistant.messages import line
 from minecraft_assistant.cli.base import HelpGroup, current_settings, json_option, worlds_option
 from minecraft_assistant.cli.output import (
     EXIT_CANNOT_RUN,
@@ -86,15 +87,14 @@ def check(ctx: click.Context, worlds_path: str | None, as_json: bool) -> None:
                 "path": str(result.path),
                 "source": located.source,
                 "valid": result.valid,
-                "problems": result.problems,
+                "messages": result.messages,
             }
         )
     else:
         rows = [("path", str(result.path)), ("source", SOURCE_LABEL[located.source])]
-        if result.valid:
-            say("Worlds repository is valid", columns(rows))
-        else:
-            say("Worlds repository has problems", columns(rows) + result.problems)
+        lines = [line(m) for m in result.messages]
+        title = "Worlds repository is valid" if result.valid else "Worlds repository has problems"
+        say(title, columns(rows) + lines)
     if not result.valid:
         ctx.exit(EXIT_FAILED)
 

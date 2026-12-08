@@ -22,6 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 
+from minecraft_assistant.messages import message
 from minecraft_assistant.paths import PathEscape, resolve_within
 from minecraft_assistant.world.records import ID_PATTERN, record_path
 
@@ -109,8 +110,21 @@ class Instance(_Open):
 
 @dataclass
 class ServerCheck:
-    problems: list[str] = field(default_factory=list)
-    warnings: list[str] = field(default_factory=list)
+    messages: list[dict[str, str]] = field(default_factory=list)
+
+    def error(self, file: str, text: str) -> None:
+        self.messages.append(message("error", text, file))
+
+    def warning(self, file: str, text: str) -> None:
+        self.messages.append(message("warning", text, file))
+
+    @property
+    def problems(self) -> list[str]:
+        return [f"{m['file']}: {m['text']}" for m in self.messages if m["level"] == "error"]
+
+    @property
+    def warnings(self) -> list[str]:
+        return [f"{m['file']}: {m['text']}" for m in self.messages if m["level"] == "warning"]
 
 
 def check_servers(repo: Path) -> ServerCheck:
@@ -123,15 +137,15 @@ def check_servers(repo: Path) -> ServerCheck:
         where = f"{SERVERS}/{folder.name}"
         blueprint_file = folder / BLUEPRINT
         if not blueprint_file.is_file():
-            result.warnings.append(f"{where}: no {BLUEPRINT}, so it isn't a server")
+            result.warning(where, f"no {BLUEPRINT}, so it isn't a server")
             continue
         blueprint = _load(blueprint_file, Blueprint, f"{where}/{BLUEPRINT}", result)
         if isinstance(blueprint, Blueprint):
             _check_blueprint(repo, folder, blueprint, f"{where}/{BLUEPRINT}", result)
             if blueprint.id in owners:
-                result.problems.append(
-                    f"{where}/{BLUEPRINT}: id {blueprint.id} is also used by {owners[blueprint.id]}; "
-                    "give each server its own id"
+                result.error(
+                    f"{where}/{BLUEPRINT}",
+                    f"id {blueprint.id} is also used by {owners[blueprint.id]}; give each server its own id",
                 )
             else:
                 owners[blueprint.id] = where
@@ -145,48 +159,46 @@ def _load(path: Path, model: type[BaseModel], where: str, result: ServerCheck) -
     try:
         raw: Any = YAML(typ="safe").load(path.read_text(encoding="utf-8"))
     except YAMLError as error:
-        result.problems.append(f"{where} is not valid YAML: {str(error).strip().splitlines()[0]}")
+        result.error(where, f"not valid YAML: {str(error).strip().splitlines()[0]}")
         return None
     if not isinstance(raw, dict):
-        result.problems.append(f"{where} must be a mapping of fields")
+        result.error(where, "must be a mapping of fields")
         return None
     version = raw.get("schema_version")
     if version != 1:
         found = "no schema_version" if version is None else f"schema_version {version}"
-        result.problems.append(f"{where} has {found}; this version of minecraft-assistant reads 1")
+        result.error(where, f"{found}: this version of minecraft-assistant reads 1")
         return None
     try:
         loaded = model.model_validate(raw)
     except ValidationError as error:
         for issue in error.errors():
-            result.problems.append(f"{where}: {_location(issue['loc'])}: {_message(issue)}")
+            result.error(where, f"{_location(issue['loc'])}: {_message(issue)}")
         return None
     for name in _unknown_fields(loaded):
-        result.warnings.append(f"{where}: {name}: unknown field")
+        result.warning(where, f"{name}: unknown field")
     return loaded
 
 
 def _check_blueprint(repo: Path, folder: Path, blueprint: Blueprint, where: str, result: ServerCheck) -> None:
     if blueprint.id != folder.name:
-        result.warnings.append(f"{where}: the folder is {folder.name} but the id is {blueprint.id}")
+        result.warning(where, f"the folder is {folder.name} but the id is {blueprint.id}")
     for key, reason in REFUSED_SETTINGS.items():
         if key in blueprint.settings:
-            result.problems.append(f"{where}: settings: {key} can't be set here: {reason}")
+            result.error(where, f"settings: {key} can't be set here: {reason}")
     has_loader = blueprint.minecraft.mod_loader is not None
     if has_loader != (blueprint.pack is not None):
-        result.problems.append(
-            f"{where}: a modded server has both minecraft.mod_loader and pack; a vanilla server has neither"
-        )
+        result.error(where, "a modded server has both minecraft.mod_loader and pack; a vanilla server has neither")
     if blueprint.pack is not None:
         try:
             pack = resolve_within(folder, blueprint.pack)
         except PathEscape:
-            result.problems.append(f"{where}: pack: {blueprint.pack} is outside the server's folder")
+            result.error(where, f"pack: {blueprint.pack} is outside the server's folder")
         else:
             if not (pack / "pack.toml").is_file():
-                result.problems.append(f"{where}: pack: {blueprint.pack} has no pack.toml")
+                result.error(where, f"pack: {blueprint.pack} has no pack.toml")
     if not record_path(repo, blueprint.world).is_file():
-        result.problems.append(f"{where}: world: no world profile named {blueprint.world}")
+        result.error(where, f"world: no world profile named {blueprint.world}")
 
 
 def _unknown_fields(model: BaseModel, prefix: str = "") -> Iterator[str]:

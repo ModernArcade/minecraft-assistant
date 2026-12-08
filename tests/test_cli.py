@@ -145,7 +145,14 @@ def test_check_json_is_data_on_stdout(
     payload = json.loads(out)
     assert payload["valid"] is False
     assert payload["source"] == "flag"
-    assert payload["problems"]
+    assert payload["messages"] == [
+        {
+            "level": "error",
+            "source": "minecraft-assistant",
+            "file": "minecraft-worlds.yaml",
+            "text": "schema_version 2: this version of minecraft-assistant reads 1",
+        }
+    ]
 
 
 def test_check_finds_repository_from_current_folder(
@@ -158,3 +165,55 @@ def test_check_finds_repository_from_current_folder(
     code, _, err = invoke(capsys, "worlds", "check")
     assert code == EXIT_OK
     assert "found from the current folder" in err
+
+
+def _repo_with_server(make_worlds_repo: Callable[..., Path], folder: str, extra: str = "") -> Path:
+    root = make_worlds_repo()
+    world = root / "worlds" / "family-survival"
+    world.mkdir(parents=True)
+    (world / "world.yaml").write_text("schema_version: 1\nid: family-survival\nedition: java\n")
+    server = root / "servers" / folder
+    server.mkdir(parents=True)
+    (server / "blueprint.yaml").write_text(
+        "schema_version: 1\nid: family-survival\nminecraft:\n  edition: java\n  version: \"1.21.1\"\n"
+        "world: family-survival\nexpects:\n  memory: 3G\n  ports:\n    - {port: 25565, protocol: tcp}\n" + extra
+    )
+    return root
+
+
+def test_check_lists_server_warnings_and_stays_valid(
+    capsys: pytest.CaptureFixture[str], make_worlds_repo: Callable[..., Path]
+) -> None:
+    root = _repo_with_server(make_worlds_repo, "survival")
+    code, out, err = invoke(capsys, "worlds", "check", "--worlds", str(root))
+    assert (code, out) == (EXIT_OK, "")
+    lines = err.splitlines()
+    assert lines[0] == "Worlds repository is valid"
+    assert lines[-1] == "  warning: servers/survival/blueprint.yaml: the folder is survival but the id is family-survival"
+
+
+def test_check_fails_on_a_server_error(
+    capsys: pytest.CaptureFixture[str], make_worlds_repo: Callable[..., Path]
+) -> None:
+    root = _repo_with_server(make_worlds_repo, "family-survival", "settings:\n  server-port: 25566\n")
+    code, out, err = invoke(capsys, "worlds", "check", "--worlds", str(root))
+    assert (code, out) == (EXIT_FAILED, "")
+    lines = err.splitlines()
+    assert lines[0] == "Worlds repository has problems"
+    assert lines[-1] == (
+        "  servers/family-survival/blueprint.yaml: settings: server-port can't be set here: "
+        "ports go in expects.ports; exposing them is the infrastructure's job"
+    )
+    code, out, _ = invoke(capsys, "worlds", "check", "--worlds", str(root), "--json")
+    assert code == EXIT_FAILED
+    payload = json.loads(out)
+    assert payload["valid"] is False
+    assert payload["messages"] == [
+        {
+            "level": "error",
+            "source": "minecraft-assistant",
+            "file": "servers/family-survival/blueprint.yaml",
+            "text": "settings: server-port can't be set here: ports go in expects.ports; "
+            "exposing them is the infrastructure's job",
+        }
+    ]

@@ -174,5 +174,5 @@ def test_an_instance_with_a_bad_choice_is_a_problem(repo: Path) -> None:
 def test_a_newer_schema_version_is_refused(repo: Path) -> None:
     server(repo, VANILLA.replace("schema_version: 1", "schema_version: 2"))
     assert check_servers(repo).problems == [
-        "servers/family-survival/blueprint.yaml has schema_version 2; this version of minecraft-assistant reads 1"
+        "servers/family-survival/blueprint.yaml: schema_version 2: this version of minecraft-assistant reads 1"
     ]

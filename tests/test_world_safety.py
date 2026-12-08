@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import io
 import tarfile
 from collections.abc import Callable
@@ -189,6 +191,10 @@ def test_cli_snapshot_then_verify(capsys: pytest.CaptureFixture[str], world: Pat
     archive.write_bytes(archive.read_bytes()[:-10])
     code, _, err = invoke(capsys, "world", "verify", str(archive))
     assert code == EXIT_FAILED and err.splitlines()[0] == "Snapshot does not match its manifest"
+    code, out, _ = invoke(capsys, "world", "verify", str(archive), "--json")
+    assert code == EXIT_FAILED
+    messages = json.loads(out)["messages"]
+    assert messages and all(m["level"] == "error" and m["source"] == "minecraft-assistant" for m in messages)
 
 
 def test_cli_copy_refuses_a_non_empty_output(capsys: pytest.CaptureFixture[str], world: Path, tmp_path: Path) -> None:
