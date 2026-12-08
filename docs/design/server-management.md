@@ -233,6 +233,16 @@ recommends:                        # optional
   hand; a change made there with packwiz directly is drift. Upgrading
   Minecraft changes the blueprint, then packwiz's own migration moves the
   mods along.
+- **The server's mod list is generated at deploy** (*decided*, from a
+  prototype): Minecraft Assistant reads the pack and writes the exact,
+  pinned list into the server package. The server never fetches the pack
+  itself (the image's `PACKWIZ_URL`): that would make editing the pack a
+  deploy, applied on the next restart with no snapshot, test run or
+  revision, and would need a pack host up at every start. The pack is still
+  served to players.
+- **Sides are decided deliberately:** Modrinth's side data isn't reliable (a
+  server-only tool can arrive marked for both), so each mod's side is checked
+  when it's added.
 - **Nothing derivable is copied by hand** (*decided*): the server's mod list,
   the client files and the server list are generated from the pack and the
   blueprint, never kept alongside them.
@@ -819,8 +829,9 @@ fallback that starts with the last mods that worked is worth designing.
 
 - Names: "server blueprint" is a working name.
 - Where test runs happen, and its setting.
-- Generating the server's mod list from the pack, or letting the server image
-  install the pack itself: to settle with the first prototype.
+- Whether the server image can start with the mods already on disk when its
+  download sources (Modrinth, Fabric's servers) can't be reached; today it
+  stops.
 - Servers from a published modpack (R41): whether people can add their own
   mods on top, and how pack versions are compared before an upgrade. The
   server image can install such packs itself; a CurseForge API key, where
