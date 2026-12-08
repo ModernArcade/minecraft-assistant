@@ -638,6 +638,9 @@ first.
       { "kind": "setting", "key": "motd", "expected": "Welcome back!", "found": "Happy birthday!" } ],
     "touches_world": true,
     "snapshot": "take",
+    "messages": [
+      { "level": "warning", "source": "minecraft-assistant",
+        "text": "level-seed has no effect: the world already exists and keeps its own seed" } ],
     "blocked": [] },
   "status": {
     "checked_at": "2026-12-07T21:14:03Z",
@@ -657,6 +660,10 @@ first.
 - `drift`: `expected` is the value in the current revision; `found` is the
   value in the server's files now.
 - `snapshot`: `take`, or why it's skipped (`client_only`, `new_world`).
+- `messages`: warnings about the plan, in the shared message format; today,
+  a change to a setting Minecraft only reads when it makes a world
+  (`level-seed`, `level-type`, `generator-settings`) once the world exists.
+  They never block a deploy.
 - `blocked`: why a deploy can't go ahead now; empty means ready.
 
 ```json

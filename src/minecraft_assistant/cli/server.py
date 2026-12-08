@@ -484,6 +484,8 @@ def plan_command(ctx: click.Context, server_id: str, driver: str | None, worlds_
         lines.append(_change_line(change))
     for entry in planned["drift"]:
         lines.append(f"hand edit: {entry['kind']} {entry['key']}: expected {entry['expected']}, found {entry['found']}")
+    for entry in planned["messages"]:
+        lines.append(f"{entry['level']}: {entry['text']}")
     for reason in planned["blocked"]:
         lines.append(f"blocked: {reason}")
     say("Ready to deploy" if not planned["blocked"] else "Can't deploy yet", lines)

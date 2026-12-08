@@ -198,6 +198,33 @@ def test_a_change_to_a_running_server_snapshots_with_saving_paused(setup: Path, 
     }
 
 
+def test_world_creation_settings_on_an_existing_world_are_flagged(setup: Path, tmp_path: Path) -> None:
+    deployed_with_world(setup, tmp_path)
+    blueprint = setup / "servers" / "family-survival" / "blueprint.yaml"
+    blueprint.write_text(blueprint.read_text().replace("settings:\n", "settings:\n  level-seed: \"42\"\n  level-type: minecraft:flat\n"))
+    data = deploy.plan(context(setup)).data
+    assert [m["text"] for m in data["messages"]] == [
+        "level-seed has no effect: the world already exists and keeps its own seed",
+        "level-type has no effect: the world already exists and keeps its own world generation",
+    ]
+    assert data["messages"][0] == {"level": "warning", "source": "minecraft-assistant", "text": data["messages"][0]["text"]}
+    assert data["blocked"] == [], "a warning, not a block"
+
+
+def test_a_seed_for_a_world_not_made_yet_is_not_flagged(setup: Path) -> None:
+    blueprint = setup / "servers" / "family-survival" / "blueprint.yaml"
+    blueprint.write_text(blueprint.read_text() + "settings:\n  level-seed: \"42\"\n")
+    assert deploy.plan(context(setup)).data["messages"] == []
+
+
+def test_cli_plan_shows_warnings(capsys: pytest.CaptureFixture[str], setup: Path, tmp_path: Path) -> None:
+    deployed_with_world(setup, tmp_path)
+    blueprint = setup / "servers" / "family-survival" / "blueprint.yaml"
+    blueprint.write_text(blueprint.read_text().replace("settings:\n", "settings:\n  level-seed: \"42\"\n"))
+    code, out, err = invoke(capsys, "server", "plan", "family-survival", "--worlds", str(setup))
+    assert "  warning: level-seed has no effect: the world already exists and keeps its own seed" in err.splitlines()
+
+
 def test_hand_edits_block_until_overwritten(setup: Path, tmp_path: Path) -> None:
     deploy.deploy(context(setup), "First deploy")
     compose = tmp_path / "data" / "minecraft-assistant" / "servers" / "family-survival" / "compose.yaml"
@@ -327,7 +354,7 @@ def test_cli_plan_json_keeps_status_outside_the_plan(capsys: pytest.CaptureFixtu
     data = json.loads(out)
     assert list(data) == ["server", "plan", "status"]
     assert list(data["plan"]) == [
-        "current_revision", "driver", "changes", "drift", "touches_world", "snapshot", "blocked"
+        "current_revision", "driver", "changes", "drift", "touches_world", "snapshot", "messages", "blocked"
     ]
     assert data["server"] == "family-survival"
     assert data["status"] == {**data["status"], "running": False, "players_online": []}

@@ -25,6 +25,7 @@ from typing import Any
 from ruamel.yaml import YAML
 
 from minecraft_assistant import containers, modrinth
+from minecraft_assistant.messages import message
 from minecraft_assistant import settings as settings_file
 from minecraft_assistant.server import package, revisions
 from minecraft_assistant.server.blueprint import BLUEPRINT, INSTANCE, Blueprint, Instance
@@ -35,6 +36,7 @@ from minecraft_assistant.world.evidence import Record
 from minecraft_assistant.world.loadtest import NEW_WORLD, READY
 
 DRIVERS = ("localhost",)
+WORLD_CREATION = ("level-seed", "level-type", "generator-settings")  # read only when a world is made
 
 
 @dataclass
@@ -231,6 +233,12 @@ def plan(ctx: Context, overwrite_hand_edits: bool = False) -> Plan:
     touches_world = bool(found_changes or found_drift) and not client_only
     new_world = ctx.world is not None and (not ctx.world.is_dir() or not any(ctx.world.iterdir()))
     snapshot_choice = "client_only" if client_only else "new_world" if new_world else "take"
+    messages = [
+        message("warning", f"{c['key']} has no effect: the world already exists and keeps its own "
+                + ("seed" if c["key"] == "level-seed" else "world generation"))
+        for c in found_changes
+        if c["kind"] == "setting" and c["key"] in WORLD_CREATION and not new_world
+    ]
     data = {
         "current_revision": current,
         "driver": ctx.driver_name,
@@ -238,6 +246,7 @@ def plan(ctx: Context, overwrite_hand_edits: bool = False) -> Plan:
         "drift": found_drift,
         "touches_world": touches_world,
         "snapshot": snapshot_choice,
+        "messages": messages,
         "blocked": blocked,
     }
     return Plan(data, service)
