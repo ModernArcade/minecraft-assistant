@@ -1,0 +1,172 @@
+"""Revisions and history: ``servers/<folder>/revisions/<id>/`` and ``history.jsonl``.
+
+Each deploy freezes a revision: ``revision.yaml`` and a copy of what it was
+made of in ``contents/``. A revision never changes; its status lives in the
+history, one JSON object per line, only ever appended. Each line is flushed
+to disk before the step it describes starts, so an interrupted deploy can be
+resumed. Both layouts were signed off by the owner (ADR-0016); see
+docs/design/server-management.md.
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import os
+import shutil
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from ruamel.yaml import YAML
+
+from minecraft_assistant.server.blueprint import BLUEPRINT, Blueprint
+
+REVISIONS = "revisions"
+REVISION_FILE = "revision.yaml"
+CONTENTS = "contents"
+HISTORY = "history.jsonl"
+EVENTS = ("deploying", "step", "deployed", "failed")
+STEPS = ("snapshot", "stop", "deploy_package", "start", "check")
+UNION_MERGE = "servers/*/history.jsonl merge=union"
+REVISIONS_KEPT = 10
+
+
+def revision_id(now: datetime | None = None) -> str:
+    return (now or datetime.now(UTC)).strftime("%Y%m%dT%H%M%SZ")
+
+
+def timestamp(now: datetime | None = None) -> str:
+    return (now or datetime.now(UTC)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+@dataclass(frozen=True)
+class Revision:
+    server: str
+    description: str
+    assistant_version: str
+    driver: str
+    lock: dict[str, str]
+    previous: str | None = None
+    snapshot: dict[str, str] | None = None
+    snapshot_skipped: str | None = None
+
+    def to_yaml(self) -> dict[str, Any]:
+        data: dict[str, Any] = {"schema_version": 1, "server": self.server}
+        if self.previous:
+            data["previous"] = self.previous
+        data["description"] = self.description
+        data["assistant_version"] = self.assistant_version
+        data["driver"] = self.driver
+        if self.snapshot:
+            data["snapshot"] = self.snapshot
+        else:
+            data["snapshot_skipped"] = self.snapshot_skipped
+        data["lock"] = self.lock
+        return data
+
+
+def write_revision(folder: Path, blueprint: Blueprint, rid: str, revision: Revision) -> Path:
+    """Freeze a revision: its record and a copy of the blueprint, pack and config."""
+    target = folder / REVISIONS / rid
+    contents = target / CONTENTS
+    contents.mkdir(parents=True)
+    shutil.copy2(folder / BLUEPRINT, contents / BLUEPRINT)
+    if blueprint.pack:
+        shutil.copytree(folder / blueprint.pack, contents / blueprint.pack.rstrip("/"))
+    if (folder / "config").is_dir():
+        shutil.copytree(folder / "config", contents / "config")
+    out = io.StringIO()
+    YAML().dump(revision.to_yaml(), out)
+    (target / REVISION_FILE).write_text(out.getvalue(), encoding="utf-8")
+    return target
+
+
+def read_revision(folder: Path, rid: str) -> dict[str, Any]:
+    data: dict[str, Any] = YAML(typ="safe").load((folder / REVISIONS / rid / REVISION_FILE).read_text(encoding="utf-8"))
+    return data
+
+
+def prune(folder: Path, keep_current: str | None, kept: int = REVISIONS_KEPT) -> list[str]:
+    """Remove the oldest revisions beyond ``kept``, never the current one."""
+    root = folder / REVISIONS
+    ids = sorted(p.name for p in root.iterdir() if p.is_dir()) if root.is_dir() else []
+    removed = []
+    for rid in ids[: max(0, len(ids) - kept)]:
+        if rid != keep_current:
+            shutil.rmtree(root / rid)
+            removed.append(rid)
+    return removed
+
+
+def append(folder: Path, event: str, revision: str, **fields: str) -> dict[str, str]:
+    """Append one event and flush it to disk before returning."""
+    entry = {"at": timestamp(), "event": event, "revision": revision, **fields}
+    with (folder / HISTORY).open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        handle.flush()
+        os.fsync(handle.fileno())
+    return entry
+
+
+@dataclass
+class History:
+    events: list[dict[str, Any]] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+
+    def current(self) -> str | None:
+        """The latest revision recorded as deployed."""
+        deployed = [e["revision"] for e in self.events if e["event"] == "deployed"]
+        return deployed[-1] if deployed else None
+
+    def interrupted(self) -> tuple[str, str] | None:
+        """A revision whose last event is a step: (revision, step) to resume from."""
+        last: dict[str, dict[str, Any]] = {}
+        for event in self.events:
+            last[event["revision"]] = event
+        for revision, event in last.items():
+            if event["event"] == "step":
+                return revision, event["step"]
+        return None
+
+
+def read(folder: Path) -> History:
+    """Every event, oldest first; unknown events and broken lines are skipped with a warning."""
+    history = History()
+    path = folder / HISTORY
+    if not path.is_file():
+        return history
+    lines = path.read_text(encoding="utf-8").split("\n")
+    for number, line in enumerate(lines, start=1):
+        if not line.strip():
+            continue
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            unfinished = number == len(lines) or (number == len(lines) - 1 and lines[-1] == "")
+            reason = "an unfinished last line" if unfinished else "a line that isn't JSON"
+            history.warnings.append(f"{HISTORY} line {number}: skipped {reason}")
+            continue
+        if not isinstance(event, dict) or event.get("event") not in EVENTS or "revision" not in event:
+            kind = event.get("event") if isinstance(event, dict) else None
+            history.warnings.append(f"{HISTORY} line {number}: skipped an event this version doesn't know ({kind})")
+            continue
+        history.events.append(event)
+    history.events.sort(key=lambda e: str(e.get("at", "")))
+    return history
+
+
+def ensure_union_merge(repo: Path) -> bool:
+    """Mark history files as union-merged in the worlds repository's .gitattributes."""
+    path = repo / ".gitattributes"
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    if UNION_MERGE in text.splitlines():
+        return False
+    path.write_text(text + ("" if not text or text.endswith("\n") else "\n") + UNION_MERGE + "\n", encoding="utf-8")
+    return True
+
+
+def events_for(history: History, revision: str) -> Iterable[dict[str, Any]]:
+    return (e for e in history.events if e["revision"] == revision)

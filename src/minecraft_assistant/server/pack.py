@@ -31,6 +31,7 @@ class InstalledMod:
     side: str
     project_id: str | None
     version_id: str | None
+    url: str | None = None
 
     @property
     def slug(self) -> str:
@@ -51,6 +52,7 @@ def installed(pack: Path) -> list[InstalledMod]:
                 data.get("side", "both"),
                 modrinth.get("mod-id"),
                 modrinth.get("version"),
+                data.get("download", {}).get("url"),
             )
         )
     return found
