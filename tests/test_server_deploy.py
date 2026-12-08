@@ -692,6 +692,9 @@ def test_deploying_through_an_external_driver(setup: Path, on_fake_driver: Path)
     assert second.report["checks"][1]["detail"] == 'level "New World", seed unchanged'
     steps = [s for s, _ in calls(remote)]
     assert steps.count("read_package") == 2, "once for the plan, once for the package being updated"
+    operations = {c["step"]: c["operation"] for c in map(json.loads, (remote / "calls.jsonl").read_text().splitlines())}
+    assert operations["deploy_package"] == operations["snapshot"] == second.report["revision"], \
+        "the steps that act carry the revision as their operation, so repeating them is safe"
     assert "snapshot" in steps and steps.index("snapshot") < steps.index("stop") < steps.index("deploy_package") < steps.index("start")
 
 

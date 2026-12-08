@@ -477,7 +477,7 @@ def _client_only(
             previous, None, "client_only", contents_from, test_run=_passed(planned_data),
         ))
         revisions.append(ctx.folder, "step", rid, step="deploy_package")
-        driver.deploy_package(text, None)
+        driver.deploy_package(text, None, rid)
         revisions.prune(ctx.folder, previous)
         steps.append({"step": "deploy_package", "outcome": "done"})
         revisions.append(ctx.folder, "deployed", rid)
@@ -766,7 +766,7 @@ def _do(ctx: Context, state: dict[str, Any], step: str, players_ok: bool, readab
         state["seed_before"] = restored.seed if restored else None
         state["replaced"] = True
     elif step == "deploy_package":
-        digest = driver.deploy_package(state["text"], ctx.folder / "config")
+        digest = driver.deploy_package(state["text"], ctx.folder / "config", rid)
         if digest:
             state["lock"]["image_digest"] = digest
     elif step == "start":

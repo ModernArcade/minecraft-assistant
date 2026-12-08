@@ -52,7 +52,7 @@ class Manual:
         path = self.folder / COMPOSE
         return path.read_text(encoding="utf-8") if path.is_file() else None
 
-    def deploy_package(self, text: str, config: Path | None) -> str | None:
+    def deploy_package(self, text: str, config: Path | None, operation: str | None = None) -> str | None:
         self._by_hand("deploy_package")
 
     def running(self) -> bool:

@@ -210,15 +210,15 @@ class ExternalDriver:
         compose = self._call("read_package").get("compose")
         return None if compose is None else str(compose)
 
-    def deploy_package(self, text: str, config: Path | None) -> str | None:
+    def deploy_package(self, text: str, config: Path | None, operation: str | None = None) -> str | None:
         """Returns the image digest the host used, when the driver says."""
         if config is None:
-            found = self._call("deploy_package", compose=text)
+            found = self._call("deploy_package", operation, compose=text)
         elif config.is_dir():
-            found = self._call("deploy_package", compose=text, config=str(config.resolve()))
+            found = self._call("deploy_package", operation, compose=text, config=str(config.resolve()))
         else:
             with tempfile.TemporaryDirectory(prefix="minecraft-assistant-config-") as empty:
-                found = self._call("deploy_package", compose=text, config=empty)
+                found = self._call("deploy_package", operation, compose=text, config=empty)
         digest = found.get("image_digest")
         return str(digest) if digest else None
 
