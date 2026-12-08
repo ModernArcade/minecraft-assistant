@@ -325,6 +325,7 @@ def deploy(
     snap: dict[str, str] | None = None
     started_at = ""
     seed_before: int | None = None
+    paused = False
 
     def report(passed: bool) -> Deployed:
         body: dict[str, Any] = {
@@ -356,12 +357,21 @@ def deploy(
             seed_before = java.read_level(world).seed
             if now["running"]:
                 driver.console(service, "save-off")
+                paused = True
                 driver.console(service, "save-all flush")
-            made = snapshot.create(world, ctx.snapshots)
+            made = snapshot.create(world, ctx.snapshots, datetime.strptime(rid, "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC))
             snap = {"driver": driver.name, "id": made.archive.name}
         steps.append({"step": "snapshot", "outcome": "done"})
 
         step = "stop"
+        if now["running"] and not players_ok:
+            now = status(ctx, service)  # people may have joined while the snapshot was taken
+            if now["players_online"]:
+                if paused:
+                    driver.console(service, "save-on")
+                revisions.append(ctx.folder, "failed", rid, step="stop", kind="players_online",
+                                 message="players joined during the snapshot: " + ", ".join(now["players_online"]))
+                raise PlayersOnline(now)
         revisions.append(ctx.folder, "step", rid, step="stop")
         driver.stop()
         steps.append({"step": "stop", "outcome": "done"})

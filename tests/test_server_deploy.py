@@ -39,8 +39,12 @@ class FakeLocalhost(Localhost):
     def running(self) -> bool:
         return (self.folder / ".running").exists()
 
+    joins_during_snapshot: list[str] = []
+
     def console(self, service: str, command: str) -> str:
         FakeLocalhost.console_log.append(command)
+        if command == "save-all flush":
+            FakeLocalhost.players_online = list(FakeLocalhost.joins_during_snapshot)
         return ""
 
     def players(self, service: str) -> list[str] | None:
@@ -86,6 +90,7 @@ def fakes(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(modrinth, "get", lambda path, params=None: [])
     FakeLocalhost.players_online, FakeLocalhost.ready, FakeLocalhost.install_mods = [], True, True
     FakeLocalhost.console_log, FakeLocalhost.jars, FakeLocalhost.hangs = [], [], False
+    FakeLocalhost.joins_during_snapshot = []
 
 
 @pytest.fixture
@@ -219,6 +224,26 @@ def test_players_online_need_a_go_ahead(setup: Path, tmp_path: Path) -> None:
     FakeLocalhost.players_online = ["you", "someone"]
     assert deploy.plan(context(setup)).data == before, "who is online never changes the plan"
     assert deploy.deploy(context(setup), "Add view-distance", players_ok=True).passed
+
+
+def test_players_who_join_during_the_snapshot_stop_the_deploy(setup: Path, tmp_path: Path) -> None:
+    deployed_with_world(setup, tmp_path)
+    FakeLocalhost.joins_during_snapshot = ["someone"]
+    with pytest.raises(deploy.PlayersOnline) as refused:
+        deploy.deploy(context(setup), "Add view-distance")
+    assert refused.value.status["players_online"] == ["someone"]
+    assert FakeLocalhost.console_log == ["save-off", "save-all flush", "save-on"]
+    assert (tmp_path / "data" / "minecraft-assistant" / "servers" / "family-survival" / ".running").exists()
+    folder = setup / "servers" / "family-survival"
+    last = revisions.read(folder).events[-1]
+    assert (last["event"], last["step"], last["kind"]) == ("failed", "stop", "players_online")
+    assert last["message"] == "players joined during the snapshot: someone"
+    assert not (folder / "revisions" / last["revision"]).exists()
+    FakeLocalhost.console_log = []
+    done = deploy.deploy(context(setup), "Add view-distance", players_ok=True)
+    assert done.passed, "a retry in the same second gets its own snapshot"
+    assert done.report["snapshot"]["id"] == f"family-survival-{done.report['revision']}.tar.gz"
+    assert FakeLocalhost.console_log == ["save-off", "save-all flush"]
 
 
 def test_a_server_that_never_gets_ready_fails_and_is_left_stopped(setup: Path, tmp_path: Path) -> None:

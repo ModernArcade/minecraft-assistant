@@ -533,7 +533,7 @@ History events, layout signed off 2026-12-07:
 | `revision` | every event | the revision it's about |
 | `description` | `deploying` | the revision's description, so the history reads on its own |
 | `step` | `step`, `failed` | the step about to start, or the one that failed: `snapshot`, `stop`, `deploy_package`, `start`, `check` |
-| `kind` | `failed` | the driver's outcome kind |
+| `kind` | `failed` | the driver's outcome kind, or `players_online` when people joined while the snapshot was taken, so the deploy stopped before stopping the server |
 | `message` | `failed` | what went wrong, for people; never drives logic |
 
 A revision whose last line is a `step`, with no `deployed` or `failed`
@@ -588,7 +588,7 @@ to the tools people already use, such as `docker compose`.
 | `server add-mod <id> <project> [--side <side>] [--update-dependencies]` | adds the newest release (by date) for the exact Minecraft version and mod loader, with its required dependencies; refuses a mod Modrinth lists as incompatible with one in the pack, either way round; a mod already present is left alone and reported, with any newer version; a dependency that needs updating refuses unless `--update-dependencies` |
 | `server remove-mod <id> <project>` | removes a mod; refuses while another mod needs it |
 | `server plan <id>` | what a deploy would do; changes nothing. Shows, apart from the plan, whether the server is running and who is online right now |
-| `server deploy <id> [--driver <name>] [--description <text>] [--players-online ok] [--overwrite-hand-edits] [--timeout <seconds>]` | snapshot (pausing saving if the server is running), stop, revision, deploy the package, start, check, record; refuses while anything is blocked, or while players are online without `--players-online ok` (asked again just before the deploy starts, since people come and go); hand edits block it until they're put in the blueprint or `--overwrite-hand-edits` is given; a failure leaves the server stopped and names the snapshot to restore. The first deploy with `--driver` saves the choice in `instance.yaml`, with this computer as the localhost driver's `machine`. A deploy interrupted earlier is closed with a `failed` event when the next one starts; two deploys in the same second get distinct revision ids |
+| `server deploy <id> [--driver <name>] [--description <text>] [--players-online ok] [--overwrite-hand-edits] [--timeout <seconds>]` | snapshot (pausing saving if the server is running), stop, revision, deploy the package, start, check, record; refuses while anything is blocked, or while players are online without `--players-online ok` (asked again just before the deploy starts and again just before the server is stopped, since people come and go; players who joined during the snapshot cancel the deploy, saving resumes, and the server keeps running); hand edits block it until they're put in the blueprint or `--overwrite-hand-edits` is given; a failure leaves the server stopped and names the snapshot to restore. The first deploy with `--driver` saves the choice in `instance.yaml`, with this computer as the localhost driver's `machine`. A deploy interrupted earlier is closed with a `failed` event when the next one starts; two deploys in the same second get distinct revision ids |
 | `server history <id>` | the history, oldest first |
 | `server export-client <id> --output <dir> --address <host:port>` | the `.mrpack` and `servers.dat`, always from the deployed revision, so players never get mods the server doesn't have |
 
