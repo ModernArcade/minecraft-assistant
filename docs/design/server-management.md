@@ -537,6 +537,114 @@ instance, world profile); files only the tool writes but people read may be
 YAML (revisions); append-only logs are JSONL (the history, which survives a
 crash mid-write); machine reports and command output are JSON.
 
+## Commands
+
+The first commands, signed off on 2026-12-07 with their `--json` output
+([ADR-0016](../decisions/ADR-0016-owner-signs-off-data-structures.md)). They
+follow the project's [CLI conventions](system-architecture.md#cli-conventions):
+`<group> <verb>`, never interactive (the skill asks, then passes flags), and
+risky actions refuse and name the flag that proceeds. Each does something
+that needs Minecraft knowledge; starting, stopping and reading logs are left
+to the tools people already use, such as `docker compose`.
+
+| Command | What it does |
+|---|---|
+| `server create <id> --world <world-id> --minecraft <version> [--mod-loader fabric\|neoforge] --memory <size>` | writes the blueprint, and an empty pack when there's a mod loader; refuses if the server exists |
+| `server add-mod <id> <project> [--side <side>] [--update-dependencies]` | adds a mod and its required dependencies, after checking a build exists for the exact Minecraft version and mod loader; a mod already present is left alone and reported, with any newer version; a dependency that needs updating refuses unless `--update-dependencies` |
+| `server remove-mod <id> <project>` | removes a mod; refuses while another mod needs it |
+| `server plan <id>` | what a deploy would do; changes nothing |
+| `server deploy <id> [--driver <name>] [--description <text>] [--players-online ok]` | snapshot, stop, revision, deploy the package, start, check, record; refuses while anything is blocked, or while players are online without `--players-online ok`; a failure leaves the server stopped and names the snapshot to restore |
+| `server history <id>` | the history, oldest first |
+| `server export-client <id> --output <dir> --address <host:port>` | the `.mrpack` and `servers.dat`, always from the deployed revision, so players never get mods the server doesn't have |
+
+Blueprints and `instance.yaml` are checked by `worlds check`. Updating a mod
+comes with safe changes, later.
+
+```json
+// server create --json
+{ "server": "family-survival",
+  "folder": "/Users/you/minecraft-worlds/servers/family-survival",
+  "written": ["blueprint.yaml", "pack/pack.toml", "pack/index.toml"] }
+
+// server add-mod --json
+{ "server": "family-survival",
+  "added": [
+    { "project": "create-fabric", "name": "Create", "version": "6.0.4", "side": "both", "source": "modrinth", "reason": "requested" },
+    { "project": "fabric-api", "name": "Fabric API", "version": "0.116.19+1.21.1", "side": "both", "source": "modrinth", "reason": "required by create-fabric" } ],
+  "already_present": [
+    { "project": "lithium", "name": "Lithium", "version": "mc1.21.1-0.15.0", "newer_available": null } ] }
+
+// server remove-mod --json
+{ "server": "family-survival",
+  "removed": [{ "project": "create-fabric", "name": "Create", "version": "6.0.4" }],
+  "still_needed_by": [] }
+
+// server export-client --json
+{ "server": "family-survival", "revision": "20261206T140801Z",
+  "written": { "mrpack": "/Users/you/out/Family Survival-20261206T140801Z.mrpack",
+               "servers_dat": "/Users/you/out/servers.dat" },
+  "address": "192.168.1.20:25565",
+  "mods": { "client": 14, "skipped_server_only": 2 } }
+```
+
+`server history --json` prints the history's events as stored, oldest
+first.
+
+```json
+// server plan --json
+{ "server": "family-survival",
+  "current_revision": "20261201T201004Z",
+  "driver": "localhost",
+  "running": true,
+  "players_online": ["you", "someone"],
+  "changes": [
+    { "kind": "mod", "action": "add", "project": "create-fabric", "version": "6.0.4", "side": "both" },
+    { "kind": "setting", "action": "change", "key": "view-distance", "from": 10, "to": 12 } ],
+  "drift": [
+    { "kind": "setting", "key": "motd", "expected": "Welcome back!", "found": "Happy birthday!" } ],
+  "touches_world": true,
+  "snapshot": "take",
+  "blocked": [] }
+```
+
+- `current_revision`, `driver`: `null` before the first deploy, or before a
+  driver is chosen. `running`, `players_online`: `null` when the driver can't
+  tell.
+- `changes`: `kind` is `mod`, `setting`, `minecraft`, `mod_loader`, `memory`
+  or `config`; `action` is `add`, `remove` or `change`.
+- `drift`: `expected` is the value in the current revision; `found` is the
+  value in the server's files now.
+- `snapshot`: `take`, or why it's skipped (`client_only`, `new_world`).
+- `blocked`: why a deploy can't go ahead now; empty means ready.
+
+```json
+// server deploy --json
+{ "format": 1, "kind": "server-deploy", "assistant_version": "0.3.0", "result": "passed",
+  "server": "family-survival",
+  "revision": "20261206T140801Z",
+  "previous": "20261201T201004Z",
+  "snapshot": { "driver": "localhost", "id": "family-survival-20261206T140801Z" },
+  "steps": [
+    { "step": "snapshot", "outcome": "done" },
+    { "step": "stop", "outcome": "done" },
+    { "step": "deploy_package", "outcome": "done" },
+    { "step": "start", "outcome": "done" },
+    { "step": "check", "outcome": "done" } ],
+  "checks": [
+    { "id": "server-ready", "name": "server ready", "result": "passed", "checked_at": "2026-12-06T14:09:41Z",
+      "detail": "Done (3.214s)! For help, type \"help\"" },
+    { "id": "world-loaded", "name": "existing world was loaded", "result": "passed", "checked_at": "2026-12-06T14:09:41Z",
+      "detail": "level \"Family Survival\", seed unchanged" },
+    { "id": "mods-loaded", "name": "expected mods loaded", "result": "passed", "checked_at": "2026-12-06T14:09:42Z",
+      "detail": "14 of 14 mods loaded" } ],
+  "messages": [] }
+```
+
+- `steps`: in order; a failed step adds `kind` (the driver's outcome kind)
+  and `message`; steps after a failure aren't listed.
+- `checks`: the same evidence format as the load test; `detail` is what was
+  seen, the proof behind each result.
+
 ## Configuration
 
 Settings live in two places (*decided*):
