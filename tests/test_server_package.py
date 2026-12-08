@@ -183,3 +183,19 @@ def test_revision_ids_stay_unique_within_a_second(tmp_path: Path) -> None:
     (tmp_path / "revisions" / "20261207T120000Z").mkdir(parents=True)
     revisions.append(tmp_path, "deploying", "20261207T120001Z")
     assert revisions.unique_revision_id(tmp_path, moment) == "20261207T120002Z"
+
+
+@pytest.mark.parametrize(
+    ("image", "java"),
+    [("itzg/minecraft-server:2026.11.1-java21", 21), ("itzg/minecraft-server:java21", 21),
+     ("itzg/minecraft-server:java25-graalvm", 25), ("itzg/minecraft-server:latest", None), ("itzg/minecraft-server", None)],
+)
+def test_the_java_an_image_tag_names(image: str, java: int | None) -> None:
+    assert package.image_java(image) == java
+
+
+def test_an_image_tagged_just_by_java_is_kept(tmp_path: Path) -> None:
+    text = package.render(blueprint(), tmp_path, "r1", WORLD).replace(
+        "itzg/minecraft-server:2026.11.1-java21", "itzg/minecraft-server:java21")
+    updated = package.update(text, blueprint(minecraft={"edition": "java", "version": "1.21.4"}), tmp_path, "r2")
+    assert load(updated)["services"]["minecraft"]["image"] == "itzg/minecraft-server:java21"

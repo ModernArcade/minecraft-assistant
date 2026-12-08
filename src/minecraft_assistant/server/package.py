@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import functools
 import io
+import re
 import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -189,13 +190,18 @@ def update(
             env[key] = _scalar(wanted[key], key)
         elif key in env:
             del env[key]
-    current = str(service.get("image", ""))
-    if f"-java{java_runtime(blueprint.minecraft.version)}" not in current:
+    if image_java(str(service.get("image", ""))) != java_runtime(blueprint.minecraft.version):
         service["image"] = image_for(blueprint.minecraft.version)
     service[BLOCK] = _block(blueprint, revision)
     out = io.StringIO()
     yaml.dump(document, out)
     return out.getvalue()
+
+
+def image_java(image: str) -> int | None:
+    """The Java version an itzg image tag names: ``2026.11.1-java21`` and ``java21`` both say 21."""
+    match = re.search(r"(?:^|[:\-])java(\d+)", image.rpartition(":")[2] if ":" in image else "")
+    return int(match.group(1)) if match else None
 
 
 def lane(text: str) -> dict[str, Any]:
