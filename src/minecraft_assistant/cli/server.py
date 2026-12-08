@@ -98,6 +98,7 @@ USAGE
   minecraft-assistant server add-mod <server> <mod> [flags]
 
 FLAGS
+  --version <version>     Add this build instead of the newest release, even a beta
   --side <side>           both, server, or client; decided from Modrinth otherwise
   --update-dependencies   Allow updating a mod already in the pack that this mod needs newer
   --worlds <path>         Use this worlds repository
@@ -107,6 +108,7 @@ FLAGS
 EXAMPLES
   $ minecraft-assistant server add-mod family-survival modmenu
   $ minecraft-assistant server add-mod family-survival chunky --side server --json
+  $ minecraft-assistant server add-mod family-survival chunky --version 1.4.23
 
 NOTES
   <mod> is the mod's slug on its provider, such as sodium, or its id. The
@@ -296,24 +298,36 @@ def create_command(
 @group.command("add-mod", help_page=ADD_MOD_HELP)
 @click.argument("server_id", metavar="<server>")
 @click.argument("mod", metavar="<mod>")
+@click.option("--version", "version", metavar="<version>")
 @click.option("--side", "side", type=click.Choice(mods.SIDES), metavar="<side>")
 @click.option("--update-dependencies", "update_dependencies", is_flag=True)
 @worlds_option
 @json_option
 @click.pass_context
 def add_mod_command(
-    ctx: click.Context, server_id: str, mod: str, side: str | None,
+    ctx: click.Context, server_id: str, mod: str, version: str | None, side: str | None,
     update_dependencies: bool, worlds_path: str | None, as_json: bool,
 ) -> None:
     folder, found = _server(ctx, worlds_path, server_id)
     packwiz = _pack(ctx, folder, found)
     try:
         with _outside_refusals():
-            result = mods.add_mod(found, packwiz, mod, side, update_dependencies)
+            result = mods.add_mod(found, packwiz, mod, side, update_dependencies, version)
     except modrinth.ProjectNotFound as error:
         raise Refusal("No such mod on Modrinth", [mod], code=EXIT_CANNOT_RUN) from error
+    except mods.AlreadyAtAnotherVersion as error:
+        raise Refusal(
+            "That mod is already in the pack", [str(error)],
+            lead_in="To change its version, run",
+            commands=[f"minecraft-assistant server update-mod {server_id} {mod} --version {version}"],
+            code=EXIT_CANNOT_RUN,
+        ) from error
     except modrinth.NoCompatibleVersion as error:
-        raise Refusal("No build of that mod for this server", [str(error)], code=EXIT_CANNOT_RUN) from error
+        raise Refusal(
+            "No build of that mod for this server", [str(error)],
+            condition=None if version else "If you want a particular build, even a beta, name it with --version.",
+            code=EXIT_CANNOT_RUN,
+        ) from error
     except mods.Incompatible as error:
         raise Refusal(
             "Mods that can't be used together",

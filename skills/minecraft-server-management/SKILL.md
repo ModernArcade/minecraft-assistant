@@ -90,7 +90,9 @@ CLI (see [Running the server by hand](#running-the-server-by-hand)).
 
 - `minecraft-assistant server add-mod <server> <mod>` adds the newest release
   for the server's exact Minecraft version and mod loader, with the mods it
-  needs. Use the Modrinth project slug (`sodium`, `create-fabric`).
+  needs. Use the Modrinth project slug (`sodium`, `create-fabric`). To add a
+  particular build, such as a beta the person asks for, use `--version <version>`;
+  say plainly that a beta can be less stable.
 - **Side:** the default is `both`, unless Modrinth says one side isn't
   supported. Modrinth's side data can be wrong. If the person knows a mod is
   only for players' computers (a minimap, shaders) or only for the server,

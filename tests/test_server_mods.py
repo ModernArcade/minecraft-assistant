@@ -753,3 +753,42 @@ def test_cli_upgrade_blocked_by_a_mod(capsys: pytest.CaptureFixture[str], repo: 
         "  no build for 1.21.4: Mod Menu 11.0.5",
         "  Nothing was changed. Remove or replace these mods, or wait for builds, then upgrade again.",
     ]
+
+
+def test_add_a_pinned_version_even_a_beta(repo: Path, chunky_versions: Any) -> None:
+    chunky_versions.append(dated("ch3", "1.6.0-beta.2", "2026-11-01T00:00:00Z"))
+    chunky_versions[-1]["version_type"] = "beta"
+    blueprint, packwiz = modded(repo)
+    result = mods.add_mod(blueprint, packwiz, "chunky", version="1.6.0-beta.2")
+    assert [(m["key"], m["action"], m["to"]) for m in result.mods] == [("chunky", "add", "1.6.0-beta.2")]
+    assert next(m for m in installed(packwiz.pack) if m.slug == "chunky").version_id == "ch3"
+    again = mods.add_mod(blueprint, packwiz, "chunky", version="ch3")
+    assert [m["action"] for m in again.mods] == ["keep"], "the same version, already there, is kept"
+    with pytest.raises(mods.AlreadyAtAnotherVersion, match="Chunky is already in the pack, at 1.6.0-beta.2"):
+        mods.add_mod(blueprint, packwiz, "chunky", version="1.4.23")
+    with pytest.raises(modrinth.NoCompatibleVersion):
+        mods.add_mod(blueprint, packwiz, "chunky", version="9.9.9")
+
+
+def test_cli_add_mod_at_another_version_points_to_update_mod(capsys: pytest.CaptureFixture[str], repo: Path, chunky_versions: Any) -> None:
+    with_old_chunky(repo)
+    code, out, err = invoke(capsys, "server", "add-mod", "family-survival", "chunky", "--version", "1.5.0", "--worlds", str(repo))
+    assert (code, out) == (EXIT_CANNOT_RUN, "")
+    assert err.splitlines() == [
+        "That mod is already in the pack", "  Chunky is already in the pack, at 1.4.23", "To change its version, run:",
+        "  minecraft-assistant server update-mod family-survival chunky --version 1.5.0",
+    ]
+
+
+def test_cli_no_release_names_the_mod_and_version_flag(capsys: pytest.CaptureFixture[str], repo: Path) -> None:
+    modded(repo)
+    VERSIONS["CH"][0]["version_type"] = "beta"
+    try:
+        code, out, err = invoke(capsys, "server", "add-mod", "family-survival", "chunky", "--worlds", str(repo))
+    finally:
+        VERSIONS["CH"][0]["version_type"] = "release"
+    assert (code, out) == (EXIT_CANNOT_RUN, "")
+    assert err.splitlines() == [
+        "No build of that mod for this server", "  chunky has no fabric release for Minecraft 1.21.1",
+        "If you want a particular build, even a beta, name it with --version.",
+    ]

@@ -44,6 +44,12 @@ class Incompatible(Exception):
         self.mod, self.other = mod, other
 
 
+class AlreadyAtAnotherVersion(Exception):
+    def __init__(self, mod: str, have: str) -> None:
+        super().__init__(f"{mod} is already in the pack, at {have}")
+        self.mod, self.have = mod, have
+
+
 class ModNotInPack(Exception):
     pass
 
@@ -188,8 +194,11 @@ def _planned_entries(plan: dict[str, _Planned]) -> list[Entry]:
 
 
 def add_mod(
-    blueprint: Blueprint, packwiz: Packwiz, name: str, side: str | None = None, update_dependencies: bool = False
+    blueprint: Blueprint, packwiz: Packwiz, name: str, side: str | None = None, update_dependencies: bool = False,
+    version: str | None = None,
 ) -> ModChanges:
+    """Add a mod: the newest release, or the build ``version`` names (betas included). A mod already in
+    the pack is never changed here: at another version, it's refused, and update-mod is the way."""
     loader, loader_version = _loader(blueprint)
     minecraft = blueprint.minecraft.version
     sync_versions(packwiz.pack, minecraft, loader, loader_version)
@@ -197,7 +206,24 @@ def add_mod(
     if side is not None and side not in SIDES:
         raise ValueError(side)
     planner = _Planner(loader, minecraft, present, update_dependencies)
-    planner.visit(modrinth.project(name), "requested", side)
+    provider_project = modrinth.project(name)
+    if version is None:
+        try:
+            planner.visit(provider_project, "requested", side)
+        except modrinth.NoCompatibleVersion as error:
+            if error.project != provider_project.id:
+                raise
+            raise modrinth.NoCompatibleVersion(provider_project.slug, loader, minecraft) from error
+    else:
+        release = _find_release(provider_project, loader, minecraft, version)
+        mod = present.get(provider_project.id)
+        if mod is not None and mod.version_id != release.version_id:
+            have = modrinth.releases([mod.version_id]).get(mod.version_id) if mod.version_id else None
+            raise AlreadyAtAnotherVersion(provider_project.title, have.version_number if have else mod.filename)
+        if mod is not None:
+            planner.report_present(provider_project, mod)
+        else:
+            planner.visit(provider_project, "requested", side, release=release)
     _check_incompatible(planner.plan, present)
     entries = _planned_entries(planner.plan)
     _apply(planner.plan, packwiz)
