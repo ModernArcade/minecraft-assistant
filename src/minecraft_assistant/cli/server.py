@@ -15,7 +15,8 @@ from minecraft_assistant import modrinth, tools
 from minecraft_assistant.cli.base import HelpGroup, current_settings, json_option, worlds_option
 from minecraft_assistant.cli.output import EXIT_CANNOT_RUN, EXIT_FAILED, Refusal, columns, emit_json, say
 from minecraft_assistant.cli.worlds import locate_or_refuse
-from minecraft_assistant.server import blueprint, client, deploy, mods, revisions
+from minecraft_assistant.server import blueprint, client, deploy, mods, revisions, testrun
+from minecraft_assistant.server.localhost import DriverFailed
 from minecraft_assistant.server.create import InvalidServerRequest, ServerExists, create
 from minecraft_assistant.server.pack import Packwiz, PackwizFailed
 from minecraft_assistant.world import records
@@ -32,6 +33,7 @@ COMMANDS
   update-mod     Update a mod in a server's pack to a newer (or chosen) release
   remove-mod     Remove a mod from a server's pack
   plan           Show what deploying a server would do, changing nothing
+  test-run       Try the changes on a disposable copy of the world first
   deploy         Deploy a server: snapshot, stop, revision, package, start, check
   rollback       Go back to an earlier revision, and optionally its world
   history        Show a server's deploys, oldest first
@@ -416,6 +418,36 @@ EXIT CODES
   0 planned   2 could not run
 """
 
+TEST_RUN_HELP = """
+Try the changes on a disposable copy of the world first
+
+USAGE
+  minecraft-assistant server test-run <id> [flags]
+
+FLAGS
+  --timeout <seconds>  How long to wait for the server to be ready (default 600)
+  --worlds <path>      Use this worlds repository
+  --json               Print the record as JSON
+  -h, --help           Show help for this command
+
+EXAMPLES
+  $ minecraft-assistant server test-run family-survival
+  $ minecraft-assistant server test-run family-survival --json
+
+NOTES
+  Runs the server as the blueprint now describes it, changes and all, on a
+  copy of the world made from a fresh, verified snapshot, on this computer
+  with no ports open. It checks that the server gets ready, opens the same
+  world, loads the expected mods, loses no entities, and generates a
+  brand-new chunk cleanly, and scans the mod jars' dependencies and
+  conflicts for both players and the server. The copy and its container
+  are always removed. The record is kept in servers/<id>/test-runs/, and a
+  deploy of exactly these contents notes that it passed.
+
+EXIT CODES
+  0 passed   1 failed   2 could not run
+"""
+
 DEPLOY_HELP = """
 Deploy a server: snapshot, stop, revision, package, start, check
 
@@ -608,6 +640,8 @@ def plan_command(ctx: click.Context, server_id: str, driver: str | None, worlds_
         lines.append(_change_line(change))
     for entry in planned["drift"]:
         lines.append(f"hand edit: {entry['kind']} {entry['key']}: expected {entry['expected']}, found {entry['found']}")
+    found = planned["test_run"]
+    lines.append(f"test run: {found['result']} ({found['id']})" if found else "test run: none for these changes")
     for entry in planned["messages"]:
         lines.append(f"{entry['level']}: {entry['text']}")
     for reason in planned["blocked"]:
@@ -681,6 +715,35 @@ def _deploy_report(
         ctx.exit(EXIT_FAILED)
 
 
+@group.command("test-run", help_page=TEST_RUN_HELP)
+@click.argument("server_id", metavar="<id>")
+@click.option("--timeout", "timeout", default=600, type=click.IntRange(min=30), metavar="<seconds>")
+@worlds_option
+@json_option
+@click.pass_context
+def test_run_command(ctx: click.Context, server_id: str, timeout: int, worlds_path: str | None, as_json: bool) -> None:
+    context = _context(ctx, worlds_path, server_id, None)
+    try:
+        with _outside_refusals():
+            done = testrun.test_run(context, timeout)
+    except deploy.Blocked as error:
+        raise Refusal("Can't test yet", error.reasons, code=EXIT_CANNOT_RUN) from error
+    except DriverFailed as error:
+        raise Refusal("The test server couldn't run", [str(error)], code=EXIT_CANNOT_RUN) from error
+    if as_json:
+        emit_json(done.record)
+    else:
+        record = done.record
+        lines = columns([("test run", done.id), ("snapshot", record["snapshot"]["id"])])
+        lines += [_change_line(c) for c in record["changes"]]
+        lines += [f"{c['name']}: {c['result']}" + (f" ({c['detail']})" if c.get("detail") else "") for c in record["checks"]]
+        lines += [f"{m['level']}: {m['text']}" for m in record["messages"]]
+        lines.append("The copy and its server were removed; the real server wasn't touched.")
+        say("Test run passed" if done.passed else "Test run failed", lines)
+    if not done.passed:
+        ctx.exit(EXIT_FAILED)
+
+
 @group.command("rollback", help_page=ROLLBACK_HELP)
 @click.argument("server_id", metavar="<id>")
 @click.option("--to", "to", required=True, metavar="<revision>")
@@ -733,16 +796,29 @@ def history_command(ctx: click.Context, server_id: str, worlds_path: str | None,
         say("Never deployed", warnings + [f"Deploy it with: minecraft-assistant server deploy {server_id}"])
         return
     by_revision: dict[str, list[dict[str, Any]]] = {}
+    rows: list[tuple[str, str, str]] = []
+    order: list[str | tuple[str, str]] = []  # a revision, or a test run in its place in time
     for event in history.events:
+        if event["event"] == "test_run":
+            order.append(("test run", str(event.get("test_run", ""))))
+            by_revision.setdefault(f"test run {event.get('test_run', '')}", []).append(event)
+            continue
+        if event["revision"] not in by_revision:
+            order.append(event["revision"])
         by_revision.setdefault(event["revision"], []).append(event)
     deployed = {e["revision"] for e in history.events if e["event"] == "deployed"}
     current = history.current()
-    rows = []
-    for rid, events in by_revision.items():
+    for item in order:
+        if isinstance(item, tuple):
+            event = by_revision[f"test run {item[1]}"][0]
+            rows.append((f"test run {item[1]}", str(event.get("result", "")), ""))
+            continue
+        events = by_revision[item]
         description = next((e.get("description", "") for e in events if e["event"] == "deploying"), "")
-        rows.append((rid, description, _outcome(events, current, deployed)))
+        rows.append((item, description, _outcome(events, current, deployed)))
+    first = max(len(rid) for rid, _, _ in rows)
     width = max(len(description) for _, description, _ in rows)
-    lines = [f"{rid}  {description.ljust(width)}  {outcome}" for rid, description, outcome in rows]
+    lines = [f"{rid.ljust(first)}  {description.ljust(width)}  {outcome}".rstrip() for rid, description, outcome in rows]
     say(f"History of {server_id}", lines + warnings)
 
 

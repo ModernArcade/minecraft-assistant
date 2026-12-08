@@ -75,6 +75,19 @@ def test_live_deploy_on_this_computer(make_worlds_repo: Callable[..., Path], tmp
         assert [c["result"] for c in second.report["checks"]] == ["passed", "passed", "passed"]
         assert "view-distance=12" in (server / "data" / "server.properties").read_text()
         assert deploy.plan(context()).data["blocked"][0].startswith("nothing to deploy")
+
+        from minecraft_assistant.server import testrun
+
+        f, b = find(repo, "family-survival")
+        mods.add_mod(b, Packwiz(f / "pack", tools.ensure_packwiz()), "lithium")
+        tested = testrun.test_run(context(), timeout=300)  # while the real server runs
+        assert tested.passed, tested.record
+        assert [c["id"] for c in tested.record["checks"] if c["result"] == "passed"] == [
+            "server-ready", "world-loaded", "mods-loaded", "nothing-lost", "new-chunk", "jar-scan",
+        ]
+        assert deploy.plan(context()).data["test_run"] == {"id": tested.id, "result": "passed"}
+        assert not [line for line in subprocess.run(["docker", "ps", "-a", "--format", "{{.Names}}"], capture_output=True,
+                                                   text=True).stdout.splitlines() if "test-run" in line]
     finally:
         subprocess.run(["docker", "compose", "--project-directory", str(server), "-f", str(server / "compose.yaml"), "down"],
                        capture_output=True)

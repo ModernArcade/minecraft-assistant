@@ -507,14 +507,15 @@ lock:
 | `driver` | yes | the driver that deployed it; it changes when a server moves |
 | `snapshot` | unless skipped | the world snapshot taken just before: the `driver` that holds it, and its `id` |
 | `snapshot_skipped` | when no snapshot | why there's none: `client_only` (only the client pack changed) or `new_world` (nothing to protect yet), so a missing snapshot never looks like a mistake |
+| `test_run` | no | the id of a passing test run of exactly these contents (matched by fingerprint); left out when there's none (signed off 2026-12-08) |
 | `world_from` | no | the copy of the world this revision put in place of the current one, as `{driver, id}`, such as the snapshot a rollback restored; left out when the world carried on as it was (signed off 2026-12-08) |
 | `lock` | yes | what the revision pins beyond its contents: the image and its digest, and anything else resolved at deploy time |
 
 The revision's id is its folder name; only the tool creates revision
 folders. Mod versions and checksums are pinned in the pack, and the
 Minecraft version and mod loader in the blueprint, both frozen in
-`contents/`, so the lock doesn't repeat them. Test run results join the
-revision in a later slice.
+`contents/`, so the lock doesn't repeat them. A passing test run of exactly
+these contents is linked by `test_run`; its record stays in `test-runs/`.
 
 ```json
 {"at":"2026-12-06T14:08:01Z","event":"deploying","revision":"20261206T140801Z","description":"Add Create 6.0.4"}
@@ -532,10 +533,11 @@ History events, layout signed off 2026-12-07:
 | Field | In | Meaning |
 |---|---|---|
 | `at` | every event | when it was written, UTC, as `2026-12-06T14:09:44Z` (revision ids keep the compact form) |
-| `event` | every event | `deploying`, `step`, `deployed` or `failed` |
+| `event` | every event | `deploying`, `step`, `deployed`, `failed` or `test_run` |
 | `revision` | every event | the revision it's about |
 | `description` | `deploying` | the revision's description, so the history reads on its own |
 | `contents_from` | `deploying` | as in `revision.yaml`; only when the revision copies another's contents |
+| `test_run`, `result` | `test_run` | the test run's id and `passed` or `failed`; the event's `revision` is the deployed revision the tested changes sit on (`null` before the first deploy) (signed off 2026-12-08) |
 | `step` | `step`, `failed` | the step about to start, or the one that failed: `snapshot`, `stop`, `restore_world` (a rollback putting the world back), `deploy_package`, `start`, `check` |
 | `kind` | `failed` | the driver's outcome kind, or `players_online` when people joined while the snapshot was taken, so the deploy stopped before stopping the server |
 | `message` | `failed` | what went wrong, for people; never drives logic |
@@ -594,6 +596,7 @@ to the tools people already use, such as `docker compose`.
 | `server remove-mod <id> <project>` | removes a mod; refuses while another mod needs it |
 | `server plan <id>` | what a deploy would do; changes nothing. Shows, apart from the plan, whether the server is running and who is online right now |
 | `server deploy <id> [--driver <name>] [--description <text>] [--players-online ok] [--overwrite-hand-edits] [--timeout <seconds>]` | snapshot (pausing saving if the server is running), stop, revision, deploy the package, start, check, record; refuses while anything is blocked, or while players are online without `--players-online ok` (asked again just before the deploy starts and again just before the server is stopped, since people come and go; players who joined during the snapshot cancel the deploy, saving resumes, and the server keeps running); hand edits block it until they're put in the blueprint or `--overwrite-hand-edits` is given; a failure leaves the server stopped and names the snapshot to restore. The first deploy with `--driver` saves the choice in `instance.yaml`, with this computer as the localhost driver's `machine`. A deploy interrupted earlier is closed with a `failed` event when the next one starts; two deploys in the same second get distinct revision ids. When only client-side mods change (the server's part of the package comes out the same), it only records the revision and rewrites `compose.yaml` for its revision label: no snapshot, stop, start, image pull or players check; the previous lock carries over, and the report lists only the steps run |
+| `server test-run <id> [--timeout <seconds>]` | runs the server as the blueprint now describes it on a disposable copy of the world, made from a fresh verified snapshot, on this computer with no ports; checks it (below), keeps the record in `test-runs/<id>.json`, and adds a `test_run` event. Refuses when nothing changed since the deployed revision, or the world doesn't exist yet. The copy and its container are always removed (signed off 2026-12-08) |
 | `server rollback <id> --to <revision> [--world restore\|keep] [--players-online ok] [--description <text>]` | deploys a new revision copying an earlier one's contents (`contents_from`), and writes its blueprint, pack and config back into the server's folder. `--world` is required when a deploy since then took a snapshot, so could have changed the world: `restore` puts the world back from the first such snapshot (`world_from`), losing play since; `keep` leaves it. The current world is snapshotted first either way, and a world that's replaced is removed only after the checks pass. Refuses changes that haven't been deployed, a revision it no longer keeps, a different world, or the revision already running. Its report is deploy's, with `contents_from` and `world_from` |
 | `server history <id>` | the history, oldest first: one line per revision with its description and how it ended (current, superseded, failed at a step, cancelled because players joined, or unfinished at a step) |
 | `server export-client <id> --output <dir> --address <host:port>` | the `.mrpack` and `servers.dat`, always from the deployed revision, so players never get mods the server doesn't have. The `.mrpack` is named after the blueprint's `name` (or `id`) and the revision, and carries both, so a launcher shows which version it is; server-only mods stay in it marked unsupported on the client, so launchers skip them. The port can be left out. Files already in the folder are never overwritten; a vanilla server is refused, since players need no client pack |
@@ -651,6 +654,7 @@ first.
       { "kind": "setting", "key": "motd", "expected": "Welcome back!", "found": "Happy birthday!" } ],
     "touches_world": true,
     "snapshot": "take",
+    "test_run": { "id": "20261208T150000Z", "result": "passed" },
     "messages": [
       { "level": "warning", "source": "minecraft-assistant",
         "text": "level-seed has no effect: the world already exists and keeps its own seed" } ],
@@ -673,6 +677,8 @@ first.
 - `drift`: `expected` is the value in the current revision; `found` is the
   value in the server's files now.
 - `snapshot`: `take`, or why it's skipped (`client_only`, `new_world`).
+- `test_run`: the newest test run of exactly what would be deployed, or
+  `null`. It never blocks a deploy.
 - `messages`: warnings about the plan, in the shared message format; today,
   a change to a setting Minecraft only reads when it makes a world
   (`level-seed`, `level-type`, `generator-settings`) once the world exists.
@@ -915,7 +921,10 @@ environment.
   may have to be copied off the host), or on the host beside the real server
   (a filesystem clone can be instant). If the driver can't hand over a copy,
   the manual driver asks the person for one.
-- Test runs have a history, passed and failed (*decided*).
+- Test runs have a history, passed and failed (*decided*): each one is
+  `servers/<id>/test-runs/<id>.json`, and a `test_run` history event.
+- **What's tested is pinned by a fingerprint** of the blueprint, pack and
+  config, so a deploy knows whether it's deploying exactly what passed.
 - **Checks beyond "it started"** (*decided*): the world loads and the expected
   mods loaded; nothing was lost (the entity comparison); a brand-new chunk,
   far from anything generated, generates without errors, since some
@@ -923,6 +932,39 @@ environment.
   jars' declared dependencies and conflicts, across the whole pack in both
   directions, which catches client-only conflicts a clean server start
   misses. Each check gives a real pass or fail.
+- **As built** (2026-12-08): the expected mods are read from Fabric's own
+  "Loading N mods" list; on NeoForge the check falls back to the mod files
+  being installed, and says so. Entities are matched by their ids, so a
+  lost named, tamed or leashed mob, or a kind of entity gone entirely,
+  fails; other losses are warnings, since mobs can die while the copy runs.
+  The new chunk is force-loaded well beyond every region the world has. The
+  jar scan reads `fabric.mod.json` and NeoForge's `mods.toml`, nested jars
+  included, checks each side's mods separately, and compares versions with
+  each loader's own range syntax; a version that isn't numeric is only
+  compared for equality. Jars are downloaded from the pack's URLs, checked
+  against its hashes, and cached. No logs are kept in the worlds repository.
+
+```json
+// servers/<id>/test-runs/<id>.json, and server test-run --json (signed off 2026-12-08)
+{ "format": 1, "kind": "server-test-run", "assistant_version": "0.3.0",
+  "result": "failed",
+  "server": "family-survival",
+  "current_revision": "20261201T201004Z",
+  "changes": [
+    { "kind": "mod", "action": "add", "project": "create-fabric", "version": "6.0.4", "side": "both" } ],
+  "fingerprint": "sha256:3f9a…",
+  "snapshot": { "driver": "localhost", "id": "family-survival-20261208T150000Z.tar.gz" },
+  "checks": [
+    { "id": "jar-scan", "name": "mod dependencies and conflicts", "result": "failed",
+      "checked_at": "2026-12-08T15:04:10Z", "detail": "1 problem in 16 jars" } ],
+  "messages": [
+    { "level": "error", "source": "minecraft-assistant", "check": "jar-scan",
+      "text": "Sodium Extra 0.9.5 needs Sodium >=0.8.15; the pack has 0.8.14" } ] }
+```
+
+The checks, in order: `server-ready`, `world-loaded`, `mods-loaded`,
+`nothing-lost`, `new-chunk`, `jar-scan`; a check that couldn't run is
+`skipped`, with why.
 
 ### Upgrading Minecraft
 

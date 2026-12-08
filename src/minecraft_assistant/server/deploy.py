@@ -259,6 +259,7 @@ def plan(ctx: Context, overwrite_hand_edits: bool = False, redeploy: bool = Fals
         "drift": found_drift,
         "touches_world": touches_world,
         "snapshot": snapshot_choice,
+        "test_run": _matching_test_run(ctx),
         "messages": messages,
         "blocked": blocked,
     }
@@ -276,6 +277,13 @@ def status(ctx: Context, service: str = package.SERVICE) -> dict[str, Any]:
             running = ctx.driver.running()
             players = ctx.driver.players(service) if running else []
     return {"checked_at": revisions.timestamp(), "running": running, "players_online": players}
+
+
+def _matching_test_run(ctx: Context) -> dict[str, str] | None:
+    """The newest test run of exactly what would be deployed, from servers/<id>/test-runs/."""
+    from minecraft_assistant.server.testrun import latest_matching  # testrun builds on this module
+
+    return latest_matching(ctx.folder, revisions.fingerprint(ctx.folder, ctx.blueprint))
 
 
 class Blocked(Exception):
@@ -308,8 +316,14 @@ def _save_instance(ctx: Context) -> None:
         )
 
 
+def _passed(data: dict[str, Any]) -> str | None:
+    found = data.get("test_run")
+    return found["id"] if found and found["result"] == "passed" else None
+
+
 def _client_only(
     ctx: Context, driver: Localhost, rid: str, previous: str, description: str, text: str, contents_from: str | None,
+    planned_data: dict[str, Any],
 ) -> Deployed:
     """Only client mods changed: record the revision and touch nothing the server runs.
 
@@ -327,7 +341,7 @@ def _client_only(
     try:
         revisions.write_revision(ctx.folder, ctx.blueprint, rid, revisions.Revision(
             ctx.blueprint.id, description, package_version("minecraft-assistant"), driver.name, lock,
-            previous, None, "client_only", contents_from,
+            previous, None, "client_only", contents_from, test_run=_passed(planned_data),
         ))
         revisions.append(ctx.folder, "step", rid, step="deploy_package")
         driver.write_compose(text)
@@ -377,7 +391,7 @@ def deploy(
         else package.render(ctx.blueprint, ctx.folder, rid, placement)
     )
     if data["snapshot"] == "client_only" and not data["drift"] and existing and previous and world_from is None:
-        return _client_only(ctx, driver, rid, previous, description, text, contents_from)
+        return _client_only(ctx, driver, rid, previous, description, text, contents_from, data)
     image = str(package.lane(text)["image"])
     pulled = subprocess.run(["docker", "pull", image], capture_output=True, text=True)  # the lock needs the exact image
     if pulled.returncode != 0:
@@ -452,7 +466,7 @@ def deploy(
 
         revisions.write_revision(ctx.folder, ctx.blueprint, rid, revisions.Revision(
             ctx.blueprint.id, description, package_version("minecraft-assistant"), driver.name, lock,
-            previous, snap, None if snap else data["snapshot"], contents_from, world_from,
+            previous, snap, None if snap else data["snapshot"], contents_from, world_from, _passed(data),
         ))
 
         if world_from:

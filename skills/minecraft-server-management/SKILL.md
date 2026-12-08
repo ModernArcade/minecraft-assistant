@@ -18,8 +18,8 @@ and each command's `--help`. What exists today:
 
 - Java Edition only: vanilla, Fabric or NeoForge, with mods from Modrinth.
 - One driver, `localhost`: Docker Compose on this computer.
-- **Not built yet, so never offer them:** test runs, moving or retiring a
-  server, other drivers. If the
+- **Not built yet, so never offer them:** moving or retiring a server, other
+  drivers, and test runs on the host itself (they run on this computer). If the
   person needs one, say it isn't available yet and help by hand.
 
 Starting, stopping and reading logs are done with `docker compose`, not this
@@ -103,6 +103,34 @@ CLI (see [Running the server by hand](#running-the-server-by-hand)).
   players online don't matter; `export-client` includes them after that. A
   mod moved from `both` to `client` still changes the server, which drops
   it.
+
+## Test runs
+
+`minecraft-assistant server test-run <id>` tries the changes on a disposable
+copy of the world, on this computer, before the real server is touched. It
+checks the server starts, opens the same world, loads the expected mods,
+loses no entities, and generates a brand-new chunk cleanly, and scans the
+mod jars for missing dependencies and conflicts, including mods only
+players run, which a server start never checks.
+
+- **Ask before each change that reaches the server,** unless `test_run_mode`
+  is set in the server's `instance.yaml` (`always` or `never`; the settings
+  file doesn't read it yet). Say in a line why it matters, and recommend:
+  - **yes** for a lived-in world, and for any mod added, updated or removed;
+  - **no** for a brand-new world (it refuses anyway: nothing to protect), or
+    a settings change like the message of the day.
+  After asking, offer to save the answer as `test_run_mode` in `instance.yaml`.
+- It takes a minute or two, and a snapshot of the world.
+- **Read the failures with the person,** most serious first: the jar scan's
+  errors name the mod and what it needs; "nothing was lost" errors name the
+  mob; a kind of entity gone entirely usually means a mod that adds it was
+  removed. Warnings about a few mobs gone are usually mobs dying while the
+  copy ran; say so.
+- A failed test run doesn't block a deploy. Recommend fixing the problem
+  (update or remove the mod) and testing again. If they deploy anyway, say
+  plainly what's at risk.
+- `plan` shows whether the changes about to be deployed passed a test run;
+  any change since means testing again.
 
 ## Planning and deploying
 

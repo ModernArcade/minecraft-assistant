@@ -399,6 +399,7 @@ def test_cli_plan(capsys: pytest.CaptureFixture[str], setup: Path) -> None:
         "  snapshot          not needed: the world doesn't exist yet",
         "  add minecraft 1.21.1",
         "  add memory 3G",
+        "  test run: none for these changes",
         "Right now",
         "  running         no",
         "  players online  none",
@@ -413,7 +414,7 @@ def test_cli_plan_json_keeps_status_outside_the_plan(capsys: pytest.CaptureFixtu
     data = json.loads(out)
     assert list(data) == ["server", "plan", "status"]
     assert list(data["plan"]) == [
-        "current_revision", "driver", "changes", "drift", "touches_world", "snapshot", "messages", "blocked"
+        "current_revision", "driver", "changes", "drift", "touches_world", "snapshot", "test_run", "messages", "blocked"
     ]
     assert data["server"] == "family-survival"
     assert data["status"] == {**data["status"], "running": False, "players_online": []}

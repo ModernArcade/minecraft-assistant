@@ -10,6 +10,7 @@ docs/design/server-management.md.
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import os
@@ -28,7 +29,7 @@ REVISIONS = "revisions"
 REVISION_FILE = "revision.yaml"
 CONTENTS = "contents"
 HISTORY = "history.jsonl"
-EVENTS = ("deploying", "step", "deployed", "failed")
+EVENTS = ("deploying", "step", "deployed", "failed", "test_run")
 STEPS = ("snapshot", "stop", "restore_world", "deploy_package", "start", "check")
 UNION_MERGE = "servers/*/history.jsonl merge=union"
 REVISIONS_KEPT = 10
@@ -65,6 +66,7 @@ class Revision:
     snapshot_skipped: str | None = None
     contents_from: str | None = None
     world_from: dict[str, str] | None = None
+    test_run: str | None = None
 
     def to_yaml(self) -> dict[str, Any]:
         data: dict[str, Any] = {"schema_version": 1, "server": self.server}
@@ -81,8 +83,23 @@ class Revision:
             data["snapshot_skipped"] = self.snapshot_skipped
         if self.world_from:
             data["world_from"] = self.world_from
+        if self.test_run:
+            data["test_run"] = self.test_run
         data["lock"] = self.lock
         return data
+
+
+def fingerprint(folder: Path, blueprint: Blueprint) -> str:
+    """One hash of what a revision is made of: the blueprint, pack and config, by path and content."""
+    files = [folder / BLUEPRINT]
+    for part in [blueprint.pack.rstrip("/") if blueprint.pack else None, "config"]:
+        if part and (folder / part).is_dir():
+            files += sorted(p for p in (folder / part).rglob("*") if p.is_file())
+    digest = hashlib.sha256()
+    for path in files:
+        digest.update(path.relative_to(folder).as_posix().encode() + b"\0")
+        digest.update(hashlib.sha256(path.read_bytes()).digest())
+    return "sha256:" + digest.hexdigest()
 
 
 def write_revision(folder: Path, blueprint: Blueprint, rid: str, revision: Revision) -> Path:
@@ -120,9 +137,9 @@ def prune(folder: Path, keep_current: str | None, kept: int = REVISIONS_KEPT) ->
     return removed
 
 
-def append(folder: Path, event: str, revision: str, **fields: str) -> dict[str, str]:
+def append(folder: Path, event: str, revision: str | None, **fields: str) -> dict[str, str | None]:
     """Append one event and flush it to disk before returning."""
-    entry = {"at": timestamp(), "event": event, "revision": revision, **fields}
+    entry: dict[str, str | None] = {"at": timestamp(), "event": event, "revision": revision, **fields}
     with (folder / HISTORY).open("a", encoding="utf-8") as handle:
         handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
         handle.flush()
