@@ -59,15 +59,15 @@ CREATE_HELP = """
 Create a server's blueprint, and an empty pack for a modded server
 
 USAGE
-  minecraft-assistant server create <server> --world <world-id> --minecraft <version> --memory <size> [flags]
+  minecraft-assistant server create <server> --world <world> --minecraft <version> --memory <size> [flags]
 
 FLAGS
-  --world <world-id>             The world profile it plays
+  --world <world>                The world profile it plays
   --minecraft <version>          The exact Minecraft version, such as 1.21.1
   --memory <size>                Memory the server counts on, such as 3G or 1536M
   --mod-loader <loader>          fabric or neoforge; leave out for a vanilla server
   --mod-loader-version <version> Pin this mod loader build; the newest is used otherwise
-  --new-world                    Start a new world, recorded as <world-id>, made on the first deploy
+  --new-world                    Start a new world, recorded as <world>, made on the first deploy
   --seed <seed>                  The new world's seed; random otherwise
   --worlds <path>                Use this worlds repository
   --json                         Print the result as JSON
@@ -251,7 +251,7 @@ def _pack(ctx: click.Context, folder: Path, found: blueprint.Blueprint) -> Packw
 
 @group.command("create", help_page=CREATE_HELP)
 @click.argument("server_id", metavar="<server>")
-@click.option("--world", "world", required=True, metavar="<world-id>")
+@click.option("--world", "world", required=True, metavar="<world>")
 @click.option("--minecraft", "minecraft", required=True, metavar="<version>")
 @click.option("--memory", "memory", required=True, metavar="<size>")
 @click.option("--mod-loader", "mod_loader", type=click.Choice(["fabric", "neoforge"]), metavar="<loader>")

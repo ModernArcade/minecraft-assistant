@@ -62,7 +62,7 @@ CLI (see [Running the server by hand](#running-the-server-by-hand)).
    another world), and pass it with `--seed`. The seed only matters when the
    world is made: changing it later does nothing to an existing world.
 4. **Create the blueprint:**
-   `minecraft-assistant server create <server> --world <world-id> --minecraft <version> --memory <size>`,
+   `minecraft-assistant server create <server> --world <world> --minecraft <version> --memory <size>`,
    adding `--mod-loader fabric` or `--mod-loader neoforge` for a modded
    server, and `--new-world` (with `--seed <seed>` if they chose one) for a
    new world. Use the world's own Minecraft version: opening a world in a newer
