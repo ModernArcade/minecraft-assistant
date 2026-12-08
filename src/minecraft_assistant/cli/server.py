@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Any
 
 import click
 
@@ -13,7 +15,7 @@ from minecraft_assistant import modrinth, tools
 from minecraft_assistant.cli.base import HelpGroup, current_settings, json_option, worlds_option
 from minecraft_assistant.cli.output import EXIT_CANNOT_RUN, EXIT_FAILED, Refusal, columns, emit_json, say
 from minecraft_assistant.cli.worlds import locate_or_refuse
-from minecraft_assistant.server import blueprint, deploy, mods
+from minecraft_assistant.server import blueprint, client, deploy, mods, revisions
 from minecraft_assistant.server.create import InvalidServerRequest, ServerExists, create
 from minecraft_assistant.server.pack import Packwiz, PackwizFailed
 
@@ -24,11 +26,13 @@ USAGE
   minecraft-assistant server <command> [flags]
 
 COMMANDS
-  create      Create a server's blueprint, and an empty pack for a modded server
-  add-mod     Add a mod and the mods it needs to a server's pack
-  remove-mod  Remove a mod from a server's pack
-  plan        Show what deploying a server would do, changing nothing
-  deploy      Deploy a server: snapshot, stop, revision, package, start, check
+  create         Create a server's blueprint, and an empty pack for a modded server
+  add-mod        Add a mod and the mods it needs to a server's pack
+  remove-mod     Remove a mod from a server's pack
+  plan           Show what deploying a server would do, changing nothing
+  deploy         Deploy a server: snapshot, stop, revision, package, start, check
+  history        Show a server's deploys, oldest first
+  export-client  Make the players' side: a .mrpack and a server list
 
 FLAGS
   -h, --help  Show help for a command
@@ -37,6 +41,7 @@ EXAMPLES
   $ minecraft-assistant server create family-survival --world family-survival --minecraft 1.21.1 --mod-loader fabric --memory 3G
   $ minecraft-assistant server add-mod family-survival modmenu
   $ minecraft-assistant server deploy family-survival --driver localhost
+  $ minecraft-assistant server export-client family-survival --output ~/Desktop/family-survival --address example.com
 
 LEARN MORE
   Nothing runs until a server is deployed. Servers live in the worlds
@@ -337,6 +342,76 @@ EXIT CODES
   0 deployed   1 failed (the server is left stopped)   2 could not run
 """
 
+HISTORY_HELP = """
+Show a server's deploys, oldest first
+
+USAGE
+  minecraft-assistant server history <id> [flags]
+
+FLAGS
+  --worlds <path>  Use this worlds repository
+  --json           Print the history's events as stored
+  -h, --help       Show help for this command
+
+EXAMPLES
+  $ minecraft-assistant server history family-survival
+  $ minecraft-assistant server history family-survival --json
+
+NOTES
+  One line per deploy: its revision, how it ended, and its description. The
+  current revision is the last one deployed. Lines this version can't read
+  are skipped with a warning.
+
+EXIT CODES
+  0 shown   2 could not run
+"""
+
+EXPORT_CLIENT_HELP = """
+Make the players' side: a .mrpack and a server list
+
+USAGE
+  minecraft-assistant server export-client <id> --output <dir> --address <host:port> [flags]
+
+FLAGS
+  --output <dir>          The folder to write into; made if missing
+  --address <host:port>   The address players join, such as example.com or example.com:25566
+  --worlds <path>         Use this worlds repository
+  --json                  Print the result as JSON
+  -h, --help              Show help for this command
+
+EXAMPLES
+  $ minecraft-assistant server export-client family-survival --output ~/Desktop/family-survival --address example.com
+  $ minecraft-assistant server export-client family-survival --output out --address example.com:25566 --json
+
+NOTES
+  Always made from the deployed revision, never the pack being edited, so
+  players never get mods the server doesn't have. Players import the
+  .mrpack into a launcher such as Prism, Modrinth App or ATLauncher; mods
+  only the server needs are skipped. servers.dat is Minecraft's server
+  list: put it in the game folder to list this server. Files already in
+  the folder are never overwritten.
+
+EXIT CODES
+  0 written   2 could not run
+"""
+
+ADDRESS = re.compile(r"[^\s:]+(:([1-9][0-9]{0,4}))?")
+
+
+def _outcome(events: list[dict[str, Any]], current: str | None, deployed: set[str]) -> str:
+    """How one deploy ended, for people."""
+    last = events[-1]
+    rid = last["revision"]
+    if rid in deployed:
+        return "current" if rid == current else "superseded"
+    if last["event"] == "failed":
+        if last.get("kind") == "players_online":
+            return f"cancelled: {last.get('message', 'players were online')}"
+        return f"failed at {last.get('step', 'an unknown step')}: {last.get('message', '')}".rstrip(": ")
+    if last["event"] == "step":
+        return f"unfinished at {last['step']}"
+    return "unfinished"
+
 
 def _context(ctx: click.Context, worlds_path: str | None, server_id: str, driver: str | None) -> deploy.Context:
     repo = locate_or_refuse(ctx, worlds_path).path
@@ -448,3 +523,86 @@ def deploy_command(
         say("Server deployed" if done.passed else "Deploy failed", lines)
     if not done.passed:
         ctx.exit(EXIT_FAILED)
+
+
+@group.command("history", help_page=HISTORY_HELP)
+@click.argument("server_id", metavar="<id>")
+@worlds_option
+@json_option
+@click.pass_context
+def history_command(ctx: click.Context, server_id: str, worlds_path: str | None, as_json: bool) -> None:
+    folder, _ = _server(ctx, worlds_path, server_id)
+    history = revisions.read(folder)
+    warnings = [f"warning: {w}" for w in history.warnings]
+    if as_json:
+        emit_json(history.events)
+        if warnings:
+            say("Some history lines were skipped", history.warnings)
+        return
+    if not history.events:
+        say("Never deployed", warnings + [f"Deploy it with: minecraft-assistant server deploy {server_id}"])
+        return
+    by_revision: dict[str, list[dict[str, Any]]] = {}
+    for event in history.events:
+        by_revision.setdefault(event["revision"], []).append(event)
+    deployed = {e["revision"] for e in history.events if e["event"] == "deployed"}
+    current = history.current()
+    rows = []
+    for rid, events in by_revision.items():
+        description = next((e.get("description", "") for e in events if e["event"] == "deploying"), "")
+        rows.append((rid, description, _outcome(events, current, deployed)))
+    width = max(len(description) for _, description, _ in rows)
+    lines = [f"{rid}  {description.ljust(width)}  {outcome}" for rid, description, outcome in rows]
+    say(f"History of {server_id}", lines + warnings)
+
+
+@group.command("export-client", help_page=EXPORT_CLIENT_HELP)
+@click.argument("server_id", metavar="<id>")
+@click.option("--output", "output", required=True, type=click.Path(file_okay=False, path_type=Path), metavar="<dir>")
+@click.option("--address", "address", required=True, metavar="<host:port>")
+@worlds_option
+@json_option
+@click.pass_context
+def export_client_command(
+    ctx: click.Context, server_id: str, output: Path, address: str, worlds_path: str | None, as_json: bool,
+) -> None:
+    if ADDRESS.fullmatch(address) is None or int(address.partition(":")[2] or 25565) > 65535:
+        raise Refusal(
+            "That isn't an address players can join", [address],
+            condition="Give a host, or host:port, such as example.com:25565.", code=EXIT_CANNOT_RUN,
+        )
+    folder, _ = _server(ctx, worlds_path, server_id)
+    try:
+        with _outside_refusals():
+            made = client.export(folder, output.expanduser().resolve(), address)
+    except client.NeverDeployed as error:
+        raise Refusal(
+            "The server hasn't been deployed", [f"{server_id} has no deployed revision to export"],
+            lead_in="Deploy it first with", commands=[f"minecraft-assistant server deploy {server_id}"],
+            code=EXIT_CANNOT_RUN,
+        ) from error
+    except client.VanillaServer as error:
+        raise Refusal(
+            "A vanilla server needs no client pack",
+            [f"players join with plain Minecraft {error.args[0]} at {address}"], code=EXIT_CANNOT_RUN,
+        ) from error
+    except client.OutputExists as error:
+        raise Refusal(
+            "That file already exists", [str(error.path)],
+            condition="Files are never overwritten. Choose another --output folder.", code=EXIT_CANNOT_RUN,
+        ) from error
+    if as_json:
+        emit_json({
+            "server": server_id, "revision": made.revision,
+            "written": {"mrpack": str(made.mrpack), "servers_dat": str(made.servers_dat)},
+            "address": address,
+            "mods": {"client": made.client_mods, "skipped_server_only": made.skipped_server_only},
+        })
+        return
+    say("Client pack exported", columns([
+        ("revision", made.revision),
+        ("mrpack", str(made.mrpack)),
+        ("server list", str(made.servers_dat)),
+        ("address", address),
+        ("mods", f"{made.client_mods} for players; {made.skipped_server_only} only the server needs, skipped"),
+    ]) + ["Players import the .mrpack into their launcher; servers.dat goes in the game folder."])
