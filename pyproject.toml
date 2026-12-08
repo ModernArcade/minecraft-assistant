@@ -18,6 +18,7 @@ Repository = "https://github.com/ModernArcade/minecraft-assistant"
 
 [project.scripts]
 minecraft-assistant = "minecraft_assistant.cli:main"
+minecraft-assistant-driver-docker-ssh = "minecraft_assistant.drivers.docker_ssh:main"
 
 [dependency-groups]
 dev = [

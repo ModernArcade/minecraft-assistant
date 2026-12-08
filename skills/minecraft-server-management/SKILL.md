@@ -17,7 +17,10 @@ you need the details.
 and each command's `--help`. What exists today:
 
 - Java Edition only: vanilla, Fabric or NeoForge, with mods from Modrinth.
-- One driver, `localhost`: Docker Compose on this computer.
+- Drivers: `localhost` (Docker Compose on this computer) and `docker-ssh`
+  (Docker Compose on another machine, over SSH). `minecraft-assistant driver list`
+  shows the drivers found; `minecraft-assistant driver check <driver>` proves one works
+  before it's used on a server.
 - **Not built yet, so never offer them:** moving or retiring a server, other
   drivers, and test runs on the host itself (they run on this computer). If the
   person needs one, say it isn't available yet and help by hand.
@@ -68,9 +71,17 @@ CLI (see [Running the server by hand](#running-the-server-by-hand)).
    new world. Use the world's own Minecraft version: opening a world in a newer
    version can't be undone.
 5. **Add mods** (below), then **plan and deploy** (below). The first deploy
-   asks which driver: explain that `localhost` runs the server with Docker on
-   this computer and is the only one so far, confirm, then pass
-   `--driver localhost`. It's saved for next time.
+   asks which driver. Explain the choices and confirm:
+   - `localhost`: Docker on this computer. Pass `--driver localhost`.
+   - `docker-ssh`: Docker on another machine the person can reach with
+     `ssh`. Write `driver: docker-ssh` and `driver_settings: {host: …}` in the
+     server's `instance.yaml` (see the
+     [driver's settings](../../docs/design/server-management.md#the-docker-over-ssh-driver-decided)),
+     then run `minecraft-assistant driver check docker-ssh`. **Say plainly:**
+     whoever can use Docker on that machine can do anything on it. Recommend a
+     dedicated user with rootless Docker, or an SSH key limited to one command
+     ([access and trust](../../docs/design/server-management.md#access-and-trust-decided)).
+   The choice is saved for next time.
 6. **Give players the client side** (below).
 
 ## Adding and removing mods

@@ -40,7 +40,8 @@ def test_list(capsys: pytest.CaptureFixture[str], drivers: Path) -> None:
     code, out, err = invoke(capsys, "driver", "list", "--json")
     assert (code, err) == (EXIT_OK, "")
     found = {d["name"]: d for d in json.loads(out)["drivers"]}
-    assert list(found) == ["localhost", "fake", "future"]
+    assert list(found)[0] == "localhost"
+    assert {"fake", "future", "docker-ssh"} <= set(found), "docker-ssh is installed with Minecraft Assistant"
     assert found["localhost"]["built_in"] is True and found["localhost"]["program"] is None
     assert found["fake"] == {**found["fake"], "built_in": False, "program": str(drivers / "minecraft-assistant-driver-fake"),
                              "protocol": 1, "version": "1.0", "messages": []}

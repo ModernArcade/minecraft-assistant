@@ -91,3 +91,48 @@ def test_live_deploy_on_this_computer(make_worlds_repo: Callable[..., Path], tmp
     finally:
         subprocess.run(["docker", "compose", "--project-directory", str(server), "-f", str(server / "compose.yaml"), "down"],
                        capture_output=True)
+
+
+@live
+def test_live_deploy_through_the_docker_ssh_driver(make_worlds_repo: Callable[..., Path], tmp_path: Path) -> None:
+    """The external-driver path end to end: the reference driver, run on this computer, with real Docker."""
+    import os
+    import subprocess
+
+    from minecraft_assistant import settings as settings_file
+    from minecraft_assistant.server import deploy
+
+    repo = make_worlds_repo()
+    world = repo / "worlds" / "family-survival"
+    world.mkdir(parents=True)
+    (world / "world.yaml").write_text("schema_version: 1\nid: family-survival\nedition: java\nlocation: family-survival\n")
+    (tmp_path / "storage").mkdir()
+    (tmp_path / "no-config.yaml").write_text(f"minecraft_eula: accepted\nstorage: {tmp_path / 'storage'}\n")
+    create(repo, "family-survival", "family-survival", "1.21.1", "2G")
+    folder, _ = find(repo, "family-survival")
+    blueprint_file = folder / "blueprint.yaml"
+    blueprint_file.write_text(blueprint_file.read_text().replace("port: 25565", "port: 25597"))
+    server = tmp_path / "remote-server"
+    (folder / "instance.yaml").write_text(
+        f"schema_version: 1\ndriver: docker-ssh\ndriver_settings:\n  folder: {server}\n  world_path: {tmp_path / 'remote-world'}\n"
+    )
+
+    def context() -> deploy.Context:
+        f, b = find(repo, "family-survival")
+        return deploy.context(repo, f, b, None, settings_file.load(), os.environ)
+
+    try:
+        first = deploy.deploy(context(), "First deploy")
+        assert first.passed, first.report
+        assert first.report["checks"][1]["name"] == "new world was created"
+        blueprint_file.write_text(blueprint_file.read_text() + "settings:\n  view-distance: 12\n")
+        second = deploy.deploy(context(), "Add view-distance")
+        assert second.passed, second.report
+        assert second.report["snapshot"]["driver"] == "docker-ssh"
+        assert (server / "snapshots" / second.report["snapshot"]["id"]).is_file()
+        back = deploy.rollback(context(), first.report["revision"], "restore")
+        assert back.passed, back.report
+        assert back.report["checks"][1] == {**back.report["checks"][1], "name": "restored world was loaded", "result": "passed"}
+    finally:
+        subprocess.run(["docker", "compose", "--project-directory", str(server), "-f", str(server / "compose.yaml"), "down"],
+                       capture_output=True)

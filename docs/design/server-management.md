@@ -1000,6 +1000,36 @@ driver_settings: { priority: low }        # only the driver reads these
 - **Drivers state their protocol version** in `describe`, so a newer Minecraft
   Assistant can refuse an incompatible driver clearly.
 
+### The Docker-over-SSH driver (*decided*)
+
+The reference external driver, `minecraft-assistant-driver-docker-ssh`,
+installed with Minecraft Assistant (signed off 2026-12-08). One file, using
+only Python's standard library and nothing from Minecraft Assistant, so it
+proves the protocol stands on its own and is the example to copy. Every step
+is a shell command run with `ssh <host>`; files travel over the same
+connection as tar streams, so the host needs only SSH and Docker.
+
+```yaml
+# servers/family-survival/instance.yaml
+driver: docker-ssh
+driver_settings:
+  host: you@example.com          # as typed after ssh; ~/.ssh/config names work
+  folder: ~/.local/share/minecraft-assistant/servers/family-survival   # optional; the default
+  world_path: /srv/worlds/family-survival                              # optional; default <folder>/world
+```
+
+- `host`: required in use, per server, since servers can live on different
+  machines; it isn't a secret, and SSH keeps the keys. Left out, the commands
+  run on this computer, which is how the live tests prove the protocol
+  against real Docker.
+- `folder`: the localhost driver's layout on the other host (`compose.yaml`,
+  `config/`, `data/`), so a server looks the same wherever it runs.
+- No machine settings: SSH's own configuration covers keys, ports and jump
+  hosts.
+- Snapshots are tar archives in `<folder>/snapshots/<operation>.tar.gz`, on
+  the same machine as the server: protection against mistakes, not a
+  backup. A restore keeps the world it replaced until the next restore.
+
 ### Access and trust (*decided*)
 
 Who may do what is the infrastructure's decision, enforced there; Minecraft
