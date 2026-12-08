@@ -31,6 +31,21 @@ The live tests pull `itzg/minecraft-server`, `itzg/minecraft-bedrock-server`,
 and a Java runtime image, and download pinned Chunker and MCA Selector into
 `~/.cache/minecraft-assistant`. They take a few minutes.
 
+### Stand-ins in tests
+
+Tests never touch the real environment: `tests/conftest.py` points the home,
+data and settings folders at temporary ones for every test. To stand in for
+something else, use whichever fits:
+
+| Use | When | For example |
+|---|---|---|
+| Monkeypatch | the edge of the program: the environment, the network, outside commands | the home folder, Modrinth's responses, `docker pull` |
+| Inject | what the code takes, or naturally could take, as a parameter | a driver in the context, `sleep`, `download` |
+| A real stand-in | something that talks to us through a boundary we own | the fake driver program on the PATH, stand-in `docker` and `ssh` programs |
+
+Never call `monkeypatch.undo()`: it also undoes the temporary folders, and the
+test then runs against the real ones. A test enforces this.
+
 ## Work on the skills
 
 The skills live in `skills/`, which is the only real copy. Each one is linked
