@@ -59,7 +59,7 @@ CREATE_HELP = """
 Create a server's blueprint, and an empty pack for a modded server
 
 USAGE
-  minecraft-assistant server create <id> --world <world-id> --minecraft <version> --memory <size> [flags]
+  minecraft-assistant server create <server> --world <world-id> --minecraft <version> --memory <size> [flags]
 
 FLAGS
   --world <world-id>             The world profile it plays
@@ -95,7 +95,7 @@ ADD_MOD_HELP = """
 Add a mod and the mods it needs to a server's pack
 
 USAGE
-  minecraft-assistant server add-mod <id> <mod> [flags]
+  minecraft-assistant server add-mod <server> <mod> [flags]
 
 FLAGS
   --side <side>           both, server, or client; decided from Modrinth otherwise
@@ -109,13 +109,13 @@ EXAMPLES
   $ minecraft-assistant server add-mod family-survival chunky --side server --json
 
 NOTES
-  <mod> is the mod's slug on Modrinth, such as sodium, or its id. The newest
-  release for the server's exact Minecraft version and mod loader is added,
-  with every mod it requires. A mod already in the pack is left as it is,
-  and the report says whether a newer one exists. A mod Modrinth lists as
-  incompatible with one in the pack is refused. Sides default to both unless
-  Modrinth says a side can't run it. The pack changes; the server doesn't
-  until it's deployed.
+  <mod> is the mod's slug on its provider, such as sodium, or its id. The
+  newest release for the server's exact Minecraft version and mod loader is
+  added, with every mod it requires. A mod already in the pack is left as it
+  is, and the report says whether a newer one exists. A mod Modrinth lists
+  as incompatible with one in the pack is refused. Sides default to both
+  unless Modrinth says a side can't run it. The pack changes; the server
+  doesn't until it's deployed.
 
 EXIT CODES
   0 added or already present   2 could not run
@@ -125,7 +125,7 @@ UPDATE_MOD_HELP = """
 Update a mod in a server's pack to a newer (or chosen) release
 
 USAGE
-  minecraft-assistant server update-mod <id> <mod> [flags]
+  minecraft-assistant server update-mod <server> <mod> [flags]
 
 FLAGS
   --version <version>      Use this release instead of the newest, even an older one
@@ -139,12 +139,12 @@ EXAMPLES
   $ minecraft-assistant server update-mod family-survival create-fabric --version 6.0.4 --json
 
 NOTES
-  Takes the newest release, by date, for the server's exact Minecraft
-  version and mod loader, keeping the mod's side. Mods the new release
-  needs that aren't in the pack are added. Updating a mod can change what's
-  been built with it: deploying snapshots the world first, and server
-  rollback is the way back. Nothing changes on the server until it's
-  deployed.
+  <mod> is the mod's key in the pack, such as sodium. Takes the newest
+  release, by date, for the server's exact Minecraft version and mod loader,
+  keeping the mod's side. Mods the new release needs that aren't in the pack
+  are added. Updating a mod can change what's been built with it: deploying
+  snapshots the world first, and server rollback is the way back. Nothing
+  changes on the server until it's deployed.
 
 EXIT CODES
   0 updated or already up to date   2 could not run
@@ -154,7 +154,7 @@ UPGRADE_HELP = """
 Move a server and every mod to a newer Minecraft version
 
 USAGE
-  minecraft-assistant server upgrade <id> --minecraft <version> [flags]
+  minecraft-assistant server upgrade <server> --minecraft <version> [flags]
 
 FLAGS
   --minecraft <version>           The Minecraft version to move to; never an older one
@@ -185,7 +185,7 @@ REMOVE_MOD_HELP = """
 Remove a mod from a server's pack
 
 USAGE
-  minecraft-assistant server remove-mod <id> <mod> [flags]
+  minecraft-assistant server remove-mod <server> <mod> [flags]
 
 FLAGS
   --worlds <path>  Use this worlds repository
@@ -197,8 +197,9 @@ EXAMPLES
   $ minecraft-assistant server remove-mod family-survival modmenu --json
 
 NOTES
-  A mod another mod still needs isn't removed. Mods it needed stay in the
-  pack. The pack changes; the server doesn't until it's deployed.
+  <mod> is the mod's key in the pack, such as sodium. A mod another mod
+  still needs isn't removed. Mods it needed stay in the pack. The pack
+  changes; the server doesn't until it's deployed.
 
 EXIT CODES
   0 removed   1 still needed by another mod   2 could not run
@@ -249,7 +250,7 @@ def _pack(ctx: click.Context, folder: Path, found: blueprint.Blueprint) -> Packw
 
 
 @group.command("create", help_page=CREATE_HELP)
-@click.argument("server_id", metavar="<id>")
+@click.argument("server_id", metavar="<server>")
 @click.option("--world", "world", required=True, metavar="<world-id>")
 @click.option("--minecraft", "minecraft", required=True, metavar="<version>")
 @click.option("--memory", "memory", required=True, metavar="<size>")
@@ -293,7 +294,7 @@ def create_command(
 
 
 @group.command("add-mod", help_page=ADD_MOD_HELP)
-@click.argument("server_id", metavar="<id>")
+@click.argument("server_id", metavar="<server>")
 @click.argument("mod", metavar="<mod>")
 @click.option("--side", "side", type=click.Choice(mods.SIDES), metavar="<side>")
 @click.option("--update-dependencies", "update_dependencies", is_flag=True)
@@ -344,7 +345,7 @@ def add_mod_command(
 
 
 @group.command("update-mod", help_page=UPDATE_MOD_HELP)
-@click.argument("server_id", metavar="<id>")
+@click.argument("server_id", metavar="<server>")
 @click.argument("mod", metavar="<mod>")
 @click.option("--version", "version", metavar="<version>")
 @click.option("--update-dependencies", "update_dependencies", is_flag=True)
@@ -399,7 +400,7 @@ def update_mod_command(
 
 
 @group.command("upgrade", help_page=UPGRADE_HELP)
-@click.argument("server_id", metavar="<id>")
+@click.argument("server_id", metavar="<server>")
 @click.option("--minecraft", "minecraft", required=True, metavar="<version>")
 @click.option("--mod-loader-version", "mod_loader_version", metavar="<version>")
 @click.option("--dry-run", "dry_run", is_flag=True)
@@ -456,7 +457,7 @@ def upgrade_command(
 
 
 @group.command("remove-mod", help_page=REMOVE_MOD_HELP)
-@click.argument("server_id", metavar="<id>")
+@click.argument("server_id", metavar="<server>")
 @click.argument("mod", metavar="<mod>")
 @worlds_option
 @json_option
@@ -500,7 +501,7 @@ PLAN_HELP = """
 Show what deploying a server would do, changing nothing
 
 USAGE
-  minecraft-assistant server plan <id> [flags]
+  minecraft-assistant server plan <server> [flags]
 
 FLAGS
   --driver <driver>  Plan for this driver when none is saved: localhost
@@ -527,7 +528,7 @@ TEST_RUN_HELP = """
 Try the changes on a disposable copy of the world first
 
 USAGE
-  minecraft-assistant server test-run <id> [flags]
+  minecraft-assistant server test-run <server> [flags]
 
 FLAGS
   --timeout <seconds>  How long to wait for the server to be ready (default 600)
@@ -557,7 +558,7 @@ DEPLOY_HELP = """
 Deploy a server: snapshot, stop, revision, package, start, check
 
 USAGE
-  minecraft-assistant server deploy <id> [flags]
+  minecraft-assistant server deploy <server> [flags]
 
 FLAGS
   --driver <driver>          Deploy with this driver, saved for next time if none is: localhost
@@ -590,7 +591,7 @@ ROLLBACK_HELP = """
 Go back to an earlier revision, and optionally its world
 
 USAGE
-  minecraft-assistant server rollback <id> --to <revision> [flags]
+  minecraft-assistant server rollback <server> --to <revision> [flags]
 
 FLAGS
   --to <revision>          The revision to go back to, from server history
@@ -622,7 +623,7 @@ HISTORY_HELP = """
 Show a server's deploys, oldest first
 
 USAGE
-  minecraft-assistant server history <id> [flags]
+  minecraft-assistant server history <server> [flags]
 
 FLAGS
   --worlds <path>  Use this worlds repository
@@ -646,7 +647,7 @@ EXPORT_CLIENT_HELP = """
 Make the players' side: a .mrpack and a server list
 
 USAGE
-  minecraft-assistant server export-client <id> --output <dir> --address <host:port> [flags]
+  minecraft-assistant server export-client <server> --output <dir> --address <host:port> [flags]
 
 FLAGS
   --output <dir>          The folder to write into; made if missing
@@ -721,7 +722,7 @@ def _describe(changes: list[dict[str, object]], first: bool) -> str:
 
 
 @group.command("plan", help_page=PLAN_HELP)
-@click.argument("server_id", metavar="<id>")
+@click.argument("server_id", metavar="<server>")
 @click.option("--driver", "driver", type=click.Choice(deploy.DRIVERS), metavar="<driver>")
 @worlds_option
 @json_option
@@ -760,7 +761,7 @@ def plan_command(ctx: click.Context, server_id: str, driver: str | None, worlds_
 
 
 @group.command("deploy", help_page=DEPLOY_HELP)
-@click.argument("server_id", metavar="<id>")
+@click.argument("server_id", metavar="<server>")
 @click.option("--driver", "driver", type=click.Choice(deploy.DRIVERS), metavar="<driver>")
 @click.option("--description", "description", metavar="<text>")
 @click.option("--players-online", "players_online", type=click.Choice(["ok"]), metavar="<ok>")
@@ -821,7 +822,7 @@ def _deploy_report(
 
 
 @group.command("test-run", help_page=TEST_RUN_HELP)
-@click.argument("server_id", metavar="<id>")
+@click.argument("server_id", metavar="<server>")
 @click.option("--timeout", "timeout", default=600, type=click.IntRange(min=30), metavar="<seconds>")
 @worlds_option
 @json_option
@@ -850,7 +851,7 @@ def test_run_command(ctx: click.Context, server_id: str, timeout: int, worlds_pa
 
 
 @group.command("rollback", help_page=ROLLBACK_HELP)
-@click.argument("server_id", metavar="<id>")
+@click.argument("server_id", metavar="<server>")
 @click.option("--to", "to", required=True, metavar="<revision>")
 @click.option("--world", "world_choice", type=click.Choice(["restore", "keep"]), metavar="<choice>")
 @click.option("--players-online", "players_online", type=click.Choice(["ok"]), metavar="<ok>")
@@ -884,7 +885,7 @@ def rollback_command(
 
 
 @group.command("history", help_page=HISTORY_HELP)
-@click.argument("server_id", metavar="<id>")
+@click.argument("server_id", metavar="<server>")
 @worlds_option
 @json_option
 @click.pass_context
@@ -928,7 +929,7 @@ def history_command(ctx: click.Context, server_id: str, worlds_path: str | None,
 
 
 @group.command("export-client", help_page=EXPORT_CLIENT_HELP)
-@click.argument("server_id", metavar="<id>")
+@click.argument("server_id", metavar="<server>")
 @click.option("--output", "output", required=True, type=click.Path(file_okay=False, path_type=Path), metavar="<dir>")
 @click.option("--address", "address", required=True, metavar="<host:port>")
 @worlds_option

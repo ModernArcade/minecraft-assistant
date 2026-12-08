@@ -62,7 +62,7 @@ CLI (see [Running the server by hand](#running-the-server-by-hand)).
    another world), and pass it with `--seed`. The seed only matters when the
    world is made: changing it later does nothing to an existing world.
 4. **Create the blueprint:**
-   `minecraft-assistant server create <id> --world <world-id> --minecraft <version> --memory <size>`,
+   `minecraft-assistant server create <server> --world <world-id> --minecraft <version> --memory <size>`,
    adding `--mod-loader fabric` or `--mod-loader neoforge` for a modded
    server, and `--new-world` (with `--seed <seed>` if they chose one) for a
    new world. Use the world's own Minecraft version: opening a world in a newer
@@ -75,14 +75,14 @@ CLI (see [Running the server by hand](#running-the-server-by-hand)).
 
 ## Adding and removing mods
 
-- `minecraft-assistant server add-mod <id> <mod>` adds the newest release
+- `minecraft-assistant server add-mod <server> <mod>` adds the newest release
   for the server's exact Minecraft version and mod loader, with the mods it
   needs. Use the Modrinth project slug (`sodium`, `create-fabric`).
 - **Side:** the default is `both`, unless Modrinth says one side isn't
   supported. Modrinth's side data can be wrong. If the person knows a mod is
   only for players' computers (a minimap, shaders) or only for the server,
   pass `--side client` or `--side server`.
-- **Updating:** `minecraft-assistant server update-mod <id> <mod>` moves a
+- **Updating:** `minecraft-assistant server update-mod <server> <mod>` moves a
   mod to its newest release for the server, keeping its side;
   `--version <version>` picks an exact one, even an older one when the
   newest misbehaves. `add-mod` reports when a newer release exists. Say
@@ -93,7 +93,7 @@ CLI (see [Running the server by hand](#running-the-server-by-hand)).
   Ask first: updating a mod can change what's been built with it.
 - A refusal that two mods can't be used together comes from Modrinth: say so,
   and help choose one.
-- `minecraft-assistant server remove-mod <id> <mod>` refuses while another
+- `minecraft-assistant server remove-mod <server> <mod>` refuses while another
   mod needs it. **Say plainly before removing:** once people have used a mod,
   removing it deletes everything built with it, and the way back is restoring
   the world snapshot, losing play since.
@@ -106,7 +106,7 @@ CLI (see [Running the server by hand](#running-the-server-by-hand)).
 
 ## Test runs
 
-`minecraft-assistant server test-run <id>` tries the changes on a disposable
+`minecraft-assistant server test-run <server>` tries the changes on a disposable
 copy of the world, on this computer, before the real server is touched. It
 checks the server starts, opens the same world, loads the expected mods,
 loses no entities, and generates a brand-new chunk cleanly, and scans the
@@ -135,7 +135,7 @@ players run, which a server start never checks.
 
 ## Planning and deploying
 
-1. `minecraft-assistant server plan <id>` shows the changes since the
+1. `minecraft-assistant server plan <server>` shows the changes since the
    deployed revision, hand edits, whether a snapshot will be taken, anything
    that blocks a deploy, and, separately, whether the server is running and
    who is online right now. Read it to the person in plain words.
@@ -149,7 +149,7 @@ players run, which a server start never checks.
    [Running the server by hand](#running-the-server-by-hand)), wait, then
    deploy with `--players-online ok`. Deploy checks again just before it
    starts and before it stops the server, since people come and go.
-4. `minecraft-assistant server deploy <id> --description "<what changed>"`.
+4. `minecraft-assistant server deploy <server> --description "<what changed>"`.
    Write the description like a short commit message.
 5. **Read the result.** Every check must pass: server ready, the same world
    loaded (or a new one created), the expected mods installed. Say what
@@ -161,25 +161,25 @@ players run, which a server start never checks.
 
 1. **Clarify intent, and keep it to one change:** an upgrade on its own,
    never with a move or a batch of new mods.
-2. `minecraft-assistant server upgrade <id> --minecraft <version> --dry-run`
+2. `minecraft-assistant server upgrade <server> --minecraft <version> --dry-run`
    shows what would change: the mod loader, each mod's new release, and any
    mod with no build for the version yet. Those block the upgrade: ask
    whether to wait, remove them (say what's lost), or find a replacement.
 3. Run it without `--dry-run`, then **strongly recommend a test run**.
 4. Deploy. **Say plainly before deploying:** once the world opens in the new
    version, it can't go back to the old one. The way back is
-   `minecraft-assistant server rollback <id> --to <revision> --world restore`,
+   `minecraft-assistant server rollback <server> --to <revision> --world restore`,
    which loses play since the upgrade.
 5. After the deploy, export the client pack again
-   (`minecraft-assistant server export-client <id> --output <dir> --address <host:port>`):
+   (`minecraft-assistant server export-client <server> --output <dir> --address <host:port>`):
    players need the new version and mods.
 
 ## Rolling back
 
-`minecraft-assistant server rollback <id> --to <revision> --world restore`
+`minecraft-assistant server rollback <server> --to <revision> --world restore`
 (or `--world keep`) deploys a new revision with an earlier revision's
 blueprint, pack and config. Find the revision with
-`minecraft-assistant server history <id>`: usually the last one marked
+`minecraft-assistant server history <server>`: usually the last one marked
 `current` or `superseded` before things went wrong.
 
 - **Ask about the world** whenever the command asks for `--world`, and
@@ -198,13 +198,13 @@ blueprint, pack and config. Find the revision with
   deployed: ask whether to deploy them or undo them first.
 - Players online, and the checks, work as for a deploy.
 
-`minecraft-assistant server history <id>` lists every deploy and how it
+`minecraft-assistant server history <server>` lists every deploy and how it
 ended.
 
 ## Giving players the client side
 
 After each deploy that changes mods, run
-`minecraft-assistant server export-client <id> --output <dir> --address <host:port>`.
+`minecraft-assistant server export-client <server> --output <dir> --address <host:port>`.
 It's always made from the deployed revision, so players never get mods the
 server doesn't have.
 
