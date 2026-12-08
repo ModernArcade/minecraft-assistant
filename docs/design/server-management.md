@@ -629,8 +629,9 @@ $ echo '{"server": "family-survival", "label": "before adding Create", "operatio
 ```
 
 A driver is found as a program named `minecraft-assistant-driver-<name>` on
-the PATH, or by a path in the settings file. The built-in drivers follow the
-same protocol internally. `driver list` shows the drivers found and what each
+the PATH, or by a path in the settings file. The localhost driver starts as
+plain internal code; the documented protocol is built when a real second
+driver exists to prove it. `driver list` shows the drivers found and what each
 supports; `driver check` runs a harmless `describe` to prove a driver works
 before it's used on a real server (command names illustrative).
 

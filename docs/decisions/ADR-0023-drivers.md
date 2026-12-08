@@ -35,8 +35,9 @@ We will use drivers as described in
   remove deployment, export and import a world, an optional test run on the
   host, publish and notify.
 - A driver is a program called once per step, with JSON in and out, found on
-  the `PATH` or by a path in the settings file. The built-in drivers follow
-  the same protocol.
+  the `PATH` or by a path in the settings file. The built-in localhost
+  driver starts as plain internal code; the protocol is built when a real
+  second driver exists to prove it.
 - Every result has an outcome kind: failed, not_supported, unreachable,
   busy or refused. Every step is safe to repeat, keyed by an operation id.
 - Destructive steps are confirmed by the person first; a driver may still
