@@ -138,6 +138,10 @@ positions.
   edits and failures, in one history.
 - R31. No secrets in Minecraft Assistant's files or results; it runs only
   drivers the person installed or named.
+- R42. Least privilege lives where it can be enforced: the infrastructure,
+  not Minecraft Assistant. A driver acts with the person's existing access and
+  never grants more; the skill recommends the narrowest identity the setup
+  offers.
 - R32. It changes only its own lane of the server package; elsewhere it
   advises, and the infrastructure tool's rules win when they refuse.
 - R33. It works even when a driver can do very little: missing steps fall
@@ -613,22 +617,22 @@ Blueprints and `instance.yaml` are checked by `worlds check`.
 // server add-mod --json
 { "server": "family-survival",
   "mods": [
-    { "slug": "create-fabric", "name": "Create", "action": "add", "from": null, "to": "6.0.4", "side": "both", "reason": "requested" },
-    { "slug": "fabric-api", "name": "Fabric API", "action": "add", "from": null, "to": "0.116.19+1.21.1", "side": "both", "reason": "required by create-fabric" },
-    { "slug": "lithium", "name": "Lithium", "action": "keep", "from": "mc1.21.1-0.15.0", "to": "mc1.21.1-0.15.0", "side": "both", "reason": "already in the pack" } ],
+    { "key": "create-fabric", "name": "Create", "action": "add", "from": null, "to": "6.0.4", "side": "both", "reason": "requested" },
+    { "key": "fabric-api", "name": "Fabric API", "action": "add", "from": null, "to": "0.116.19+1.21.1", "side": "both", "reason": "required by create-fabric" },
+    { "key": "lithium", "name": "Lithium", "action": "keep", "from": "mc1.21.1-0.15.0", "to": "mc1.21.1-0.15.0", "side": "both", "reason": "already in the pack" } ],
   "upgradable": [
-    { "slug": "lithium", "name": "Lithium", "from": "mc1.21.1-0.15.0", "to": "mc1.21.1-0.15.4" } ] }
+    { "key": "lithium", "name": "Lithium", "from": "mc1.21.1-0.15.0", "to": "mc1.21.1-0.15.4" } ] }
 
 // server update-mod --json
 { "server": "family-survival",
   "mods": [
-    { "slug": "create-fabric", "name": "Create", "action": "change", "from": "6.0.4", "to": "6.0.6", "side": "both", "reason": "requested" },
-    { "slug": "fabric-api", "name": "Fabric API", "action": "change", "from": "0.116.0+1.21.1", "to": "0.116.19+1.21.1", "side": "both", "reason": "required by create-fabric" } ] }
+    { "key": "create-fabric", "name": "Create", "action": "change", "from": "6.0.4", "to": "6.0.6", "side": "both", "reason": "requested" },
+    { "key": "fabric-api", "name": "Fabric API", "action": "change", "from": "0.116.0+1.21.1", "to": "0.116.19+1.21.1", "side": "both", "reason": "required by create-fabric" } ] }
 
 // server remove-mod --json
 { "server": "family-survival",
   "mods": [
-    { "slug": "create-fabric", "name": "Create", "action": "remove", "from": "6.0.4", "to": null, "side": "both", "reason": "requested" } ] }
+    { "key": "create-fabric", "name": "Create", "action": "remove", "from": "6.0.4", "to": null, "side": "both", "reason": "requested" } ] }
 
 // server upgrade --json
 { "server": "family-survival",
@@ -636,8 +640,8 @@ Blueprints and `instance.yaml` are checked by `worlds check`.
   "minecraft": { "from": "1.21.1", "to": "1.21.4" },
   "mod_loader": { "type": "fabric", "from": "0.16.14", "to": "0.17.2" },
   "mods": [
-    { "slug": "lithium", "name": "Lithium", "action": "change", "from": "mc1.21.1-0.15.4-fabric", "to": "mc1.21.4-0.15.3-fabric", "side": "both", "reason": "for 1.21.4" },
-    { "slug": "chunky", "name": "Chunky", "action": "keep", "from": "1.4.27", "to": "1.4.27", "side": "server", "reason": "already supports 1.21.4" } ] }
+    { "key": "lithium", "name": "Lithium", "action": "change", "from": "mc1.21.1-0.15.4-fabric", "to": "mc1.21.4-0.15.3-fabric", "side": "both", "reason": "for 1.21.4" },
+    { "key": "chunky", "name": "Chunky", "action": "keep", "from": "1.4.27", "to": "1.4.27", "side": "server", "reason": "already supports 1.21.4" } ] }
 
 // server export-client --json
 { "server": "family-survival", "revision": "20261206T140801Z",
@@ -648,13 +652,13 @@ Blueprints and `instance.yaml` are checked by `worlds check`.
 ```
 
 The mod commands share one entry shape for each mod (signed off
-2026-12-08): `slug` (the mod's name in the pack: its packwiz file name, which for a Modrinth mod is the project's slug), `name`, `action` (`add`, `change`, `remove`, `keep`
+2026-12-08): `key` (the mod's name in the pack: its packwiz file name, which for a Modrinth mod is the project's slug), `name`, `action` (`add`, `change`, `remove`, `keep`
 or `no_build`), `from` and `to` (version numbers, `null` where they don't
 apply), `side`, and `reason` (for people: `requested`, `required by <mod>`,
 `needed by <mods>` when a mod is kept because others need it, `already in
 the pack`, `no build for <version>`). `add-mod` also lists `upgradable`
 mods, as apt does: each mod it found already in the pack with a newer
-release for this server, as `{slug, name, from, to}`; always present,
+release for this server, as `{key, name, from, to}`; always present,
 empty when there are none. A
 `remove-mod` refused because other mods need it, and an `upgrade` stopped
 by a `no_build`, change nothing and exit 1. `upgrade`'s `mod_loader` is
@@ -670,7 +674,7 @@ first.
     "current_revision": "20261201T201004Z",
     "driver": "localhost",
     "changes": [
-      { "kind": "mod", "action": "add", "slug": "create-fabric", "version": "6.0.4", "side": "both" },
+      { "kind": "mod", "action": "add", "key": "create-fabric", "version": "6.0.4", "side": "both" },
       { "kind": "setting", "action": "change", "key": "view-distance", "from": 10, "to": 12 } ],
     "drift": [
       { "kind": "setting", "key": "motd", "expected": "Welcome back!", "found": "Happy birthday!" } ],
@@ -892,6 +896,39 @@ driver_settings: { priority: low }        # only the driver reads these
 - **Drivers state their protocol version** in `describe`, so a newer Minecraft
   Assistant can refuse an incompatible driver clearly.
 
+### Access and trust (*decided*)
+
+Who may do what is the infrastructure's decision, enforced there; Minecraft
+Assistant adds no access of its own (R31, R42). The same rules hold for every
+setup; only how each setup applies them differs.
+
+1. **Minecraft Assistant never holds credentials and never grants access.** A
+   driver runs as the person, with access they already have to that setup:
+   their SSH keys, their Docker context, their kubeconfig, a control panel's
+   own login. Whoever can run the driver could already do the same things by
+   hand, so no new keys, passwords or tokens live in its files.
+2. **Least privilege happens on the far side, where it can be enforced,** not
+   by trusting Minecraft Assistant, or an agent driving it, to behave. To let
+   it only stop, start and snapshot Minecraft servers, give it an identity
+   that can only do that.
+3. **Destructive steps are always confirmed by a person,** and the
+   infrastructure can still say no (`refused`).
+4. **Every step is recorded** in the history; a driver may also log on its
+   side.
+5. **Only drivers the person installed are run;** the first run says which
+   program is about to start, and results never contain secrets.
+
+**Access to Docker is effectively root on its machine.** That holds for the
+localhost driver on this computer and for Docker reached over SSH. For a
+remote host, the safer choices, safest first: a dedicated user running
+rootless Docker, which reaches only its own containers; an SSH key limited to
+one fixed command, a small wrapper that allows only the driver's steps on
+Minecraft servers; or the person's own admin key, which is simplest and
+trusts the most. The skill explains these and lets the person choose.
+
+The setups beyond Docker over SSH, and how access works for each, are listed
+as things to look into on the [roadmap](../roadmap.md#to-look-into-driver-setups).
+
 ### The driver test suite
 
 A test suite every driver can run (`driver test <name>`, illustrative), for
@@ -973,7 +1010,7 @@ environment.
   "server": "family-survival",
   "current_revision": "20261201T201004Z",
   "changes": [
-    { "kind": "mod", "action": "add", "slug": "create-fabric", "version": "6.0.4", "side": "both" } ],
+    { "kind": "mod", "action": "add", "key": "create-fabric", "version": "6.0.4", "side": "both" } ],
   "fingerprint": "sha256:3f9a…",
   "snapshot": { "driver": "localhost", "id": "family-survival-20261208T150000Z.tar.gz" },
   "checks": [

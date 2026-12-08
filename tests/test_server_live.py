@@ -29,12 +29,12 @@ def test_live_pack_with_real_packwiz_and_modrinth(make_worlds_repo: Callable[...
     folder, blueprint = find(repo, "family-survival")
     packwiz = Packwiz(folder / "pack", tools.ensure_packwiz())
     added = mods.add_mod(blueprint, packwiz, "modmenu")
-    assert added.mods[0]["slug"] == "modmenu"
-    assert {m["slug"] for m in added.of("add")} >= {"modmenu", "fabric-api"}
+    assert added.mods[0]["key"] == "modmenu"
+    assert {m["key"] for m in added.of("add")} >= {"modmenu", "fabric-api"}
     assert {m.slug: m.side for m in installed(packwiz.pack)}["modmenu"] == "client"
     with pytest.raises(mods.StillNeeded):
         mods.remove_mod(blueprint, packwiz, "fabric-api")
-    assert mods.remove_mod(blueprint, packwiz, "modmenu").mods[0]["slug"] == "modmenu"
+    assert mods.remove_mod(blueprint, packwiz, "modmenu").mods[0]["key"] == "modmenu"
     assert check_servers(repo).messages == []
 
 

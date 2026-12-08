@@ -138,7 +138,7 @@ def test_a_passing_test_run(setup: Path, modded: Path, tmp_path: Path) -> None: 
         "fingerprint", "snapshot", "checks", "messages",
     ]
     assert record["kind"] == "server-test-run" and record["current_revision"] == revisions.read(modded).current()
-    assert [c["slug"] for c in record["changes"]] == ["sodium"]
+    assert [c["key"] for c in record["changes"]] == ["sodium"]
     assert [(c["id"], c["result"]) for c in record["checks"]] == [
         ("server-ready", "passed"), ("world-loaded", "passed"), ("mods-loaded", "passed"),
         ("nothing-lost", "passed"), ("new-chunk", "passed"), ("jar-scan", "passed"),

@@ -150,11 +150,11 @@ def changes(old: Blueprint | None, old_folder: Path | None, new: Blueprint, new_
         if b == a:
             continue
         side = (a or b)[1]  # type: ignore[index]
-        entry: dict[str, Any] = {"kind": "mod", "slug": slug, "side": side}
+        entry: dict[str, Any] = {"kind": "mod", "key": slug, "side": side}
         if b is None:
-            found.append({"kind": "mod", "action": "add", "slug": slug, "version": numbers.get(a[0] or "", a[0]), "side": side})  # type: ignore[index]
+            found.append({"kind": "mod", "action": "add", "key": slug, "version": numbers.get(a[0] or "", a[0]), "side": side})  # type: ignore[index]
         elif a is None:
-            found.append({"kind": "mod", "action": "remove", "slug": slug, "version": numbers.get(b[0] or "", b[0]), "side": side})
+            found.append({"kind": "mod", "action": "remove", "key": slug, "version": numbers.get(b[0] or "", b[0]), "side": side})
         else:
             entry.update(action="change", **{"from": numbers.get(b[0] or "", b[0]), "to": numbers.get(a[0] or "", a[0])})
             found.append(entry)
@@ -171,10 +171,44 @@ def changes(old: Blueprint | None, old_folder: Path | None, new: Blueprint, new_
     return found
 
 
+def _by_project(listing: str | None) -> dict[str, str]:
+    """MODRINTH_PROJECTS lines, project:version, as {project id: version id}."""
+    return dict((line.split(":", 1) + [""])[:2] for line in (listing or "").splitlines() if line.strip())
+
+
+def _mod_drift(expected: dict[str, str], found: dict[str, str], pack: Path | None) -> list[dict[str, Any]]:
+    changed = sorted(pid for pid in set(expected) | set(found) if expected.get(pid) != found.get(pid))
+    if not changed:
+        return []
+    keys = {m.project_id: m.slug for m in installed(pack) if m.project_id} if pack and pack.is_dir() else {}
+    versions = [v for pid in changed for v in (expected.get(pid), found.get(pid)) if v]
+    try:
+        numbers = {vid: r.version_number for vid, r in modrinth.releases(versions).items()}
+    except (modrinth.ModrinthUnavailable, modrinth.ProjectNotFound):
+        numbers = {}
+    entries = []
+    for pid in changed:
+        key = keys.get(pid)
+        if key is None:
+            try:
+                key = modrinth.project(pid).slug
+            except (modrinth.ModrinthUnavailable, modrinth.ProjectNotFound):
+                key = pid
+        before, after = expected.get(pid), found.get(pid)
+        entries.append({"kind": "mod", "key": key,
+                        "expected": numbers.get(before, before) if before else None,
+                        "found": numbers.get(after, after) if after else None})
+    return entries
+
+
 DRIFT_KIND = {"VERSION": "minecraft", "TYPE": "mod_loader", **{k: "mod_loader" for k in package.LOADER_VERSION_KEY.values()}}
 
 
-def drift(expected: dict[str, str], found: dict[str, str]) -> list[dict[str, Any]]:
+def drift(
+    expected: dict[str, str], found: dict[str, str], pack: Path | None = None,
+) -> list[dict[str, Any]]:
+    """Hand edits in Minecraft Assistant's lane. A Modrinth mod is named by its key in the pack (or on
+    Modrinth) with version numbers, falling back to Modrinth's ids when they can't be looked up."""
     entries: list[dict[str, Any]] = []
     for key in package.LANE_KEYS:
         e, f = expected.get(key), found.get(key)
@@ -185,7 +219,9 @@ def drift(expected: dict[str, str], found: dict[str, str]) -> list[dict[str, Any
             for name in sorted(set(pe) | set(pf)):
                 if pe.get(name) != pf.get(name):
                     entries.append({"kind": "setting", "key": name, "expected": pe.get(name), "found": pf.get(name)})
-        elif key in ("MODRINTH_PROJECTS", "MODS"):
+        elif key == "MODRINTH_PROJECTS":
+            entries += _mod_drift(_by_project(e), _by_project(f), pack)
+        elif key == "MODS":
             le, lf = set((e or "").splitlines()), set((f or "").splitlines())
             for item in sorted(le ^ lf):
                 entries.append({"kind": "mod", "key": item, "expected": item if item in le else None, "found": item if item in lf else None})
@@ -223,9 +259,11 @@ def plan(ctx: Context, overwrite_hand_edits: bool = False, redeploy: bool = Fals
             packaged = history.last_packaged()
             if packaged and (ctx.folder / revisions.REVISIONS / packaged / revisions.REVISION_FILE).is_file():
                 base, base_folder = _contents(ctx, packaged)
-                found_drift = drift(package.lane_environment(base, base_folder), package.lane(text)["environment"])
+                found_drift = drift(package.lane_environment(base, base_folder), package.lane(text)["environment"],
+                                    base_folder / base.pack if base.pack else None)
             elif old is not None and old_folder is not None:
-                found_drift = drift(package.lane_environment(old, old_folder), package.lane(text)["environment"])
+                found_drift = drift(package.lane_environment(old, old_folder), package.lane(text)["environment"],
+                                    old_folder / old.pack if old.pack else None)
     if found_drift and not overwrite_hand_edits:
         blocked.append(
             "the server's package was edited by hand: put the edits in the blueprint, "

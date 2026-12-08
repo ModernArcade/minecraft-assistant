@@ -49,7 +49,10 @@ class ModNotInPack(Exception):
 
 
 Entry = dict[str, str | None]
-"""One mod in a result (signed off 2026-12-08): slug, name, action, from, to, side, reason.
+"""One mod in a result (signed off 2026-12-08): key, name, action, from, to, side, reason.
+
+``key`` is the mod's name in the pack: its packwiz file name, which for a Modrinth
+mod is the project's slug.
 
 ``action`` is add, change, remove, keep or no_build; ``from`` and ``to`` are
 version numbers, null where they don't apply.
@@ -57,15 +60,15 @@ version numbers, null where they don't apply.
 
 
 def mod_entry(
-    slug: str, name: str, action: str, before: str | None, after: str | None, side: str, reason: str | None = None,
+    key: str, name: str, action: str, before: str | None, after: str | None, side: str, reason: str | None = None,
 ) -> Entry:
-    return {"slug": slug, "name": name, "action": action, "from": before, "to": after, "side": side, "reason": reason}
+    return {"key": key, "name": name, "action": action, "from": before, "to": after, "side": side, "reason": reason}
 
 
 @dataclass
 class ModChanges:
     mods: list[Entry] = field(default_factory=list)
-    upgradable: list[dict[str, str]] = field(default_factory=list)  # {slug, name, from, to}, as apt says it
+    upgradable: list[dict[str, str]] = field(default_factory=list)  # {key, name, from, to}, as apt says it
 
     def of(self, *actions: str) -> list[Entry]:
         return [m for m in self.mods if m["action"] in actions]
@@ -114,14 +117,14 @@ class _Planner:
         self.upgradable: list[dict[str, str]] = []
 
     def report_present(self, project: modrinth.Project, mod: InstalledMod) -> None:
-        if any(p["slug"] == project.slug for p in self.kept):
+        if any(p["key"] == project.slug for p in self.kept):
             return
         newest = modrinth.newest_release(project.id, self.loader, self.minecraft)
         version = modrinth.releases([mod.version_id]).get(mod.version_id) if mod.version_id else None
         number = version.version_number if version else mod.filename
         self.kept.append(mod_entry(project.slug, project.title, "keep", number, number, mod.side, "already in the pack"))
         if newest.version_id != mod.version_id:
-            self.upgradable.append({"slug": project.slug, "name": project.title, "from": number, "to": newest.version_number})
+            self.upgradable.append({"key": project.slug, "name": project.title, "from": number, "to": newest.version_number})
 
     def visit(
         self, project: modrinth.Project, reason: str, chosen_side: str | None,
@@ -363,7 +366,7 @@ def upgrade(
         _check_incompatible(planner.plan, present)
         changing = {p.project.slug for p in planner.plan.values()}
         moved = [{**m, "reason": f"for {target}"} if m["reason"] == "requested" else m for m in _planned_entries(planner.plan)]
-        result.mods = moved + [k for k in kept if k["slug"] not in changing]
+        result.mods = moved + [k for k in kept if k["key"] not in changing]
     if dry_run:
         return result
     _set_versions(folder / BLUEPRINT, target, new_loader)

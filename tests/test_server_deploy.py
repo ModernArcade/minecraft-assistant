@@ -627,3 +627,21 @@ def test_rolling_back_an_upgrade_needs_the_world_restored(setup: Path, tmp_path:
     done = deploy.rollback(context(setup), first, "restore")
     assert done.passed, done.report
     assert 'version: "1.21.1"' in blueprint.read_text()
+
+
+def test_mod_hand_edits_are_named_by_key_and_version(setup: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    modded_and_deployed(setup, tmp_path)
+    compose = tmp_path / "data" / "minecraft-assistant" / "servers" / "family-survival" / "compose.yaml"
+    text = compose.read_text()
+    compose.write_text(text.replace("CH:ch1", "CH:ch2").replace("FA:fa1", "FA:fa1\n        XY:xy1"))
+    releases = {"ch1": "1.4.23", "ch2": "1.4.27", "xy1": "3.0"}
+    monkeypatch.setattr(modrinth, "get", lambda path, params=None: [
+        {"id": v, "project_id": "", "version_number": n, "date_published": "", "dependencies": []} for v, n in releases.items()
+    ] if path == "/versions" else {"id": "XY", "slug": "xaeros-minimap", "title": "Minimap", "client_side": "required", "server_side": "optional"})
+    assert deploy.plan(context(setup)).data["drift"] == [
+        {"kind": "mod", "key": "chunky", "expected": "1.4.23", "found": "1.4.27"},
+        {"kind": "mod", "key": "xaeros-minimap", "expected": None, "found": "3.0"},
+    ]
+    monkeypatch.setattr(modrinth, "get", lambda path, params=None: (_ for _ in ()).throw(modrinth.ModrinthUnavailable("down")))
+    assert deploy.plan(context(setup)).data["drift"][1] == {"kind": "mod", "key": "XY", "expected": None, "found": "xy1"}, \
+        "Modrinth's ids when it can't be reached"

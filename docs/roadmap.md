@@ -180,6 +180,27 @@ Build order, each step usable end to end:
 
 S5 (skills, knowledge and catalog) and S6 (migration) aren't placed yet.
 
+#### To look into: driver setups
+
+Not planned work: setups worth understanding before anyone builds a driver
+for them. S9 builds Docker over SSH and the manual driver; how access works,
+and whether least privilege is available, differs for each
+([server management: Access and trust](design/server-management.md#access-and-trust-decided)).
+
+| Setup | How access works | Least privilege built in? |
+|---|---|---|
+| This computer | the person's own user | no: Docker is root-equivalent |
+| Docker over SSH (home server, VPS, NAS) | SSH keys | only with a dedicated user or a restricted key |
+| Kubernetes | kubeconfig | yes: a role limited to one namespace |
+| Control panels (Pterodactyl, Pelican, Crafty, AMP) | the panel's API key | yes: keys and sub-users with per-server permissions |
+| Hosting companies | usually a panel; sometimes nothing | depends on the host |
+| Realms, or hosts with no API | none | none: the manual driver |
+
+Also to look into: whether a long-running helper beside remote servers would
+ever be worth its cost (a network service with control of the server and its
+world, and a second conductor beside the infrastructure tool), or whether
+SSH and the manual driver cover the need.
+
 ### Early extensions
 
 | Capability | Notes |
