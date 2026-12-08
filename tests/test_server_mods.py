@@ -21,6 +21,7 @@ PROJECTS = {
     "FA": {"id": "FA", "slug": "fabric-api", "title": "Fabric API", "client_side": "required", "server_side": "required"},
     "PH": {"id": "PH", "slug": "placeholder-api", "title": "Placeholder API", "client_side": "optional", "server_side": "optional"},
     "CH": {"id": "CH", "slug": "chunky", "title": "Chunky", "client_side": "optional", "server_side": "required"},
+    "SO": {"id": "SO", "slug": "sodium", "title": "Sodium", "client_side": "required", "server_side": "unsupported"},
 }
 
 
@@ -37,6 +38,7 @@ VERSIONS = {
     "FA": [version("fa2", "FA", "0.116.19"), version("fa1", "FA", "0.116.0")],
     "PH": [version("ph1", "PH", "2.4.2")],
     "CH": [version("ch1", "CH", "1.4.23")],
+    "SO": [version("so1", "SO", "0.8.14")],
 }
 
 
@@ -361,6 +363,23 @@ def test_cli_create_refuses_an_existing_server(capsys: pytest.CaptureFixture[str
         f"  {repo / 'servers' / 'family-survival'}",
         "Servers are never overwritten. Choose another id.",
     ]
+
+
+@pytest.mark.parametrize(
+    ("project", "lines"),
+    [
+        ("sodium", ["added Sodium 0.8.14 (client, requested)",
+                    "Only players need these: deploying records them without restarting the server."]),
+        ("chunky", ["added Chunky 1.4.23 (both, requested)", "The server changes when it's deployed."]),
+    ],
+)
+def test_cli_add_mod_says_whether_the_server_changes(
+    capsys: pytest.CaptureFixture[str], repo: Path, project: str, lines: list[str]
+) -> None:
+    modded(repo)
+    code, out, err = invoke(capsys, "server", "add-mod", "family-survival", project, "--worlds", str(repo))
+    assert (code, out) == (EXIT_OK, "")
+    assert err.splitlines() == ["Mods added", *[f"  {line}" for line in lines]]
 
 
 def test_cli_add_mod_json(capsys: pytest.CaptureFixture[str], repo: Path) -> None:

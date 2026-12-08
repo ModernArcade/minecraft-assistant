@@ -91,9 +91,11 @@ CLI (see [Running the server by hand](#running-the-server-by-hand)).
   removing it deletes everything built with it, and the way back is restoring
   the world snapshot, losing play since.
 - World-generation mods only change chunks generated from now on.
-- Nothing changes on the server until it's deployed. A client-only mod still
-  needs a deploy (which restarts the server) before `export-client` includes
-  it; say so.
+- Nothing changes on the server until it's deployed. When only client-side
+  mods change, the deploy records them without a snapshot or restart, and
+  players online don't matter; `export-client` includes them after that. A
+  mod moved from `both` to `client` still changes the server, which drops
+  it.
 
 ## Planning and deploying
 

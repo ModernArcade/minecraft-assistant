@@ -307,6 +307,64 @@ def test_missing_mods_fail_the_check(setup: Path, tmp_path: Path) -> None:
     assert deploy.deploy(context(setup), "Again").report["checks"][2]["detail"] == "1 of 1 mods installed; the server started"
 
 
+def modded_and_deployed(setup: Path, tmp_path: Path) -> Path:
+    """A running Fabric server with Chunky (server) and Fabric API (both), and a world."""
+    folder = setup / "servers" / "family-survival"
+    (folder / "pack" / "mods").mkdir(parents=True)
+    (folder / "pack" / "pack.toml").write_text("")
+    for slug, side, pid in (("chunky", "server", "CH"), ("fabric-api", "both", "FA")):
+        (folder / "pack" / "mods" / f"{slug}.pw.toml").write_text(
+            f'name = "{slug}"\nfilename = "{slug}.jar"\nside = "{side}"\n\n[download]\nurl = "https://e.com/{slug}.jar"\n\n'
+            f'[update]\n[update.modrinth]\nmod-id = "{pid}"\nversion = "{pid.lower()}1"\n'
+        )
+    text = (folder / "blueprint.yaml").read_text().replace(
+        '  version: "1.21.1"\n', '  version: "1.21.1"\n  mod_loader:\n    type: fabric\n    version: "0.16.14"\n'
+    ) + "pack: pack/\n"
+    (folder / "blueprint.yaml").write_text(text)
+    FakeLocalhost.jars = ["chunky.jar", "fabric-api.jar"]
+    assert deploy.deploy(context(setup), "First deploy").passed
+    make_java_world(world(tmp_path), seed=1234)
+    return folder
+
+
+def add_pack_mod(folder: Path, slug: str, side: str) -> None:
+    (folder / "pack" / "mods" / f"{slug}.pw.toml").write_text(
+        f'name = "{slug}"\nfilename = "{slug}.jar"\nside = "{side}"\n\n[download]\nurl = "https://e.com/{slug}.jar"\n\n'
+        f'[update]\n[update.modrinth]\nmod-id = "{slug.upper()}"\nversion = "{slug}1"\n'
+    )
+
+
+def test_a_client_only_change_never_restarts_the_server(setup: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    folder = modded_and_deployed(setup, tmp_path)
+    driver_folder = tmp_path / "data" / "minecraft-assistant" / "servers" / "family-survival"
+    (driver_folder / "config" / "kept.txt").write_text("the running server's mount")
+    first = revisions.read(folder).current()
+    add_pack_mod(folder, "sodium", "client")
+    assert deploy.plan(context(setup)).data["snapshot"] == "client_only"
+    FakeLocalhost.players_online = ["someone"]
+    monkeypatch.setattr(FakeLocalhost, "stop", lambda self: pytest.fail("the server was stopped"))
+    monkeypatch.setattr(FakeLocalhost, "start", lambda self: pytest.fail("the server was started"))
+    monkeypatch.setattr(deploy.subprocess, "run", lambda *a, **k: pytest.fail("the image was pulled"))
+    done = deploy.deploy(context(setup), "Add Sodium")
+    assert done.passed and done.report["snapshot_skipped"] == "client_only"
+    assert done.report["steps"] == [{"step": "deploy_package", "outcome": "done"}] and done.report["checks"] == []
+    assert FakeLocalhost.console_log == []
+    assert (driver_folder / "config" / "kept.txt").exists(), "config/ is left alone"
+    assert f"revision: {done.report['revision']}" in (driver_folder / "compose.yaml").read_text()
+    rid = done.report["revision"]
+    assert revisions.read_revision(folder, rid)["lock"] == revisions.read_revision(folder, first)["lock"]
+    assert revisions.read(folder).current() == rid
+    assert [e for e, _ in events(setup)][-3:] == ["deploying", "step", "deployed"]
+
+
+def test_a_mod_moved_to_the_client_side_still_changes_the_server(setup: Path, tmp_path: Path) -> None:
+    folder = modded_and_deployed(setup, tmp_path)
+    chunky = folder / "pack" / "mods" / "chunky.pw.toml"
+    chunky.write_text(chunky.read_text().replace('side = "server"', 'side = "client"'))
+    data = deploy.plan(context(setup)).data
+    assert data["changes"][0]["side"] == "client" and data["snapshot"] == "take"
+
+
 def test_an_interrupted_deploy_is_closed_by_the_next(setup: Path) -> None:
     folder = setup / "servers" / "family-survival"
     revisions.append(folder, "deploying", "20261201T000000Z", description="Lost")

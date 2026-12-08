@@ -82,6 +82,10 @@ class Localhost:
             shutil.copytree(config, target)
         else:
             target.mkdir()
+        self.write_compose(text)
+
+    def write_compose(self, text: str) -> None:
+        """Replace compose.yaml in one step; a running server isn't affected."""
         partial = self.folder / f".{COMPOSE}.new"
         partial.write_text(text, encoding="utf-8")
         partial.replace(self.folder / COMPOSE)

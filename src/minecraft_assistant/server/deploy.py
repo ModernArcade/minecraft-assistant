@@ -229,7 +229,13 @@ def plan(ctx: Context, overwrite_hand_edits: bool = False) -> Plan:
         blocked.append(ctx.world_problem)
     if current and not found_changes and not found_drift:
         blocked.append(f"nothing to deploy: the server already runs revision {current}")
-    client_only = bool(found_changes) and all(c["kind"] == "mod" and c.get("side") == "client" for c in found_changes)
+    # Client-only: only mods changed, and the server's own mod list and settings come out the same.
+    # A side changed from both to client isn't: the server must drop that mod.
+    client_only = (
+        bool(found_changes) and all(c["kind"] == "mod" for c in found_changes)
+        and old is not None and old_folder is not None
+        and package.lane_environment(old, old_folder) == package.lane_environment(ctx.blueprint, ctx.folder)
+    )
     touches_world = bool(found_changes or found_drift) and not client_only
     new_world = ctx.world is not None and (not ctx.world.is_dir() or not any(ctx.world.iterdir()))
     snapshot_choice = "client_only" if client_only else "new_world" if new_world else "take"
@@ -295,6 +301,43 @@ def _save_instance(ctx: Context) -> None:
         )
 
 
+def _client_only(ctx: Context, driver: Localhost, rid: str, previous: str, description: str, text: str) -> Deployed:
+    """Only client mods changed: record the revision and touch nothing the server runs.
+
+    No snapshot, stop or start, so players online don't matter. The image isn't
+    pulled again, since a pull could pin a different image from the one running:
+    the previous lock carries over. Only compose.yaml is rewritten, for its
+    revision label; config/ stays, as replacing it would break the running
+    server's mount.
+    """
+    lock = dict(revisions.read_revision(ctx.folder, previous)["lock"])
+    steps: list[dict[str, str]] = []
+    evidence: Record = Record.with_checks()
+    revisions.append(ctx.folder, "deploying", rid, description=description)
+    try:
+        revisions.write_revision(ctx.folder, ctx.blueprint, rid, revisions.Revision(
+            ctx.blueprint.id, description, package_version("minecraft-assistant"), driver.name, lock,
+            previous, None, "client_only",
+        ))
+        revisions.append(ctx.folder, "step", rid, step="deploy_package")
+        driver.write_compose(text)
+        revisions.prune(ctx.folder, previous)
+        steps.append({"step": "deploy_package", "outcome": "done"})
+        revisions.append(ctx.folder, "deployed", rid)
+        passed = True
+    except (DriverFailed, OSError) as error:
+        kind = error.kind if isinstance(error, DriverFailed) else "failed"
+        steps.append({"step": "deploy_package", "outcome": "failed", "kind": kind, "message": str(error)})
+        revisions.append(ctx.folder, "failed", rid, step="deploy_package", kind=kind, message=str(error))
+        passed = False
+    body: dict[str, Any] = {
+        "format": 1, "kind": "server-deploy", "assistant_version": package_version("minecraft-assistant"),
+        "result": "passed" if passed else "failed", "server": ctx.blueprint.id, "revision": rid,
+        "previous": previous, "snapshot_skipped": "client_only", "steps": steps, **evidence.tail(),
+    }
+    return Deployed(body, passed, steps)
+
+
 def deploy(
     ctx: Context, description: str, players_ok: bool = False, overwrite_hand_edits: bool = False,
     timeout: float = 600, sleep: Callable[[float], None] = time.sleep,
@@ -320,6 +363,8 @@ def deploy(
         package.update(existing, ctx.blueprint, ctx.folder, rid) if existing
         else package.render(ctx.blueprint, ctx.folder, rid, placement)
     )
+    if data["snapshot"] == "client_only" and not data["drift"] and existing and previous:
+        return _client_only(ctx, driver, rid, previous, description, text)
     image = str(package.lane(text)["image"])
     pulled = subprocess.run(["docker", "pull", image], capture_output=True, text=True)  # the lock needs the exact image
     if pulled.returncode != 0:

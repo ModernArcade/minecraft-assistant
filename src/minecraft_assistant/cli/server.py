@@ -268,7 +268,11 @@ def add_mod_command(
         newer = f"; {m['newer_available']} is available" if m["newer_available"] else ""
         lines.append(f"already in the pack: {m['name']} {m['version']}{newer}")
     title = "Mods added" if result.added else "Nothing to add"
-    say(title, lines + ["The server changes when it's deployed."])
+    if result.added and all(m["side"] == "client" for m in result.added):
+        closing = "Only players need these: deploying records them without restarting the server."
+    else:
+        closing = "The server changes when it's deployed."
+    say(title, lines + [closing])
 
 
 @group.command("remove-mod", help_page=REMOVE_MOD_HELP)
@@ -533,7 +537,12 @@ def deploy_command(
         lines = columns(rows)
         lines += [f"{s['step']}: {s['outcome']}" + (f": {s['message']}" if "message" in s else "") for s in body["steps"]]
         lines += [f"{c['name']}: {c['result']}" + (f" ({c['detail']})" if c.get("detail") else "") for c in body["checks"]]
-        if not done.passed and "snapshot" in body:
+        if done.passed and body.get("snapshot_skipped") == "client_only":
+            lines.append("Only the client pack changed, so the server wasn't restarted.")
+            lines.append(f"Give players the new pack: minecraft-assistant server export-client {server_id} --output <dir> --address <host:port>")
+        if not done.passed and body.get("snapshot_skipped") == "client_only":
+            lines.append("The server wasn't touched and keeps running the previous revision.")
+        elif not done.passed and "snapshot" in body:
             lines.append(f"The server is stopped. Restore the world from snapshot {body['snapshot']['id']} if needed.")
         elif not done.passed:
             lines.append("The server is stopped.")
