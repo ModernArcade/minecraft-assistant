@@ -199,3 +199,11 @@ def test_an_image_tagged_just_by_java_is_kept(tmp_path: Path) -> None:
         "itzg/minecraft-server:2026.11.1-java21", "itzg/minecraft-server:java21")
     updated = package.update(text, blueprint(minecraft={"edition": "java", "version": "1.21.4"}), tmp_path, "r2")
     assert load(updated)["services"]["minecraft"]["image"] == "itzg/minecraft-server:java21"
+
+
+def test_an_update_keeps_the_infrastructures_quoting(tmp_path: Path) -> None:
+    text = package.render(blueprint(), tmp_path, "r1", WORLD).replace(
+        "      MEMORY: 3G\n", "      MEMORY: \"3G\"\n      TZ: 'Europe/London'\n      SERVER_PORT: \"25580\"\n")
+    updated = package.update(text, blueprint(settings={"view-distance": 12}), tmp_path, "r2")
+    assert 'MEMORY: "3G"' in updated and "TZ: 'Europe/London'" in updated and 'SERVER_PORT: "25580"' in updated
+    assert '- "25565:25565"' in updated, "ports stay quoted"

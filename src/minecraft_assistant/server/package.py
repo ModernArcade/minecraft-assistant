@@ -54,6 +54,7 @@ def _yaml() -> YAML:
     yaml = YAML()
     yaml.indent(mapping=2, sequence=4, offset=2)
     yaml.width = 4096
+    yaml.preserve_quotes = True  # the infrastructure's lines keep their quoting; "22:22" unquoted reads as a number
     return yaml
 
 
