@@ -89,7 +89,7 @@ def test_the_environment_is_named_in_the_listing(
 
 def test_every_setting_the_file_accepts_is_listed(capsys: pytest.CaptureFixture[str]) -> None:
     _, out, _ = invoke(capsys, "config", "show", "--json")
-    accepted = set(settings.Settings.model_fields) - {"schema_version", "trim"}
+    accepted = set(settings.Settings.model_fields) - {"schema_version", "trim", "drivers"}  # drivers: driver list
     accepted |= {f"trim.{name}" for name in settings.TrimSettings.model_fields}
     assert set(json.loads(out)["settings"]) == accepted
 

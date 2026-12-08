@@ -32,6 +32,15 @@ class TrimSettings(BaseModel):
     )
 
 
+class DriverSettings(BaseModel):
+    """One driver's settings for this machine; only the driver reads ``settings``."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    path: str | None = Field(default=None, description="The driver program, when it isn't on the PATH")
+    settings: dict[str, Any] = Field(default_factory=dict, description="Passed to the driver unread")
+
+
 class Settings(BaseModel):
     """~/.config/minecraft-assistant/config.yaml. Every setting is optional."""
 
@@ -64,6 +73,9 @@ class Settings(BaseModel):
         default=256, ge=1, description="Most chunks world simulate keeps loaded at once"
     )
     trim: TrimSettings = Field(default_factory=TrimSettings)
+    drivers: dict[str, DriverSettings] = Field(
+        default_factory=dict, description="Settings for each external driver, by name"
+    )
 
     def path(self, value: str | None) -> Path | None:
         return Path(value).expanduser() if value else None

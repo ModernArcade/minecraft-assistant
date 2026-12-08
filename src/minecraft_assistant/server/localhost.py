@@ -25,9 +25,12 @@ PLAYERS = re.compile(r"There are (\d+) of a max of \d+ players online:?(.*)")
 
 
 class DriverFailed(Exception):
-    def __init__(self, kind: str, message: str) -> None:
+    """A step that didn't work: ``kind`` is failed, not_supported, unreachable, busy or refused."""
+
+    def __init__(self, kind: str, message: str, retry: bool = False) -> None:
         super().__init__(message)
         self.kind = kind
+        self.retry = retry
 
 
 def this_machine() -> str:

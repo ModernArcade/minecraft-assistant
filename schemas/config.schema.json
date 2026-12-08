@@ -1,5 +1,32 @@
 {
   "$defs": {
+    "DriverSettings": {
+      "additionalProperties": false,
+      "description": "One driver's settings for this machine; only the driver reads ``settings``.",
+      "properties": {
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The driver program, when it isn't on the PATH",
+          "title": "Path"
+        },
+        "settings": {
+          "additionalProperties": true,
+          "description": "Passed to the driver unread",
+          "title": "Settings",
+          "type": "object"
+        }
+      },
+      "title": "DriverSettings",
+      "type": "object"
+    },
     "TrimSettings": {
       "additionalProperties": false,
       "description": "Defaults for world trimming.",
@@ -38,6 +65,14 @@
       "default": null,
       "description": "Where converted worlds go without --output; defaults to conversions/ in the tool's data folder",
       "title": "Conversions Dir"
+    },
+    "drivers": {
+      "additionalProperties": {
+        "$ref": "#/$defs/DriverSettings"
+      },
+      "description": "Settings for each external driver, by name",
+      "title": "Drivers",
+      "type": "object"
     },
     "max_forced_chunks": {
       "default": 256,

@@ -824,11 +824,75 @@ written in anything, even a shell script, and each step is independent and
 easy to test. Long steps print progress lines, which Minecraft Assistant
 shows.
 
+**Protocol version 1** (signed off 2026-12-08). The step's name is the
+program's only argument; one JSON object goes to its stdin, and one comes
+back on its stdout:
+
 ```text
-$ echo '{"server": "family-survival", "label": "before adding Create", "operation": "20261207T101500Z"}' \
-    | minecraft-assistant-driver-example snapshot
-{"ok": true, "snapshot": "family-survival@20261207T101500Z"}
+$ minecraft-assistant-driver-docker-ssh stop < request.json
 ```
+
+```json
+{ "protocol": 1,
+  "step": "stop",
+  "server": "family-survival",
+  "operation": "20261208T150000Z",
+  "confirmed": false,
+  "machine_settings": { "host": "you@example.com" },
+  "server_settings": { "folder": "/srv/minecraft/family-survival" } }
+```
+
+- `protocol`: the version Minecraft Assistant speaks. `step`: the step, as
+  given on the command line. `server`: the server's id.
+- `operation`: what makes a repeat safe, such as the revision being
+  deployed or the test run; a step repeated with the same `operation` must
+  not act twice.
+- `confirmed`: `true` only when the person confirmed a destructive step;
+  drivers refuse destructive steps without it.
+- `machine_settings`: this computer's settings for the driver, from the
+  settings file's `drivers.<name>.settings`. `server_settings`: this
+  server's, from `instance.yaml`'s `driver_settings`. Both are passed
+  through unread.
+- A step's own inputs are further keys beside these, which are reserved.
+
+```json
+{ "ok": true, "stopped": true }
+```
+```json
+{ "ok": false, "error": { "kind": "unreachable", "message": "can't reach example.com over SSH", "retry": true } }
+```
+
+- `ok`: whether the step did what was asked. A success's own result keys
+  sit beside it, signed off with each step. `error.kind` is one of the
+  outcome kinds below; `message` is for people; `retry` says whether trying
+  again later could work.
+- stdout holds exactly one JSON object; each line on stderr is progress,
+  shown as it arrives. The exit code is 0 whenever an object was written,
+  even when `ok` is false; a non-zero exit without one counts as `failed`,
+  with the last stderr line as the message. A step past its time limit is
+  stopped and counts as `failed`.
+
+`describe`, the one step every driver has:
+
+```json
+{ "ok": true,
+  "protocol": 1,
+  "name": "docker-ssh",
+  "version": "0.1.0",
+  "steps": [
+    { "step": "describe" },
+    { "step": "status" },
+    { "step": "stop" },
+    { "step": "start" },
+    { "step": "snapshot", "note": "tar of the world folder, over SSH; takes a while for big worlds" } ] }
+```
+
+- `protocol`: the highest version the driver speaks; a driver speaking a
+  newer one than Minecraft Assistant knows is refused, saying so.
+- `name`, `version`: the driver's own, for the history and bug reports.
+- `steps`: what it supports, each named once; `note` is optional, for
+  people. A step not listed is `not_supported`, and falls back to the
+  manual way. Step names use underscores, as the history's do.
 
 A driver is found as a program named `minecraft-assistant-driver-<name>` on
 the PATH, or by a path in the settings file. The localhost driver starts as
