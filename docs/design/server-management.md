@@ -1103,6 +1103,36 @@ one fixed command, a small wrapper that allows only the driver's steps on
 Minecraft servers; or the person's own admin key, which is simplest and
 trusts the most. The skill explains these and lets the person choose.
 
+**A keyhole, for later** (an idea to keep, not planned work). The strongest
+form of least privilege a driver can use: the identity it connects as can
+only *ask*. A privileged program on the other side checks each request
+against a short allowlist of verbs (stop, start, status, console, logs,
+snapshot, restore, read a world file) for Minecraft servers only, and runs
+it; anything else is refused. Typically it's an SSH key whose forced command
+dispatches those verbs. It needs nothing from Minecraft Assistant, which only
+talks to the driver; the driver talks to the keyhole instead of running
+commands itself. So a driver's remote side should be that small, fixed set of
+verbs from the start, never arbitrary commands: that set becomes the keyhole's
+allowlist when there is one. A keyhole can run a verb straight away, or hold
+it for a person to approve; restoring, which replaces a world, is the natural
+candidate for approval.
+
+**Ask once** (an idea to keep). Approving a plan in Minecraft Assistant,
+approving a pull request in an infrastructure repository, and confirming a
+deploy there are the same decision, given in different places. They differ
+in who may give it, where it's recorded, and whether anything enforces it:
+Minecraft Assistant's approval isn't enforced (an agent could deploy without
+really asking), while an infrastructure's gate is. A setup should ask once,
+in the place it chooses: on a test server, Minecraft Assistant's approval is
+enough and the driver carries it through the infrastructure's process; on
+real servers, the infrastructure's enforced gate may be the one that counts,
+and the plan is then information. Two cases need a driver to wait for someone
+else, and would add a `waiting` outcome kind to the protocol, with the
+driver's own instructions and `--resume` repeating the step to check it's
+done: when the approval belongs to someone other than the person at the
+keyboard, and when a step takes outside time, such as a rollout pipeline.
+Neither is built until a real case needs it.
+
 The setups beyond Docker over SSH, and how access works for each, are listed
 as things to look into on the [roadmap](../roadmap.md#to-look-into-driver-setups).
 

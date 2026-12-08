@@ -196,6 +196,12 @@ and whether least privilege is available, differs for each
 | Hosting companies | usually a panel; sometimes nothing | depends on the host |
 | Realms, or hosts with no API | none | none: the manual driver |
 
+Also to look into: a keyhole for drivers, where the identity a driver uses can
+only ask for a short list of verbs that a privileged program checks and runs;
+and where a setup's one approval of a change should live, with a `waiting`
+outcome for approvals that belong to someone else
+([server management: Access and trust](design/server-management.md#access-and-trust-decided)).
+
 Also to look into: whether a long-running helper beside remote servers would
 ever be worth its cost (a network service with control of the server and its
 world, and a second conductor beside the infrastructure tool), or whether
