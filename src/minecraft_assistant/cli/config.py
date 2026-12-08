@@ -98,7 +98,10 @@ def resolve(config: settings_file.Settings, env: Mapping[str, str]) -> list[Reso
             found.append(Resolved(name, _path(configured), "file"))
         else:
             found.append(Resolved(name, default, "default", note))
-    for name, configured in (("minecraft_eula", config.minecraft_eula), ("minecraft_player", config.minecraft_player)):
+    for name, configured in (
+        ("minecraft_eula", config.minecraft_eula), ("minecraft_player", config.minecraft_player),
+        ("test_run_mode", config.test_run_mode),
+    ):
         found.append(Resolved(name, configured, "file") if configured else Resolved(name, None, "unset"))
     if config.schematics_dir:
         found.append(Resolved("schematics_dir", _path(config.schematics_dir), "file"))

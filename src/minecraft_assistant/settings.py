@@ -57,6 +57,9 @@ class Settings(BaseModel):
     conversions_dir: str | None = Field(
         default=None, description="Where converted worlds go without --output; defaults to conversions/ in the tool's data folder"
     )
+    test_run_mode: Literal["ask", "always", "never"] | None = Field(
+        default=None, description="Whether to test changes before deploying them; a server's instance.yaml wins; unset means ask"
+    )
     max_forced_chunks: int = Field(
         default=256, ge=1, description="Most chunks world simulate keeps loaded at once"
     )

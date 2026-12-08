@@ -130,6 +130,24 @@
       "default": null,
       "title": "Storage"
     },
+    "test_run_mode": {
+      "anyOf": [
+        {
+          "enum": [
+            "ask",
+            "always",
+            "never"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Whether to test changes before deploying them; a server's instance.yaml wins; unset means ask",
+      "title": "Test Run Mode"
+    },
     "tmp_dir": {
       "anyOf": [
         {

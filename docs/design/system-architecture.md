@@ -559,6 +559,7 @@ schematics_dir: ~/minecraft/schematics  # shared WorldEdit schematics; default s
 scratch_dir: ~/scratch/minecraft-assistant  # disposable work kept until you delete it; default scratch/ in the tool's cache
 snapshots_dir: /Volumes/backup/snapshots     # flag --snapshot-dir, or --output on world snapshot; default snapshots/ in the tool's data folder
 conversions_dir: ~/minecraft/worlds/converted  # world convert without --output; default conversions/ in the tool's data folder
+test_run_mode: ask                             # ask, always or never: test changes before deploying; a server's instance.yaml wins
 max_forced_chunks: 256                         # most chunks world simulate keeps loaded
 
 trim:

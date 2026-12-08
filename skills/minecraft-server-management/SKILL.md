@@ -114,12 +114,13 @@ mod jars for missing dependencies and conflicts, including mods only
 players run, which a server start never checks.
 
 - **Ask before each change that reaches the server,** unless `test_run_mode`
-  is set in the server's `instance.yaml` (`always` or `never`; the settings
-  file doesn't read it yet). Say in a line why it matters, and recommend:
+  is `always` or `never`: the server's `instance.yaml` wins, then the
+  settings file (`minecraft-assistant config show` lists it). Say in a line why it matters, and recommend:
   - **yes** for a lived-in world, and for any mod added, updated or removed;
   - **no** for a brand-new world (it refuses anyway: nothing to protect), or
     a settings change like the message of the day.
-  After asking, offer to save the answer as `test_run_mode` in `instance.yaml`.
+  After asking, offer to save the answer as `test_run_mode`, for this server
+  (`instance.yaml`) or for all of them (the settings file).
 - It takes a minute or two, and a snapshot of the world.
 - **Read the failures with the person,** most serious first: the jar scan's
   errors name the mod and what it needs; "nothing was lost" errors name the
