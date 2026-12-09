@@ -62,8 +62,8 @@ first.
 - Distinguishes mods with similar downloads but very different adoption.
 
 **Cons**
-- The most-downloaded packs lean toward performance and vanilla-plus play,
-  so content mods rarely become picks.
+- The most-downloaded packs lean toward performance and lightweight,
+  quality-of-life play, so content mods rarely become picks.
 - Counting takes a minute or two, once a week, and about 150 requests.
 - Modrinth only.
 
