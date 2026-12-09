@@ -86,7 +86,7 @@ def old_server(storage: Path) -> Path:
     (folder / "server.properties").write_text(
         "#Minecraft server properties\n"
         "motd=Our \\u00A7aserver\ndifficulty=hard\nview-distance=12\nlevel-name=world\nserver-port=25566\n"
-        "level-seed=42\nenable-rcon=true\nrcon.password=hunter2hunter2\npvp=true\nlevel-type=minecraft\\:normal\n"
+        "level-seed=42\nenable-rcon=true\nrcon.password=hunter2hunter2\npvp=true\nlevel-type=minecraft\\:normal\ninitial-enabled-packs=vanilla,fabric\n"
     )
     (folder / "mods").mkdir()
     for jar in JARS:
@@ -270,3 +270,19 @@ def test_properties_escapes() -> None:
 
 def test_version_helper_is_shared(tmp_path: Path) -> None:
     assert version("x", "FA", "1")["dependencies"] == []
+
+
+def test_a_world_kept_elsewhere_is_named_with_world(
+    capsys: pytest.CaptureFixture[str], repo: Path, storage: Path, old_server: Path,
+) -> None:
+    (old_server / "world").rename(storage / "mounted-world")
+    code, out, err = invoke(capsys, "server", "import", "family-survival", "--from", str(old_server), "--worlds", str(repo))
+    assert (code, err.splitlines()) == (EXIT_CANNOT_RUN, [
+        "The server's world isn't in its folder", f"  no level.dat in {old_server / 'world'}",
+        "If the world is kept elsewhere, such as a folder mounted into a container, record it with world add "
+        "and import with --world <world>.",
+    ])
+    (repo / "worlds" / "survival").mkdir(parents=True)
+    (repo / "worlds" / "survival" / "world.yaml").write_text("schema_version: 1\nid: survival\nedition: java\nlocation: mounted-world\n")
+    done = importing.import_server(repo, "family-survival", old_server, storage, world="survival")
+    assert (done.world_id, done.minecraft, done.world_path) == ("survival", "1.21.1", storage / "mounted-world")

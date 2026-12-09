@@ -21,7 +21,7 @@ DOCS = sorted(
         ROOT / "CLAUDE.md",
     ]
 )
-GUIDES = sorted([*ROOT.glob("skills/**/*.md"), *ROOT.glob("knowledge/**/*.md")])
+GUIDES = sorted([*ROOT.glob("skills/**/*.md"), *ROOT.glob("knowledge/**/*.md"), ROOT / "docs" / "install.md", ROOT / "README.md"])
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 
 

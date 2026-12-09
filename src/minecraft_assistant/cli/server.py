@@ -1074,7 +1074,9 @@ def _deploy_report(
             rows.append(("world from", body["world_from"]["id"]))
         rows.append(("snapshot", body["snapshot"]["id"] if "snapshot" in body else f"skipped: {body['snapshot_skipped']}"))
         lines = columns(rows)
-        lines += [f"{s['step']}: {s['outcome']}" + (" (by you)" if s.get("by") == "you" else "")
+        skipped = body.get("snapshot_skipped")
+        lines += [f"{s['step']}: " + (f"skipped ({skipped})" if s["step"] == "snapshot" and skipped else s["outcome"])
+                  + (" (by you)" if s.get("by") == "you" else "")
                   + (f": {s['message']}" if "message" in s else "") for s in body["steps"]]
         lines += [f"{c['name']}: {c['result']}" + (f" ({c['detail']})" if c.get("detail") else "") for c in body["checks"]]
         if done.passed and body.get("snapshot_skipped") == "client_only":

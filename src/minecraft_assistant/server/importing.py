@@ -32,10 +32,15 @@ from minecraft_assistant.world import java
 from minecraft_assistant.world.records import (
     ID_PATTERN, OutsideStorageRoot, WorldRecord, record_path, relative_location, write_new,
 )
+from minecraft_assistant.world.records import load as load_record
 
 FOUND = "found in mods/"
 LOG = Path("logs") / "latest.log"
-NOT_IMPORTED = {"level-seed": "the world keeps its own seed"}
+NOT_IMPORTED = {  # settings that only matter when a world is first made; the loader writes the pack lists itself
+    "level-seed": "the world keeps its own seed",
+    "initial-enabled-packs": "used only when a world is first made",
+    "initial-disabled-packs": "used only when a world is first made",
+}
 
 
 class CantImport(Exception):
@@ -241,8 +246,12 @@ def import_server(
     properties = read_properties(properties_file)
     level_name = properties.get("level-name", "world")
     world_path = source / level_name
-    if not (world_path / "level.dat").is_file():
-        raise CantImport("The server's world isn't there", [f"no level.dat in {world_path}"])
+    if world is None and not (world_path / "level.dat").is_file():
+        raise CantImport(
+            "The server's world isn't in its folder", [f"no level.dat in {world_path}"],
+            condition="If the world is kept elsewhere, such as a folder mounted into a container, record it "
+                      "with world add and import with --world <world>.",
+        )
     minecraft, loader = read_versions(source, world_path)
     size = _memory(source, memory)
 
@@ -251,6 +260,9 @@ def import_server(
     if world is not None:
         if not record_path(repo, world).is_file():
             raise CantImport(f"There's no world profile named {world}", [str(record_path(repo, world))])
+        profile = load_record(record_path(repo, world))
+        if profile.location and storage is not None:
+            world_path = storage / profile.location
     else:
         if record_path(repo, world_id).exists():
             raise CantImport(f"A world profile named {world_id} already exists", [str(record_path(repo, world_id))],

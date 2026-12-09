@@ -18,20 +18,23 @@ Every job works on a copy of your world and ends with a check on a real Minecraf
 - [x] [Move builds](knowledge/structure-copying.md) between worlds, and save them to share.
 - [x] Undo any change: your original is never touched.
 - [x] Find out [what's wrong](knowledge/debugging-in-game.md) with a world before anything is lost.
+- [x] Run a modded server for the people you play with: on this computer, on another machine over SSH, or through your own setup.
+  - [x] Find mods, with the ones popular modpacks use marked, then add, update and remove them.
+  - [x] Try changes on a copy of the world first, and roll back in one step.
+  - [x] Upgrade Minecraft and every mod together.
+  - [x] Give players one file to drag into [Prism Launcher](knowledge/prism-launcher.md) that keeps itself up to date.
+  - [x] Bring in a server you already run.
 
 #### On the horizon
 
-- [ ] Find, setup, and maintain mods
-- [ ] Effortlessly distribute auto-updating modpacks for your worlds
-- [ ] Upgrade mods and Minecraft, and roll back in one step.
 - [ ] [Repair broken worlds](docs/roadmap.md#knowledge-and-design-backlog).
-- [ ] [Manage all your servers](docs/roadmap.md#next-server-management) and modpacks in one place.
+- [ ] Move servers between machines, and retire them.
 
 See the [roadmap](docs/roadmap.md) for what's planned.
 
 ## Get started
 
-Install the command and the agent skills by following [the install guide](docs/install.md). Then start your agent in your worlds repository and ask for what you want, such as "convert my old Bedrock world to Java" or "help me trim my survival world".
+Install the command and the agent skills by following [the install guide](docs/install.md). Then start your agent in your worlds repository and ask for what you want, such as "convert my old Bedrock world to Java", "help me trim my survival world" or "set up a modded server for my family".
 
 ## Contributing
 

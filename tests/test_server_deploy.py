@@ -466,6 +466,15 @@ def test_cli_deploy_json_and_failure(capsys: pytest.CaptureFixture[str], setup: 
     assert lines[-1].startswith("  The server is stopped. Restore the world from snapshot family-survival-")
 
 
+def test_cli_deploy_report_shows_a_skipped_snapshot(capsys: pytest.CaptureFixture[str], setup: Path) -> None:
+    code, out, err = invoke(capsys, "server", "deploy", "family-survival", "--driver", "localhost", "--worlds", str(setup))
+    assert (code, out) == (EXIT_OK, "")
+    lines = err.splitlines()
+    assert lines[0] == "Server deployed"
+    assert "  snapshot  skipped: new_world" in lines
+    assert "  snapshot: skipped (new_world)" in lines and "  stop: done" in lines
+
+
 def test_a_failed_deploy_is_not_mistaken_for_hand_edits(setup: Path, tmp_path: Path) -> None:
     deployed_with_world(setup, tmp_path)
     FakeLocalhost.ready = False

@@ -65,7 +65,7 @@ claude plugin install minecraft-assistant@minecraft-assistant --scope project
 
 `--scope project` records the plugin in the folder's `.claude/settings.json`, so anyone who clones your worlds repository is offered it too. Use `--scope local` instead to keep it out of git, just for you. Either way, Claude Code keeps its downloaded copy of plugins in its own folder under your home directory. The scope only controls where the skills are active.
 
-Then start Claude Code in your worlds repository and ask for what you want, such as "convert my old Bedrock world to Java" or "help me trim my survival world". Update with `claude plugin update minecraft-assistant`.
+Then start Claude Code in your worlds repository and ask for what you want, such as "convert my old Bedrock world to Java", "help me trim my survival world" or "set up a modded server for my family". Update with `claude plugin update minecraft-assistant`.
 
 The skills follow the open [Agent Skills](https://agentskills.io) format, so other agents may be able to use the folders in [skills/](../skills/) directly. Only Claude Code has been tested.
 
@@ -87,3 +87,19 @@ Every operation works on copies; your worlds are only ever read. Run any command
 | Save mobs stranded in chunks Bedrock hasn't built, before converting | `minecraft-assistant world simulate <path>` |
 | See which mobs survived a conversion | `minecraft-assistant world entities compare <source> <converted>` |
 | See what's stored around a spot, to explain holes | `minecraft-assistant world chunks <path> --at <x> <z>` |
+
+For servers, nothing changes until you deploy, and every deploy snapshots the world first:
+
+| You want to | Command |
+|---|---|
+| Set up a server | `minecraft-assistant server create <server> --world <world> --minecraft <version> --memory <size>` |
+| Bring in a server you already run | `minecraft-assistant server import <server> --from <folder> --dry-run` |
+| Find a mod | `minecraft-assistant server find-mod <server> <what>` |
+| Add, update or remove a mod | `minecraft-assistant server add-mod <server> <mod>`, `update-mod`, `remove-mod` |
+| Move to a newer Minecraft | `minecraft-assistant server upgrade <server> --minecraft <version> --dry-run` |
+| Try changes on a copy first | `minecraft-assistant server test-run <server>` |
+| See what deploying would do | `minecraft-assistant server plan <server>` |
+| Deploy | `minecraft-assistant server deploy <server>` |
+| Go back to an earlier revision | `minecraft-assistant server rollback <server> --to <revision>` |
+| Give players the pack | `minecraft-assistant server export-client <server> --output <dir> --address <host:port>` |
+| Run servers somewhere else | `minecraft-assistant driver list`, `driver check <driver>`, `driver test <driver>` |
