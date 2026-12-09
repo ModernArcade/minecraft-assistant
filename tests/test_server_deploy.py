@@ -18,6 +18,7 @@ from minecraft_assistant import settings as settings_file
 from minecraft_assistant.cli import run
 from minecraft_assistant.cli.output import EXIT_CANNOT_RUN, EXIT_FAILED, EXIT_OK
 from minecraft_assistant.server import deploy, revisions
+from minecraft_assistant import machine as machine_module
 from minecraft_assistant.server import localhost as localhost_module
 from minecraft_assistant.server.blueprint import find
 from minecraft_assistant.server.create import create
@@ -81,11 +82,15 @@ class FakeLocalhost(Localhost):
         return f"[Server thread/INFO]: {READY_LINE}\n" if FakeLocalhost.ready else "crashed\n"
 
 
+MACHINE_ID = "a1b2c3d4e5f6"
+
+
 @pytest.fixture(autouse=True)
 def fakes(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(deploy, "Localhost", FakeLocalhost)
-    monkeypatch.setattr(localhost_module, "this_machine", lambda: "family-pc")
-    monkeypatch.setattr(deploy, "this_machine", lambda: "family-pc")
+    # this computer, as its machine file says: an id, and a name for messages (tests run in tmp_path, beside the config)
+    Path("machine.yaml").write_text(f"id: {MACHINE_ID}\nname: family PC\n")
+    monkeypatch.setattr(machine_module.socket, "gethostname", lambda: "family-pc.local")
     monkeypatch.setattr(deploy.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, "", ""))
     monkeypatch.setattr(containers, "image_digest", lambda image: "sha256:abc")
     monkeypatch.setattr(modrinth, "get", lambda path, params=None: [])
@@ -143,12 +148,25 @@ def test_plan_says_what_blocks_a_deploy(setup: Path, tmp_path: Path, config: str
     assert deploy.plan(context(setup, driver)).data["blocked"] == [reason]
 
 
-def test_a_server_saved_for_another_computer_is_blocked(setup: Path) -> None:
+def test_a_server_saved_for_another_computer_is_blocked(setup: Path, tmp_path: Path) -> None:
     folder = setup / "servers" / "family-survival"
-    (folder / "instance.yaml").write_text("schema_version: 1\ndriver: localhost\ndriver_settings:\n  machine: attic-pc\n")
+    (folder / "instance.yaml").write_text("schema_version: 1\ndriver: localhost\ndriver_settings:\n  machine: 0f0f0f0f0f0f\n")
     assert deploy.plan(context(setup, None)).data["blocked"] == [
-        "this server runs on attic-pc, not on this computer (family-pc)"
+        "this server runs on another computer (0f0f0f0f0f0f), not on this one (family PC). If this is the same "
+        f"computer, put id: 0f0f0f0f0f0f back in {tmp_path / 'machine.yaml'}, or set machine: {MACHINE_ID} in "
+        "servers/family-survival/instance.yaml"
     ]
+
+
+def test_a_server_named_by_network_name_is_moved_to_the_id(setup: Path, tmp_path: Path) -> None:
+    folder = setup / "servers" / "family-survival"
+    (folder / "instance.yaml").write_text("schema_version: 1\ndriver: localhost\ndriver_settings:\n  machine: family-pc\n")
+    planned = deploy.plan(context(setup, None)).data
+    assert planned["blocked"] == [], "an earlier version's network name is still this computer"
+    assert any("network name" in m["text"] for m in planned["messages"])
+    assert deploy.deploy(context(setup, None), "First deploy").passed
+    assert (folder / "instance.yaml").read_text().endswith(f"  machine: {MACHINE_ID}\n")
+    assert "family-pc" not in (folder / "instance.yaml").read_text()
 
 
 def test_a_first_deploy(setup: Path, tmp_path: Path) -> None:
@@ -169,7 +187,7 @@ def test_a_first_deploy(setup: Path, tmp_path: Path) -> None:
     ]
     folder = setup / "servers" / "family-survival"
     assert (folder / "instance.yaml").read_text() == (
-        "schema_version: 1\ndriver: localhost\ndriver_settings:\n  machine: family-pc\n"
+        f"schema_version: 1\ndriver: localhost\ndriver_settings:\n  machine: {MACHINE_ID}\n"
     )
     revision = revisions.read_revision(folder, report["revision"])
     assert revision["snapshot_skipped"] == "new_world" and revision["lock"]["image_digest"] == "sha256:abc"

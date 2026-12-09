@@ -11,6 +11,7 @@ from typing import Any, Literal
 import click
 
 from minecraft_assistant import settings as settings_file
+from minecraft_assistant.machine import machine_file, read_machine
 from minecraft_assistant import tools, worlds
 from minecraft_assistant.cli.base import HelpGroup, current_settings, json_option
 from minecraft_assistant.cli.output import emit_json
@@ -127,8 +128,11 @@ def show_command(as_json: bool) -> None:
     config = current_settings()
     path = settings_file.config_path(os.environ)
     found = resolve(config, os.environ)
+    computer = read_machine(os.environ)
     if as_json:
-        emit_json({"file": str(path), "file_exists": path.is_file(), "settings": {r.name: r.to_json() for r in found}})
+        emit_json({"file": str(path), "file_exists": path.is_file(), "settings": {r.name: r.to_json() for r in found},
+                   "machine": {"file": str(machine_file(os.environ)), "id": computer.id if computer else None,
+                               "name": computer.name if computer else None}})
         return
     rows = []
     for r in found:
@@ -142,4 +146,8 @@ def show_command(as_json: bool) -> None:
     values = max(len(value) for _, value, _ in rows)
     lines = [f"{name.ljust(names)}  {value.ljust(values)}  {where}".rstrip() for name, value, where in rows]
     missing = "" if path.is_file() else "  (not found: defaults apply)"
-    click.echo("\n".join([f"config file  {path}{missing}", "", *lines]))
+    if computer is None:
+        about = "no id yet: one is made the first time a server is deployed here"
+    else:
+        about = f"id {computer.id}" + (f", called {computer.name}" if computer.name else ", no name (add name: to the file)")
+    click.echo("\n".join([f"config file  {path}{missing}", f"this computer  {about}  ({machine_file(os.environ)})", "", *lines]))

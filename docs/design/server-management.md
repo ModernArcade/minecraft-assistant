@@ -570,7 +570,7 @@ doesn't know. Who made a change isn't recorded yet.
 schema_version: 1
 driver: localhost
 driver_settings:
-  machine: family-pc
+  machine: a1b2c3d4e5f6
 test_run_mode: ask
 test_run_location: localhost
 ```
@@ -583,10 +583,17 @@ test_run_location: localhost
 | `test_run_mode` | no | `ask`, `always` or `never`, for this server; left out, the settings file decides, then `ask` |
 | `test_run_location` | no | `localhost` (this computer) or `host` (the server's own host); left out, the settings file decides, then ask |
 
-The localhost driver's settings: `machine`, the computer that runs the
-server (from any other computer the driver refuses, saying which one runs
+The localhost driver's settings: `machine`, the id of the computer that runs
+the server (from any other computer the driver refuses, saying which one runs
 it, so a worlds repository shared between computers never starts a second
-copy); and optionally `data_path`, where the server's `/data` lives,
+copy). The id is random and says nothing about the computer, so a shared
+worlds repository reveals nothing (signed off 2026-12-09). Each computer keeps
+its own in `machine.yaml`, beside the settings file and never shared: `id`,
+made the first time it's needed, and an optional `name` for messages ("gaming
+PC"), set by hand. `config show` shows both. Earlier versions stored the
+computer's network name; it's still recognized, and the next deploy replaces
+it with the id (`plan` says so). If `machine.yaml` is lost, the refusal says
+to put the old id back, or to set `machine` to this computer's new id; and optionally `data_path`, where the server's `/data` lives,
 defaulting to `~/.local/share/minecraft-assistant/servers/<id>/`. Unknown
 fields get a warning; per-step time limits come later.
 

@@ -94,7 +94,12 @@ CLI (see [Running the server by hand](#running-the-server-by-hand)).
      whoever can use Docker on that machine can do anything on it. Recommend a
      dedicated user with rootless Docker, or an SSH key limited to one command
      ([access and trust](../../docs/design/server-management.md#access-and-trust-decided)).
-   The choice is saved for next time.
+   The choice is saved for next time. With `localhost`, the server is tied
+   to this computer by a random id, so it can't be started from another
+   computer by mistake. The first time a server is deployed on a computer,
+   offer to name the computer for messages: add `name: gaming PC` (their
+   words) to the `machine.yaml` that `minecraft-assistant config show` points
+   to. The name stays on that computer and is never shared.
 8. **Give players the client side** (below).
 
 ## Changing mods

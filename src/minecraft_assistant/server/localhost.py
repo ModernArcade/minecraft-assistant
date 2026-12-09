@@ -16,7 +16,6 @@ from __future__ import annotations
 import os
 import re
 import shutil
-import socket
 import subprocess
 import tarfile
 from collections.abc import Mapping
@@ -25,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from minecraft_assistant import settings as settings_file
+from minecraft_assistant.machine import is_this_machine
 from minecraft_assistant.server.package import Placement, linux_ids
 from minecraft_assistant.world import snapshot as snapshots
 
@@ -49,10 +49,6 @@ def parse_players(reply: str) -> list[str] | None:
     return [name.strip() for name in match.group(2).split(",") if name.strip()]
 
 
-def this_machine() -> str:
-    return socket.gethostname().split(".")[0]
-
-
 class Localhost:
     name = "localhost"
 
@@ -61,6 +57,7 @@ class Localhost:
         world: Path | None = None, snapshots_dir: Path | None = None,
     ) -> None:
         env = os.environ if env is None else env
+        self.env = env
         self.world = world
         self.snapshots_dir = snapshots_dir
         self.replaced: Path | None = None
@@ -89,9 +86,9 @@ class Localhost:
         return result
 
     def wrong_machine(self) -> str | None:
-        """The computer that runs this server, when it isn't this one."""
+        """The id of the computer that runs this server, when it isn't this one."""
         machine = self.settings.get("machine")
-        return str(machine) if machine and str(machine) != this_machine() else None
+        return str(machine) if machine and not is_this_machine(str(machine), self.env) else None
 
     def read_package(self) -> str | None:
         path = self.folder / COMPOSE

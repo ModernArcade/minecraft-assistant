@@ -12,6 +12,8 @@ failure stops the server and names the snapshot to restore.
 
 from __future__ import annotations
 
+import re
+
 import hashlib
 import json
 import shutil
@@ -33,7 +35,8 @@ from minecraft_assistant.messages import message
 from minecraft_assistant import settings as settings_file
 from minecraft_assistant.server import external, package, revisions
 from minecraft_assistant.server.blueprint import BLUEPRINT, INSTANCE, Blueprint, Instance
-from minecraft_assistant.server.localhost import COMPOSE, DriverFailed, Localhost, this_machine
+from minecraft_assistant.machine import machine_file, network_name, this_machine
+from minecraft_assistant.server.localhost import COMPOSE, DriverFailed, Localhost
 from minecraft_assistant.server.manual import Manual
 from minecraft_assistant.server.pack import installed
 from minecraft_assistant.world import java, records, snapshot
@@ -289,7 +292,12 @@ def plan(ctx: Context, overwrite_hand_edits: bool = False, redeploy: bool = Fals
     elif ctx.driver is None:
         blocked.append(ctx.driver_problem or f"there's no {ctx.driver_name} driver")
     elif (elsewhere := ctx.driver.wrong_machine()) is not None:
-        blocked.append(f"this server runs on {elsewhere}, not on this computer ({this_machine()})")
+        me = this_machine()
+        blocked.append(
+            f"this server runs on another computer ({elsewhere}), not on this one ({me}). If this is the same "
+            f"computer, put id: {elsewhere} back in {machine_file()}, or set machine: {me.id} in "
+            f"servers/{ctx.blueprint.id}/instance.yaml"
+        )
     else:
         text = ctx.driver.read_package()
         if text is not None:
@@ -332,6 +340,9 @@ def plan(ctx: Context, overwrite_hand_edits: bool = False, redeploy: bool = Fals
     snapshot_choice = "client_only" if client_only else "new_world" if new_world else "take"
     messages = [message("warning", "the manual driver can't see the server's files, so hand edits there "
                         "aren't checked, nor who is online: make sure nobody is playing")] if isinstance(ctx.driver, Manual) else []
+    if _named_machine(ctx):
+        messages.append(message("warning", "instance.yaml names this computer by its network name; deploying "
+                                "replaces that with this computer's id, which reveals nothing about it"))
     defaults = package.property_defaults()
     for c in found_changes:
         if c["kind"] == "setting" and c["action"] == "remove":
@@ -443,9 +454,20 @@ class Deployed:
         return str(self.report["result"])
 
 
+def _named_machine(ctx: Context) -> bool:
+    """Whether instance.yaml still names this computer by its network name, as earlier versions wrote it."""
+    machine = ctx.instance.driver_settings.get("machine") if ctx.instance is not None else None
+    return isinstance(ctx.driver, Localhost) and str(machine) == network_name()
+
+
 def _save_instance(ctx: Context) -> None:
+    if _named_machine(ctx):
+        path = ctx.folder / INSTANCE
+        text = path.read_text(encoding="utf-8")
+        path.write_text(re.sub(rf"(?m)^([ \t]*machine:[ \t]*){re.escape(network_name())}[ \t]*$",
+                               lambda m: m.group(1) + this_machine().id, text), encoding="utf-8")
     if ctx.instance is None and ctx.driver is not None:
-        settings = f"driver_settings:\n  machine: {this_machine()}\n" if ctx.driver.name == "localhost" else ""
+        settings = f"driver_settings:\n  machine: {this_machine().id}\n" if ctx.driver.name == "localhost" else ""
         (ctx.folder / INSTANCE).write_text(f"schema_version: 1\ndriver: {ctx.driver.name}\n{settings}", encoding="utf-8")
 
 

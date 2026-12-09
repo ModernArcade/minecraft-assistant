@@ -28,6 +28,7 @@ def test_defaults_when_there_is_no_file(capsys: pytest.CaptureFixture[str], tmp_
     system_tmp = "the system's temporary folder"
     assert out.splitlines() == [
         f"config file  {tmp_path / 'no-config.yaml'}  (not found: defaults apply)",
+        f"this computer  no id yet: one is made the first time a server is deployed here  ({tmp_path / 'machine.yaml'})",
         "",
         f"worlds                      {'found by searching up from the current folder'.ljust(width)}  default",
         "storage                     not set",
@@ -75,7 +76,25 @@ def test_json_names_where_each_value_comes_from(
             "trim.min_inhabited_minutes": {"value": 5, "source": "default"},
             "trim.buffer_blocks": {"value": 8, "source": "file"},
         },
+        "machine": {"file": str(tmp_path / "machine.yaml"), "id": None, "name": None},
     }
+    assert not (tmp_path / "machine.yaml").exists(), "showing settings makes no files"
+
+
+def test_this_computer_is_shown_once_it_has_an_id(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    (tmp_path / "machine.yaml").write_text("id: a1b2c3d4e5f6\nname: gaming PC\n")
+    code, out, err = invoke(capsys, "config", "show")
+    assert out.splitlines()[1] == f"this computer  id a1b2c3d4e5f6, called gaming PC  ({tmp_path / 'machine.yaml'})"
+
+
+def test_an_id_is_made_once_and_kept(tmp_path: Path) -> None:
+    from minecraft_assistant import machine
+
+    first = machine.this_machine()
+    assert len(first.id) == 12 and first.name is None and str(first) == first.id
+    assert machine.this_machine() == first, "the same id every time"
+    assert "name:" in (tmp_path / "machine.yaml").read_text(), "the file says where a name goes"
+    assert machine.is_this_machine(first.id) and not machine.is_this_machine("0f0f0f0f0f0f")
 
 
 def test_the_environment_is_named_in_the_listing(
