@@ -1430,9 +1430,9 @@ Where the pack comes from:
 The `.mrpack` is made too, for other launchers (Modrinth App, ATLauncher). It
 carries `servers.dat` as an override but not `options.txt`, since the format
 can't leave a player's copy alone. A mod whose download site a `.mrpack` can't link
-to (anything but Modrinth, GitHub and a few others, such as CurseForge's
-CDN) goes inside it as a file, as packwiz does it (decided 2026-12-09).
-Whether sharing those files is allowed is for the pack's maintainer to know;
+to goes inside it as a file, as packwiz does it: a `.mrpack` links only to
+Modrinth, GitHub and a few others, so a CurseForge download, for one, is
+carried inside. Whether sharing those files is allowed is for the pack's maintainer to know;
 Minecraft Assistant doesn't warn about it. The Prism instance only ever holds
 links. Prism can update an instance made from it
 with **Update from file**.
