@@ -293,6 +293,7 @@ def test_cli_export_report(capsys: pytest.CaptureFixture[str], server: Path, tmp
         "  address         example.com",
         "  mods            3 for players; 1 only the server needs, skipped",
         "  Players drag the Prism instance into Prism Launcher once; it gets the mods before each launch.",
+        "  Tell them the first launch shows nothing for a few minutes while it downloads; they should wait.",
         "  Without hosting, a new revision means a new instance.",
         "  The .mrpack is for other launchers.",
     ]

@@ -1,6 +1,6 @@
 # Testing worlds with Prism Launcher
 
-**Checked:** 2026-12-01, against Prism Launcher 12.0.0 on macOS
+**Checked:** 2026-12-09, against Prism Launcher 12.0.0 on macOS
 **Upstream:** [Prism Launcher releases](https://github.com/PrismLauncher/PrismLauncher/releases) · [packwiz-installer releases](https://github.com/packwiz/packwiz-installer/releases) · [Prism Launcher wiki](https://prismlauncher.org/wiki/) · [Data locations](https://prismlauncher.org/wiki/getting-started/data-location/)
 
 [Prism Launcher](https://prismlauncher.org/) is a free, open-source launcher
@@ -82,6 +82,43 @@ check builds, chests, signs and terrain. It can't show what a server would:
 each player's own inventory and which players own pets. For that, start a
 disposable server on a copy of the world and join it from the instance with
 **Multiplayer → Direct Connection → `localhost`**.
+
+## Joining a server with its instance
+
+This is the guide for players. `minecraft-assistant server export-client`
+makes a Prism instance (a `.zip`) for each server; players set it up once.
+
+1. **Drag the `.zip` onto Prism's window**, or use **Add Instance → Import**
+   and pick it. The **New Instance** window opens.
+2. **Fill in the window:**
+   - **Name:** the server's name, such as "Family Survival". Prism suggests
+     the file's name; any name works, and it's only the label in Prism's
+     list.
+   - **Group:** optional, a heading in Prism's sidebar for tidiness. A group
+     for the servers you play on ("Servers"), or one per circle of people
+     ("Family", "Friends"), keeps things findable. It changes nothing else.
+     A **Testing** group is worth having for instances that aren't for
+     everyday play: trying a new or changed pack before sharing it, joining
+     a disposable test server, or a structure-copying workbench. Delete
+     those instances when you're done, so nobody joins the wrong one later.
+   - **Location:** leave it as it is.
+   - **Use instance template:** leave it off. It copies a folder of your own
+     default files (set in Prism's settings) into the new instance, and is
+     only for people who've set one up, for example to keep their
+     keybinds. If you use it, your own `options.txt` wins, so the
+     online-play warning may show once.
+3. Click **OK**, select the new instance, and click **Launch**.
+4. **The first launch takes a while, and looks like nothing is happening.**
+   Before the game starts, the instance quietly downloads Minecraft, the mod
+   loader, and every mod, with no window or progress bar of its own. That
+   can take a few minutes on a slow connection. Wait; don't click Launch
+   again or close Prism. Later launches only check for changes, so they
+   start quickly, unless the server's mods changed.
+5. In the game, open **Multiplayer**: the server is already listed. Select
+   it and click **Join Server**.
+
+If the game never starts, open the instance's **Minecraft Log** in Prism:
+the download step writes there what it couldn't fetch.
 
 ## Importing a server's client pack
 

@@ -14,6 +14,8 @@ from minecraft_assistant.server.blueprint import check_servers, find
 from minecraft_assistant.server.create import create
 from minecraft_assistant.server.pack import Packwiz, installed
 
+# Live servers are named live-test, never a name someone might give a real server: Docker Compose
+# projects are named after the server, so a test's cleanup would stop a real server of the same name.
 live = pytest.mark.skipif(
     os.environ.get("MINECRAFT_ASSISTANT_LIVE_TESTS") != "1", reason="set MINECRAFT_ASSISTANT_LIVE_TESTS=1"
 )
@@ -22,11 +24,11 @@ live = pytest.mark.skipif(
 @live
 def test_live_pack_with_real_packwiz_and_modrinth(make_worlds_repo: Callable[..., Path]) -> None:
     repo = make_worlds_repo()
-    world = repo / "worlds" / "family-survival"
+    world = repo / "worlds" / "live-test"
     world.mkdir(parents=True)
-    (world / "world.yaml").write_text("schema_version: 1\nid: family-survival\nedition: java\n")
-    create(repo, "family-survival", "family-survival", "1.21.1", "3G", "fabric", "0.16.14")
-    folder, blueprint = find(repo, "family-survival")
+    (world / "world.yaml").write_text("schema_version: 1\nid: live-test\nedition: java\n")
+    create(repo, "live-test", "live-test", "1.21.1", "3G", "fabric", "0.16.14")
+    folder, blueprint = find(repo, "live-test")
     packwiz = Packwiz(folder / "pack", tools.ensure_packwiz())
     added = mods.add_mod(blueprint, packwiz, "modmenu")
     assert added.mods[0]["key"] == "modmenu"
@@ -47,23 +49,23 @@ def test_live_deploy_on_this_computer(make_worlds_repo: Callable[..., Path], tmp
     from minecraft_assistant.server import deploy
 
     repo = make_worlds_repo()
-    world = repo / "worlds" / "family-survival"
+    world = repo / "worlds" / "live-test"
     world.mkdir(parents=True)
-    (world / "world.yaml").write_text("schema_version: 1\nid: family-survival\nedition: java\nlocation: family-survival\n")
+    (world / "world.yaml").write_text("schema_version: 1\nid: live-test\nedition: java\nlocation: live-test\n")
     (tmp_path / "storage").mkdir()
     (tmp_path / "no-config.yaml").write_text(f"minecraft_eula: accepted\nstorage: {tmp_path / 'storage'}\n")
-    create(repo, "family-survival", "family-survival", "1.21.1", "2G", "fabric", "0.16.14")
-    folder, blueprint = find(repo, "family-survival")
+    create(repo, "live-test", "live-test", "1.21.1", "2G", "fabric", "0.16.14")
+    folder, blueprint = find(repo, "live-test")
     blueprint_file = folder / "blueprint.yaml"
     blueprint_file.write_text(blueprint_file.read_text().replace("port: 25565", "port: 25598"))
-    folder, blueprint = find(repo, "family-survival")
+    folder, blueprint = find(repo, "live-test")
     mods.add_mod(blueprint, Packwiz(folder / "pack", tools.ensure_packwiz()), "chunky", side="server")
 
     def context() -> deploy.Context:
-        f, b = find(repo, "family-survival")
+        f, b = find(repo, "live-test")
         return deploy.context(repo, f, b, "localhost", settings_file.load(), os.environ)
 
-    server = deploy.Localhost("family-survival", {}, os.environ).folder
+    server = deploy.Localhost("live-test", {}, os.environ).folder
     try:
         first = deploy.deploy(context(), "First deploy")
         assert first.passed, first.report
@@ -82,7 +84,7 @@ def test_live_deploy_on_this_computer(make_worlds_repo: Callable[..., Path], tmp
 
         from minecraft_assistant.server import testrun
 
-        f, b = find(repo, "family-survival")
+        f, b = find(repo, "live-test")
         mods.add_mod(b, Packwiz(f / "pack", tools.ensure_packwiz()), "lithium")
         tested = testrun.test_run(context(), timeout=300)  # while the real server runs
         assert tested.passed, tested.record
@@ -107,13 +109,13 @@ def test_live_deploy_through_the_docker_ssh_driver(make_worlds_repo: Callable[..
     from minecraft_assistant.server import deploy
 
     repo = make_worlds_repo()
-    world = repo / "worlds" / "family-survival"
+    world = repo / "worlds" / "live-test"
     world.mkdir(parents=True)
-    (world / "world.yaml").write_text("schema_version: 1\nid: family-survival\nedition: java\nlocation: family-survival\n")
+    (world / "world.yaml").write_text("schema_version: 1\nid: live-test\nedition: java\nlocation: live-test\n")
     (tmp_path / "storage").mkdir()
     (tmp_path / "no-config.yaml").write_text(f"minecraft_eula: accepted\nstorage: {tmp_path / 'storage'}\n")
-    create(repo, "family-survival", "family-survival", "1.21.1", "2G")
-    folder, _ = find(repo, "family-survival")
+    create(repo, "live-test", "live-test", "1.21.1", "2G")
+    folder, _ = find(repo, "live-test")
     blueprint_file = folder / "blueprint.yaml"
     blueprint_file.write_text(blueprint_file.read_text().replace("port: 25565", "port: 25597"))
     server = tmp_path / "remote-server"
@@ -122,7 +124,7 @@ def test_live_deploy_through_the_docker_ssh_driver(make_worlds_repo: Callable[..
     )
 
     def context() -> deploy.Context:
-        f, b = find(repo, "family-survival")
+        f, b = find(repo, "live-test")
         return deploy.context(repo, f, b, None, settings_file.load(), os.environ)
 
     try:
@@ -175,11 +177,11 @@ def test_live_client_export_runs_in_packwiz_installer(make_worlds_repo: Callable
     from minecraft_assistant.server import client, revisions
 
     repo = make_worlds_repo()
-    world = repo / "worlds" / "family-survival"
+    world = repo / "worlds" / "live-test"
     world.mkdir(parents=True)
-    (world / "world.yaml").write_text("schema_version: 1\nid: family-survival\nedition: java\n")
-    create(repo, "family-survival", "family-survival", "1.21.1", "3G", "fabric", "0.16.14")
-    folder, blueprint = find(repo, "family-survival")
+    (world / "world.yaml").write_text("schema_version: 1\nid: live-test\nedition: java\n")
+    create(repo, "live-test", "live-test", "1.21.1", "3G", "fabric", "0.16.14")
+    folder, blueprint = find(repo, "live-test")
     mods.add_mod(blueprint, Packwiz(folder / "pack", tools.ensure_packwiz()), "modmenu")
     rid = "20261209T120000Z"
     contents = folder / revisions.REVISIONS / rid / revisions.CONTENTS

@@ -1271,7 +1271,8 @@ def export_client_command(
         ("address", address),
         ("mods", f"{made.client_mods} for players; {made.skipped_server_only} only the server needs, skipped"),
     ]
-    lines = ["Players drag the Prism instance into Prism Launcher once; it gets the mods before each launch."]
+    lines = ["Players drag the Prism instance into Prism Launcher once; it gets the mods before each launch.",
+             "Tell them the first launch shows nothing for a few minutes while it downloads; they should wait."]
     if hosted:
         lines.append(f"Upload the hosted pack's contents to {pack_url}; instances update from there.")
     else:

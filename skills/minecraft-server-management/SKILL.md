@@ -294,7 +294,11 @@ the deployed revision, so players never get mods the server doesn't have.
   [Prism Launcher](../../knowledge/prism-launcher.md), sign in, and drag the
   zip onto its window, once. Before each launch it fetches the mods, lists
   this server in the multiplayer menu, and skips the online-play warning;
-  settings the player changes are kept. The first launch is slow.
+  settings the player changes are kept. **Warn players: the first launch
+  looks like nothing is happening for a few minutes** while it downloads
+  everything; they should wait, not click Launch again. Point them to the
+  player steps in [Prism Launcher](../../knowledge/prism-launcher.md#joining-a-server-with-its-instance),
+  which also say what to pick in Prism's import window.
 - **The `.mrpack`** is only for players who use another launcher (Modrinth
   App, ATLauncher). It lists the server too, but players click past the
   online-play warning once.
