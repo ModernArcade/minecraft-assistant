@@ -1,6 +1,6 @@
 # Minecraft Assistant
 
-![Minecraft Assistant: AI help for managing your Minecraft worlds. Convert Bedrock worlds to Java, trim worlds, check any world loads cleanly, move builds between worlds, save builds to share, and back up worlds you can trust, with AI guiding you along the way.](assets/brand/minecraft-assistant-intro.png)
+![Minecraft Assistant: AI help for managing your Minecraft worlds. Run servers for your friends and family, update safely and undo in one step, save, share, and import structures, trim worlds while keeping your builds, discover and setup popular mods, and convert from Bedrock to Java, with no expert knowledge required. On the horizon: repair broken worlds.](assets/brand/minecraft-assistant-intro.png)
 
 A management toolkit, knowledge base, and set of agent skills for managing Minecraft environments. It builds on established Minecraft tools such as packwiz, Prism Launcher, `itzg/minecraft-server`, Chunker, MCA Selector, and WorldEdit.
 
