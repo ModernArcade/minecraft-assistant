@@ -88,6 +88,15 @@ CLI (see [Running the server by hand](#running-the-server-by-hand)).
 
 ## Adding and removing mods
 
+- **Finding a mod:** when someone wants a kind of mod rather than a named
+  one, run `minecraft-assistant server find-mod <server> "<what>"`. It
+  ranks Modrinth's matches by how many popular modpacks for the server's
+  version and loader include each. A **community pick** is in at least 20%
+  of them: say it's what many pack authors chose, not a judgment of quality.
+  When there's no pick, say the choice is a matter of taste and help weigh
+  the options. If the words miss (a "recipe viewer" is JEI, REI or EMI),
+  search for the names you know. The first search in a week counts the
+  modpacks, which takes a minute or two.
 - `minecraft-assistant server add-mod <server> <mod>` adds the newest release
   for the server's exact Minecraft version and mod loader, with the mods it
   needs. Use the Modrinth project slug (`sodium`, `create-fabric`). To add a

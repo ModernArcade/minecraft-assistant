@@ -793,6 +793,8 @@ Its implementation is defined in the separate Hybrid Mod Management design.
 
 ## Shared and Personal Catalogs
 
+> The shared curated catalog is replaced by community picks counted from popular modpacks ([ADR-0027](../decisions/ADR-0027-community-picks-from-evidence.md), draft). Personal catalogs below aren't decided by it.
+
 The assistant provides a curated general-purpose catalog.
 
 A worlds repository may optionally provide:

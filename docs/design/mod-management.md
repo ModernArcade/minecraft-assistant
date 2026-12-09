@@ -554,6 +554,8 @@ Approved resolution artifacts and historical validation reports may be retained 
 
 # Curated Catalog Design
 
+> **Replaced by [ADR-0027](../decisions/ADR-0027-community-picks-from-evidence.md)** (draft): Minecraft Assistant keeps no curated list of recommended mods; community picks are counted from popular modpacks. This section is kept for its history, and its personal-catalog ideas aren't decided.
+
 ## Catalog Scope
 
 The local catalog should contain projects that provide persistent value to the knowledge base.

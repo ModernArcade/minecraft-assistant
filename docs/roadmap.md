@@ -179,7 +179,7 @@ Build order, each step usable end to end:
 6. S6, migration. **In progress** (2026-12-09): `server import` reads an existing Fabric or NeoForge server folder into a world profile, blueprint and pack, matching each mod jar to its exact Modrinth release by checksum. Verified on a 42-mod test server: 37 jars matched their exact releases (betas included), and the other 5 weren't on Modrinth. Mods that aren't on Modrinth are listed, and added afterwards with `server add-mod --url`; the other 5 went in that way. Not yet: servers reached only through a driver, and Forge.
 7. S10, the rest.
 
-S5 (skills, knowledge and catalog) isn't placed yet.
+S5 (skills, knowledge and catalog) isn't placed yet. Started (2026-12-09): `server find-mod`, Modrinth search ranked by community picks counted from popular modpacks, instead of a curated catalog ([ADR-0027](decisions/ADR-0027-community-picks-from-evidence.md), draft).
 
 #### To look into: driver setups
 

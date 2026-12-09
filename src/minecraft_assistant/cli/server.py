@@ -15,11 +15,11 @@ from minecraft_assistant import modrinth, tools
 from minecraft_assistant.cli.base import HelpGroup, current_settings, json_option, worlds_option
 from minecraft_assistant.cli.output import EXIT_CANNOT_RUN, EXIT_FAILED, EXIT_WAITING, Refusal, columns, emit_json, say
 from minecraft_assistant.cli.worlds import locate_or_refuse
-from minecraft_assistant.server import blueprint, client, deploy, importing, mods, revisions, testrun
+from minecraft_assistant.server import blueprint, client, deploy, importing, mods, packshare, revisions, testrun
 from minecraft_assistant.messages import line as message_line
 from minecraft_assistant.server.localhost import DriverFailed
 from minecraft_assistant.server.create import InvalidServerRequest, ServerExists, create
-from minecraft_assistant.server.pack import Packwiz, PackwizFailed
+from minecraft_assistant.server.pack import Packwiz, PackwizFailed, installed
 from minecraft_assistant.world import records
 from minecraft_assistant.world.loadtest import UnsupportedVersion
 
@@ -32,6 +32,7 @@ USAGE
 COMMANDS
   create         Create a server's blueprint, and an empty pack for a modded server
   import         Bring an existing server's folder in: its blueprint, pack and world
+  find-mod       Find mods for a server, the ones popular modpacks use first
   add-mod        Add a mod and the mods it needs to a server's pack
   update-mod     Update a mod in a server's pack to a newer (or chosen) release
   remove-mod     Remove a mod from a server's pack
@@ -385,6 +386,89 @@ def import_command(
             "Nothing on the server changed. Stop the old server, then deploy with:",
             f"  minecraft-assistant server deploy {done.server}",
         ])
+
+
+FIND_MOD_HELP = """
+Find mods for a server, the ones popular modpacks use first
+
+USAGE
+  minecraft-assistant server find-mod <server> <what> [flags]
+
+FLAGS
+  --limit <n>       How many mods to show (default 10)
+  --refresh         Count the modpacks again now, instead of using this week's count
+  --worlds <path>   Use this worlds repository
+  --json            Print the result as JSON
+  -h, --help        Show help for this command
+
+EXAMPLES
+  $ minecraft-assistant server find-mod family-survival minimap
+  $ minecraft-assistant server find-mod family-survival "recipe viewer" --limit 5
+  $ minecraft-assistant server find-mod family-survival performance --json
+
+NOTES
+  Searches Modrinth for mods with a build for the server's exact Minecraft
+  version and mod loader. Each is shown with the share of the 50 most
+  downloaded Modrinth modpacks for that version and loader that include it;
+  a community pick is in at least 20% of them, and isn't a library. Nothing
+  is curated: the count is evidence, redone after a week. Counting takes a
+  minute or two. Add a mod with server add-mod.
+
+EXIT CODES
+  0 shown   2 could not run
+"""
+
+
+@group.command("find-mod", help_page=FIND_MOD_HELP)
+@click.argument("server_id", metavar="<server>")
+@click.argument("query", metavar="<what>")
+@click.option("--limit", "limit", default=10, type=click.IntRange(min=1, max=30), metavar="<n>")
+@click.option("--refresh", "refresh", is_flag=True)
+@worlds_option
+@json_option
+@click.pass_context
+def find_mod_command(
+    ctx: click.Context, server_id: str, query: str, limit: int, refresh: bool, worlds_path: str | None, as_json: bool,
+) -> None:
+    folder, found = _server(ctx, worlds_path, server_id)
+    loader = found.minecraft.mod_loader
+    if loader is None or found.pack is None:
+        raise Refusal(
+            "A vanilla server takes no mods", [f"{server_id} has no mod loader"], code=EXIT_CANNOT_RUN,
+        )
+    in_pack = {m.provider_project_id for m in installed(folder / found.pack) if m.provider_project_id}
+    if refresh or packshare.cached(found.minecraft.version, loader.type) is None:
+        click.echo(f"Counting the mods in the {packshare.PACKS} most-downloaded {found.minecraft.version} {loader.type} "
+                   "modpacks on Modrinth (once a week; a minute or two)", err=True)
+    with _outside_refusals():
+        result = packshare.find(found.minecraft.version, loader.type, query, in_pack, limit, refresh)
+    counted = result.evidence
+    if as_json:
+        emit_json({
+            "server": server_id, "query": query, "minecraft": result.minecraft, "mod_loader": result.mod_loader,
+            "evidence": {"packs": len(counted.packs), "counted_at": counted.counted_at},
+            "results": result.results, "messages": result.messages,
+        })
+        return
+    loader_name = {"fabric": "Fabric", "neoforge": "NeoForge"}.get(loader.type, loader.type)
+    rows = []
+    for r in result.results:
+        marks = [m for m, on in (("community pick", r["community_pick"]), ("in the pack", r["in_pack"]), ("library", r["library"])) if on]
+        rows.append((r["key"], f"{r['name']}: in {r['pack_share']:.0%} of popular packs, {_downloads(r['downloads'])} downloads, "
+                     f"{r['side']}" + (f" ({', '.join(marks)})" if marks else "")))
+    lines = columns(rows) + [message_line(m) for m in result.messages]
+    lines.append(f"Evidence: the {len(counted.packs)} most-downloaded {result.minecraft} {loader_name} modpacks on Modrinth, "
+                 f"counted {counted.counted_at[:10]}.")
+    if result.results:
+        lines += ["Add one by the name on the left:", f"  minecraft-assistant server add-mod {server_id} {result.results[0]['key']}"]
+    say(f'Mods for "{query}" (Minecraft {result.minecraft}, {loader_name})', lines)
+
+
+def _downloads(n: int) -> str:
+    for size, unit in ((1_000_000_000, "B"), (1_000_000, "M"), (1_000, "K")):
+        if n >= size:
+            return f"{n / size:.1f}".rstrip("0").rstrip(".") + unit
+    return str(n)
 
 
 def _add_url_mod(

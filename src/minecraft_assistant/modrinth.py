@@ -156,3 +156,20 @@ def releases_by_file(sha1s: list[str]) -> dict[str, Release]:
         return {}
     data = post("/version_files", {"hashes": sorted(set(sha1s)), "algorithm": "sha1"})
     return {sha: _release(version) for sha, version in data.items()}
+
+
+def search(query: str, facets: list[list[str]], limit: int, index: str = "relevance") -> list[dict[str, Any]]:
+    """Modrinth's search: each hit has project_id, slug, title, description, downloads, categories and sides."""
+    found: list[dict[str, Any]] = get("/search", {"query": query, "facets": json.dumps(facets), "index": index, "limit": str(limit)})["hits"]
+    return found
+
+
+def download(url: str) -> bytes:
+    """A file from Modrinth's CDN, such as a modpack. Tests replace this function."""
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    try:
+        with urllib.request.urlopen(request, timeout=120) as response:
+            data: bytes = response.read()
+            return data
+    except OSError as error:
+        raise ModrinthUnavailable(f"could not download {url}: {error}") from error
