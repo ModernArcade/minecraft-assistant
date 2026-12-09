@@ -120,7 +120,7 @@ def test_export_uses_the_deployed_revision(server: Path, tmp_path: Path) -> None
     (folder / "pack" / "mods" / "create.pw.toml").write_text('name = "create"\nfilename = "c.jar"\nside = "both"\n')
     made = client.export(folder, tmp_path / "out", "example.com")
     assert made.revision == RID
-    assert made.prism_instance == tmp_path / "out" / f"Family Survival-{RID}-prism.zip"
+    assert made.prism_instance == tmp_path / "out" / "Family Survival.zip"
     assert made.mrpack == tmp_path / "out" / f"Family Survival-{RID}.mrpack" and made.mrpack.read_bytes() == b"PK mrpack"
     assert made.hosted_pack is None
     assert (made.client_mods, made.skipped_server_only) == (3, 1), "the undeployed mod is left out"
@@ -191,7 +191,7 @@ def test_instance_settings_keep_commas_and_quotes() -> None:
     assert 'name="Sam\'s \\"Big\\", Server"' in cfg.splitlines()
 
 
-@pytest.mark.parametrize("existing", ["Family Survival-{rid}-prism.zip", "Family Survival-{rid}.mrpack", "family-survival-pack-{rid}"])
+@pytest.mark.parametrize("existing", ["Family Survival.zip", "Family Survival-{rid}.mrpack", "family-survival-pack-{rid}"])
 def test_export_never_overwrites(server: Path, tmp_path: Path, existing: str) -> None:
     folder = deployed(server)
     target = tmp_path / "out" / existing.format(rid=RID)
@@ -255,7 +255,7 @@ def test_cli_export_json(capsys: pytest.CaptureFixture[str], server: Path, tmp_p
     assert json.loads(out) == {
         "server": "family-survival", "revision": RID,
         "written": {
-            "prism_instance": str(out_dir / f"Family Survival-{RID}-prism.zip"),
+            "prism_instance": str(out_dir / "Family Survival.zip"),
             "mrpack": str(out_dir / f"Family Survival-{RID}.mrpack"),
             "hosted_pack": None,
         },
@@ -288,7 +288,7 @@ def test_cli_export_report(capsys: pytest.CaptureFixture[str], server: Path, tmp
     assert err.splitlines() == [
         "Client pack exported",
         f"  revision        {RID}",
-        f"  Prism instance  {out_dir / f'Family Survival-{RID}-prism.zip'}",
+        f"  Prism instance  {out_dir / 'Family Survival.zip'}",
         f"  mrpack          {out_dir / f'Family Survival-{RID}.mrpack'}",
         "  address         example.com",
         "  mods            3 for players; 1 only the server needs, skipped",
@@ -382,3 +382,10 @@ def test_cli_history_of_a_server_never_deployed(capsys: pytest.CaptureFixture[st
     code, out, err = invoke(capsys, "server", "history", "family-survival", "--worlds", str(server))
     assert (code, out) == (EXIT_OK, "")
     assert err.splitlines() == ["Never deployed", "  Deploy it with: minecraft-assistant server deploy family-survival"]
+
+
+@pytest.mark.parametrize(("name", "file"), [
+    ("Family Survival", "Family Survival"), ("Sam's: Big/Server?", "Sam's- Big-Server"), ("...", "server"),
+])
+def test_the_instance_file_is_named_for_players(name: str, file: str) -> None:
+    assert client.file_name(name) == file

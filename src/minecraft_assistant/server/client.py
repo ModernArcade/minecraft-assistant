@@ -82,6 +82,11 @@ def _set_top_level(text: str, key: str, value: str) -> str:
     return head + sep + rest
 
 
+def file_name(name: str) -> str:
+    """A server's display name as a file name: characters file systems refuse become hyphens."""
+    return re.sub(r'[\\/:*?"<>|\x00-\x1f]+', "-", name).strip(" .-") or "server"
+
+
 def pack_toml_url(pack_url: str) -> str:
     """Where the instance fetches the pack: the URL as given if it names pack.toml, else pack.toml inside it."""
     return pack_url if pack_url.endswith("/pack.toml") else pack_url.rstrip("/") + "/pack.toml"
@@ -142,7 +147,7 @@ def export(
     if frozen.pack is None:
         raise VanillaServer(frozen.minecraft.version)
     name = frozen.name or frozen.id
-    prism = output / f"{name}-{rid}-prism.zip"
+    prism = output / f"{file_name(name)}.zip"  # Prism suggests the instance's name from the file's
     mrpack = output / f"{name}-{rid}.mrpack"
     hosted = output / f"{frozen.id}-pack-{rid}" if pack_url else None
     for path in (prism, mrpack, hosted):

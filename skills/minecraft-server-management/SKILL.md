@@ -290,7 +290,15 @@ the deployed revision, so players never get mods the server doesn't have.
   local address and the server's port (leave the port out when it's 25565).
   Find it with `ipconfig getifaddr en0` on macOS, `hostname -I` on Linux, or
   `ipconfig` on Windows.
-- **The Prism instance (`…-prism.zip`) is what players get.** They install
+- **Name it for players first.** The instance file is named after the
+  server's `name` in its blueprint (the id when there's none), and Prism
+  suggests that as the instance's name. If the blueprint has no `name`,
+  ask what players should see, such as "Family Survival", and add
+  `name: Family Survival` to `blueprint.yaml` before exporting.
+- **Export into a new folder each time** (for example one named after the
+  revision): files are never overwritten, so a second export into the same
+  folder is refused.
+- **The Prism instance (`<name>.zip`) is what players get.** They install
   [Prism Launcher](../../knowledge/prism-launcher.md), sign in, and drag the
   zip onto its window, once. Before each launch it fetches the mods, lists
   this server in the multiplayer menu, and skips the online-play warning;
