@@ -131,6 +131,7 @@ def check_servers(repo: Path) -> ServerCheck:
     """Check every blueprint and instance file under ``servers/``."""
     result = ServerCheck()
     owners: dict[str, str] = {}
+    players: dict[str, str] = {}  # world: the server that plays it
     root = repo / SERVERS
     folders = sorted(p for p in root.iterdir() if p.is_dir()) if root.is_dir() else []
     for folder in folders:
@@ -149,6 +150,14 @@ def check_servers(repo: Path) -> ServerCheck:
                 )
             else:
                 owners[blueprint.id] = where
+            if blueprint.world in players:
+                result.error(
+                    f"{where}/{BLUEPRINT}",
+                    f"world {blueprint.world} is also played by {players[blueprint.world]}; two servers on one world "
+                    "save over each other's changes, so give each its own world",
+                )
+            else:
+                players[blueprint.world] = where
         instance_file = folder / INSTANCE
         if instance_file.is_file():
             _load(instance_file, Instance, f"{where}/{INSTANCE}", result)
@@ -230,6 +239,26 @@ class ServerNotFound(Exception):
 
 class InvalidBlueprint(Exception):
     pass
+
+
+class WorldInUse(Exception):
+    def __init__(self, world: str, servers: list[str]) -> None:
+        super().__init__(f"{world} is played by {', '.join(servers)}")
+        self.world, self.servers = world, servers
+
+
+def servers_on_world(repo: Path, world: str) -> list[str]:
+    """The ids of the servers whose blueprint plays this world."""
+    root = repo / SERVERS
+    found = []
+    for path in sorted(root.glob(f"*/{BLUEPRINT}")) if root.is_dir() else []:
+        try:
+            raw = YAML(typ="safe").load(path.read_text(encoding="utf-8"))
+        except YAMLError:
+            continue
+        if isinstance(raw, dict) and raw.get("world") == world:
+            found.append(str(raw.get("id", path.parent.name)))
+    return found
 
 
 def find(repo: Path, server_id: str) -> tuple[Path, Blueprint]:

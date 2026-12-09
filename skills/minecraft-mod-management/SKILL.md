@@ -30,6 +30,11 @@ and each command's `--help`. What exists today:
   "players" unless the person said otherwise.
 - **Say what a change does to the world** before making it (below); the
   person decides.
+- **Say what was looked at.** `find-mod` searches Modrinth only, and counts
+  only the 50 most popular modpacks there. Present results as what was found
+  there, never as everything that exists: a mod in none of the packs counted
+  can still be good and widely used, and a good mod can be missing from
+  Modrinth entirely.
 
 ## Finding a mod
 

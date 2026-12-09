@@ -12,7 +12,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from minecraft_assistant.server.blueprint import BLUEPRINT, MEMORY_PATTERN, SERVERS
+from minecraft_assistant.server.blueprint import BLUEPRINT, MEMORY_PATTERN, SERVERS, WorldInUse, servers_on_world
 from minecraft_assistant.server.pack import PACK_FILE, Packwiz
 from minecraft_assistant.world.records import ID_PATTERN, WorldRecord, record_path, write_new
 
@@ -70,6 +70,8 @@ def create(
     folder = repo / SERVERS / server_id
     if folder.exists():
         raise ServerExists(folder)
+    if not new_world and (servers := servers_on_world(repo, world)):
+        raise WorldInUse(world, servers)  # each would save over the other's changes
     written = []
     loader_block = ""
     pack_line = ""

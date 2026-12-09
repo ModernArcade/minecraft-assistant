@@ -418,6 +418,16 @@ def test_cli_plan(capsys: pytest.CaptureFixture[str], setup: Path) -> None:
     ]
 
 
+def test_cli_plan_with_nothing_to_deploy_mentions_no_snapshot(
+    capsys: pytest.CaptureFixture[str], setup: Path, tmp_path: Path,
+) -> None:
+    deployed_with_world(setup, tmp_path)
+    assert deploy.deploy(context(setup), "Deploy what's waiting", timeout=0, sleep=lambda _: None).passed
+    code, out, err = invoke(capsys, "server", "plan", "family-survival", "--worlds", str(setup))
+    assert err.splitlines()[0] == "Can't deploy yet"
+    assert not any("snapshot" in line for line in err.splitlines()), err
+
+
 def test_cli_plan_json_keeps_status_outside_the_plan(capsys: pytest.CaptureFixture[str], setup: Path) -> None:
     code, out, err = invoke(
         capsys, "server", "plan", "family-survival", "--driver", "localhost", "--worlds", str(setup), "--json"

@@ -23,7 +23,9 @@ from ruamel.yaml import YAML
 from minecraft_assistant import modrinth
 from minecraft_assistant.messages import message
 from minecraft_assistant.server import jarscan
-from minecraft_assistant.server.blueprint import BLUEPRINT, MEMORY_PATTERN, REFUSED_SETTINGS, SERVERS, Setting
+from minecraft_assistant.server.blueprint import (
+    BLUEPRINT, MEMORY_PATTERN, REFUSED_SETTINGS, SERVERS, Setting, WorldInUse, servers_on_world,
+)
 from minecraft_assistant.server.create import create
 from minecraft_assistant.server.mods import Entry, default_side, mod_entry, settle_sides
 from minecraft_assistant.server.pack import Packwiz, installed, set_side
@@ -260,6 +262,8 @@ def import_server(
     if world is not None:
         if not record_path(repo, world).is_file():
             raise CantImport(f"There's no world profile named {world}", [str(record_path(repo, world))])
+        if servers := servers_on_world(repo, world):
+            raise WorldInUse(world, servers)
         profile = load_record(record_path(repo, world))
         if profile.location and storage is not None:
             world_path = storage / profile.location

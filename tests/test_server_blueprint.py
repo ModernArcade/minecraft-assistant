@@ -161,7 +161,9 @@ def test_a_copied_server_needs_its_own_id(repo: Path) -> None:
     result = check_servers(repo)
     assert result.problems == [
         "servers/family-survival-copy/blueprint.yaml: id family-survival is also used by "
-        "servers/family-survival; give each server its own id"
+        "servers/family-survival; give each server its own id",
+        "servers/family-survival-copy/blueprint.yaml: world family-survival is also played by "
+        "servers/family-survival; two servers on one world save over each other's changes, so give each its own world",
     ]
 
 

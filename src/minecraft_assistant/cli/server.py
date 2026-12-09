@@ -42,7 +42,7 @@ COMMANDS
   deploy         Deploy a server: snapshot, stop, revision, package, start, check
   rollback       Go back to an earlier revision, and optionally its world
   history        Show a server's deploys, oldest first
-  export-client  Make the players' side: a .mrpack and a server list
+  export-client  Make the players' side: a Prism instance and a client pack
 
 FLAGS
   -h, --help  Show help for a command
@@ -262,6 +262,24 @@ def _pack(ctx: click.Context, folder: Path, found: blueprint.Blueprint) -> Packw
     return Packwiz(folder / found.pack)
 
 
+def _world_in_use(error: blueprint.WorldInUse, command: str) -> Refusal:
+    """Refuse a second server on a world, and say how to give it its own copy."""
+    new = f"{error.world}-copy"
+    return Refusal(
+        "That world is already played by another server",
+        [f"{error.world} is the world of {', '.join(error.servers)}",
+         "two servers on one world save over each other's changes"],
+        lead_in="For a second server, give it its own copy of the world, then use that",
+        commands=[
+            f"minecraft-assistant world copy <the world's folder> --output <storage>/{new}",
+            f"minecraft-assistant world add <storage>/{new} --id {new}",
+            f"{command} --world {new}",
+        ],
+        condition=f"If this server is to replace {', '.join(error.servers)}, that isn't supported yet.",
+        code=EXIT_CANNOT_RUN,
+    )
+
+
 @group.command("create", help_page=CREATE_HELP)
 @click.argument("server_id", metavar="<server>")
 @click.option("--world", "world", required=True, metavar="<world>")
@@ -289,6 +307,8 @@ def create_command(
             )
     except InvalidServerRequest as error:
         raise Refusal("Can't create that server", [str(error)], code=EXIT_CANNOT_RUN) from error
+    except blueprint.WorldInUse as error:
+        raise _world_in_use(error, f"minecraft-assistant server create {server_id} <same flags>") from error
     except ServerExists as error:
         raise Refusal(
             "That server already exists", [str(error.args[0])],
@@ -363,6 +383,8 @@ def import_command(
             error.title, error.details, condition=error.condition, lead_in=error.lead_in, commands=error.commands,
             code=EXIT_CANNOT_RUN,
         ) from error
+    except blueprint.WorldInUse as error:
+        raise _world_in_use(error, f"minecraft-assistant server import {server_id} --from {source}") from error
     if as_json:
         emit_json(done.data())
         return
@@ -455,14 +477,17 @@ def find_mod_command(
     rows = []
     for r in result.results:
         marks = [m for m, on in (("community pick", r["community_pick"]), ("in the pack", r["in_pack"]), ("library", r["library"])) if on]
-        rows.append((r["key"], f"{r['name']}: in {r['pack_share']:.0%} of popular packs, {_downloads(r['downloads'])} downloads, "
+        share = f"in {r['pack_share']:.0%} of the packs counted" if r["pack_share"] else "in none of the packs counted"
+        rows.append((r["key"], f"{r['name']}: {share}, {_downloads(r['downloads'])} downloads, "
                      f"{r['side']}" + (f" ({', '.join(marks)})" if marks else "")))
     lines = columns(rows) + [message_line(m) for m in result.messages]
-    lines.append(f"Evidence: the {len(counted.packs)} most-downloaded {result.minecraft} {loader_name} modpacks on Modrinth, "
-                 f"counted {counted.counted_at[:10]}.")
+    lines.append(f"Looked at: Modrinth only, and the {len(counted.packs)} most-downloaded {result.minecraft} {loader_name} "
+                 f"modpacks there, counted {counted.counted_at[:10]}. Good mods can be missing from both.")
     if result.results:
-        lines += ["Add one by the name on the left:", f"  minecraft-assistant server add-mod {server_id} {result.results[0]['key']}"]
-    say(f'Mods for "{query}" (Minecraft {result.minecraft}, {loader_name})', lines)
+        pick = next((r for r in result.results if r["community_pick"]), None)
+        lines += ["Add one by the name on the left:",
+                  f"  minecraft-assistant server add-mod {server_id} {pick['key'] if pick else '<mod>'}"]
+    say(f'Mods found for "{query}" (Minecraft {result.minecraft}, {loader_name})', lines)
 
 
 def _downloads(n: int) -> str:
@@ -989,12 +1014,14 @@ def plan_command(ctx: click.Context, server_id: str, driver: str | None, worlds_
     if as_json:
         emit_json({"server": context.blueprint.id, "plan": planned, "status": now})
         return
-    lines = columns([
+    rows = [
         ("current revision", planned["current_revision"] or "none: never deployed"),
         ("driver", planned["driver"] or "none chosen"),
-        ("snapshot", {"take": "taken first", "client_only": "not needed: only the client pack changes",
-                      "new_world": "not needed: the world doesn't exist yet"}[planned["snapshot"]]),
-    ])
+    ]
+    if planned["changes"] or planned["drift"]:  # with nothing to deploy, there's no snapshot to speak of
+        rows.append(("snapshot", {"take": "taken first", "client_only": "not needed: only the client pack changes",
+                                  "new_world": "not needed: the world doesn't exist yet"}[planned["snapshot"]]))
+    lines = columns(rows)
     for change in planned["changes"]:
         lines.append(_change_line(change))
     for entry in planned["drift"]:

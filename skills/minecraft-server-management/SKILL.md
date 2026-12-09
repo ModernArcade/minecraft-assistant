@@ -57,23 +57,33 @@ CLI (see [Running the server by hand](#running-the-server-by-hand)).
    computers and is easy to host yourself. Bedrock runs on almost everything
    else and is most simply hosted with Minecraft Realms. Recommend Java when
    all else is equal. Bedrock servers aren't supported.
-2. **Situation check on this computer:** Docker is running (`docker info`),
+2. **Where it runs.** Ask which computer should host it when there's a
+   choice (this one, or another such as a gaming PC). The host must stay on
+   and awake while people play, so a laptop that sleeps or leaves the house
+   is a poor host. Another machine is reached with the `docker-ssh` driver
+   (below), which needs SSH and Docker there.
+3. **Check what exists.** `minecraft-assistant server --help` lists the
+   commands; look in the worlds repository's `servers/` for servers already
+   set up. If one exists, offer to use it (add mods to it) rather than making
+   a second one: a second server needs its own world and its own port.
+4. **Situation check on the host:** Docker is running (`docker info`),
    there's enough free memory for the server, and the port (25565 unless
    changed) is free. Players need to be on the same home network, or the
    person needs to set up access from outside, which this tool doesn't do.
-3. **The world.** A server plays a world recorded in the worlds repository.
+   **Each player needs their own Minecraft: Java Edition account** to join.
+5. **The world.** A server plays a world recorded in the worlds repository.
    Record an existing Java world with `minecraft-assistant world add <path> --id <id>`.
    For a brand-new world, use `--new-world` in the next step. Ask whether
    they want a random world or have a seed in mind (from a seed website, or
    another world), and pass it with `--seed`. The seed only matters when the
    world is made: changing it later does nothing to an existing world.
-4. **Create the blueprint:**
+6. **Create the blueprint:**
    `minecraft-assistant server create <server> --world <world> --minecraft <version> --memory <size>`,
    adding `--mod-loader fabric` or `--mod-loader neoforge` for a modded
    server, and `--new-world` (with `--seed <seed>` if they chose one) for a
    new world. Use the world's own Minecraft version: opening a world in a newer
    version can't be undone.
-5. **Add mods** ([mod management skill](../minecraft-mod-management/SKILL.md)), then **plan and deploy** (below). The first deploy
+7. **Add mods** ([mod management skill](../minecraft-mod-management/SKILL.md)), then **plan and deploy** (below). The first deploy
    asks which driver. Explain the choices and confirm:
    - `localhost`: Docker on this computer. Pass `--driver localhost`.
    - `docker-ssh`: Docker on another machine the person can reach with
@@ -85,7 +95,7 @@ CLI (see [Running the server by hand](#running-the-server-by-hand)).
      dedicated user with rootless Docker, or an SSH key limited to one command
      ([access and trust](../../docs/design/server-management.md#access-and-trust-decided)).
    The choice is saved for next time.
-6. **Give players the client side** (below).
+8. **Give players the client side** (below).
 
 ## Changing mods
 
@@ -110,14 +120,25 @@ only reads the folder.
   `server add-mod <server> <mod> --url <link>`. Without that, the server
   would lose them.
 - **Memory:** when the folder doesn't say, ask how much the server has now
-  and pass `--memory`.
+  and pass `--memory`. A server run in Docker with `itzg/minecraft-server`
+  keeps it in the container's `MEMORY` setting:
+  `docker inspect <container> --format '{{json .Config.Env}}'` shows it.
+- **A world kept elsewhere:** a server run in Docker often has an empty
+  `world/` folder, because its world is mounted from another folder.
+  `docker inspect <container> --format '{{json .Mounts}}'` shows where (the
+  folder mounted at `/data/world`). Record that world with `world add` (or copy
+  it into storage first) and import with `--world <world>`.
 - **The world** is recorded where it is, so it must be under the storage
   root. When it isn't, the refusal lists the commands to copy it in; a copy
   means the old server's later play isn't in it, so copy it after stopping
   the old server.
 - **Cutting over:** nothing changes until `server deploy`. The old and new
   servers would use the same world, so stop the old one for good first, and
-  never run both. The first deploy snapshots the world.
+  never run both: each would save over the other's changes. For a Docker
+  container, stop it and turn off its restart
+  (`docker update --restart=no <container>`), or `docker compose down` in its
+  folder. **Stop it before copying its world,** so the copy has all the play.
+  The first deploy snapshots the world.
 - Mods only players use (Sodium, minimaps) aren't on a server, so they aren't
   imported; offer to add them afterwards
   ([mod management skill](../minecraft-mod-management/SKILL.md)).
@@ -236,6 +257,13 @@ blueprint, pack and config. Find the revision with
   deployed: ask whether to deploy them or undo them first.
 - Players online, and the checks, work as for a deploy.
 
+**When the last change was itself a rollback,** "go back to before" means
+undoing that rollback: rolling back again to the revision it replaced. Say so
+before doing it, and check it would really help: a rollback that took a mod
+out usually isn't what made things worse. `server history` doesn't yet say
+what each revision changed; compare the revisions' `contents/` folders to
+see. Recommend `--world keep`, so nothing played since is lost.
+
 `minecraft-assistant server history <server>` lists every deploy and how it
 ended.
 
@@ -293,6 +321,57 @@ anything. Offer these in order, and recommend the first one that fits:
 
 The zip only has to be shared once when the pack is hosted; after that, only
 upload the new hosted pack. A new zip is needed only when moving to hosting.
+
+## One world, one server
+
+Two servers must never play the same world: each saves over the other's
+changes, and builds, items and whole areas can be lost. `server create` and
+`server import` refuse a world another server already plays, and
+`worlds check` flags it. When that refusal comes up, **ask what the person
+meant**, and explain why it matters:
+
+- **A second server** (to try something, or a separate game): it needs its
+  own copy of the world. Copy it with `world copy`, record the copy with
+  `world add`, and use that with `--world`. Say the copy starts from now and
+  the two worlds go their own ways from then on.
+- **This server replaces the other one:** that isn't supported yet (retiring a
+  server comes later). Say so, and don't work around it by editing
+  blueprints.
+
+## When a player can't join
+
+Check the server first, then the player's side. Read the server's log (see
+[Running the server by hand](#running-the-server-by-hand)) right after they
+try: no line about them at all means their game stopped before reaching the
+server.
+
+The usual causes, most likely first:
+
+1. **Not using the server's pack.** A modded server needs its mods on the
+   player's computer too: the plain Minecraft launcher, or an old instance,
+   gets "mod mismatch", "incompatible" or version errors. Give them the
+   current Prism instance (below), especially after a deploy that changed
+   mods.
+2. **The wrong Minecraft version.** It must match the server's exactly.
+3. **Bedrock Edition** (tablets, consoles, phones) can't join a Java server.
+4. **Not on the same home network.** The address only works at home;
+   playing from elsewhere needs access from outside, which this tool doesn't
+   set up. Say so plainly.
+5. **The server isn't running or ready:** `server plan` shows whether it's
+   running; the log shows `Done` when it's ready.
+6. **A whitelist or ban:** the log names the player when they're turned away.
+
+Ask for the exact error text (a photo of the screen works) when the cause
+isn't clear.
+
+## When the server is slow
+
+Before suggesting a rollback, look for the cause. The server's log says
+`Can't keep up!` when it falls behind; note when it started. The usual
+causes are in the world, not the mods: big farms with many animals or
+items, lots of loaded chunks, or too little memory for the mods. Ask what
+changed in game around then. Roll back only when the slowness started with
+a deploy, and say which change you'd undo.
 
 ## Running the server by hand
 

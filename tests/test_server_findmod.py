@@ -159,17 +159,29 @@ def test_cli_find_mod_report(capsys: pytest.CaptureFixture[str], repo: Path) -> 
     assert (code, out) == (EXIT_OK, "")
     day = packshare.cached("1.21.1", "fabric").counted_at[:10]  # type: ignore[union-attr]
     assert err.splitlines() == [
-        'Mods for "minimap" (Minecraft 1.21.1, Fabric)',
-        "  map-lib      Map Lib: in 75% of popular packs, 9M downloads, both (library)",
-        "  big-minimap  Big Minimap: in 50% of popular packs, 2.5M downloads, both (community pick)",
-        "  odd-minimap  Odd Minimap: in 25% of popular packs, 900 downloads, client (community pick)",
-        f"  Evidence: the 4 most-downloaded 1.21.1 Fabric modpacks on Modrinth, counted {day}.",
+        'Mods found for "minimap" (Minecraft 1.21.1, Fabric)',
+        "  map-lib      Map Lib: in 75% of the packs counted, 9M downloads, both (library)",
+        "  big-minimap  Big Minimap: in 50% of the packs counted, 2.5M downloads, both (community pick)",
+        "  odd-minimap  Odd Minimap: in 25% of the packs counted, 900 downloads, client (community pick)",
+        f"  Looked at: Modrinth only, and the 4 most-downloaded 1.21.1 Fabric modpacks there, counted {day}. "
+        "Good mods can be missing from both.",
         "  Add one by the name on the left:",
-        "    minecraft-assistant server add-mod family-survival map-lib",
-    ]
+        "    minecraft-assistant server add-mod family-survival big-minimap",
+    ], "the suggestion is the first community pick, never a library"
+
+
+def test_with_no_pick_no_mod_is_suggested(capsys: pytest.CaptureFixture[str], repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    only_new = [m for m in MODS if m["project_id"] == "NEW"]
+    monkeypatch.setattr(modrinth, "search", lambda query, facets, limit, index="relevance": only_new)
+    code, out, err = invoke(capsys, "server", "find-mod", "family-survival", "x", "--worlds", str(repo))
+    lines = err.splitlines()
+    assert "  new-minimap  New Minimap: in none of the packs counted, 50K downloads, client" in lines
+    assert lines[-1] == "    minecraft-assistant server add-mod family-survival <mod>"
 
 
 def test_a_vanilla_server_takes_no_mods(capsys: pytest.CaptureFixture[str], repo: Path) -> None:
-    create(repo, "plain", "family-survival", "1.21.1", "2G")
+    (repo / "worlds" / "plain").mkdir(parents=True)
+    (repo / "worlds" / "plain" / "world.yaml").write_text("schema_version: 1\nid: plain\nedition: java\n")
+    create(repo, "plain", "plain", "1.21.1", "2G")
     code, out, err = invoke(capsys, "server", "find-mod", "plain", "minimap", "--worlds", str(repo))
     assert (code, out, err.splitlines()) == (EXIT_CANNOT_RUN, "", ["A vanilla server takes no mods", "  plain has no mod loader"])

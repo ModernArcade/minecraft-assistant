@@ -2031,6 +2031,7 @@ Additional rules:
 - Every command is non-interactive.
 - Destructive or overwriting operations refuse and name the flag that proceeds, instead of prompting.
 - Help examples are real commands only.
+- Say what was looked at, never more. A search or check reports what it found among what it looked at, and says what it didn't look at ("Modrinth only, and the 50 packs counted"). Not finding something never means it doesn't exist: write "in none of the packs counted", not "used by nobody".
 
 ---
 

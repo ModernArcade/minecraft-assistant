@@ -286,3 +286,37 @@ def test_a_world_kept_elsewhere_is_named_with_world(
     (repo / "worlds" / "survival" / "world.yaml").write_text("schema_version: 1\nid: survival\nedition: java\nlocation: mounted-world\n")
     done = importing.import_server(repo, "family-survival", old_server, storage, world="survival")
     assert (done.world_id, done.minecraft, done.world_path) == ("survival", "1.21.1", storage / "mounted-world")
+
+
+def test_a_world_another_server_plays_is_refused(
+    capsys: pytest.CaptureFixture[str], repo: Path, storage: Path, old_server: Path,
+) -> None:
+    importing.import_server(repo, "family-survival", old_server, storage)
+    code, out, err = invoke(capsys, "server", "import", "second", "--from", str(old_server), "--world", "family-survival",
+                            "--worlds", str(repo))
+    assert (code, out) == (EXIT_CANNOT_RUN, "")
+    assert err.splitlines() == [
+        "That world is already played by another server",
+        "  family-survival is the world of family-survival",
+        "  two servers on one world save over each other's changes",
+        "For a second server, give it its own copy of the world, then use that:",
+        "  minecraft-assistant world copy <the world's folder> --output <storage>/family-survival-copy",
+        "  minecraft-assistant world add <storage>/family-survival-copy --id family-survival-copy",
+        f"  minecraft-assistant server import second --from {old_server} --world family-survival-copy",
+        "If this server is to replace family-survival, that isn't supported yet.",
+    ]
+    assert not (repo / "servers" / "second").exists()
+    code, out, err = invoke(capsys, "server", "create", "third", "--world", "family-survival", "--minecraft", "1.21.1",
+                            "--memory", "2G", "--worlds", str(repo))
+    assert (code, err.splitlines()[0]) == (EXIT_CANNOT_RUN, "That world is already played by another server")
+    assert "  minecraft-assistant server create third <same flags> --world family-survival-copy" in err.splitlines()
+
+
+def test_worlds_check_catches_two_servers_on_one_world(repo: Path, storage: Path, old_server: Path) -> None:
+    importing.import_server(repo, "family-survival", old_server, storage)
+    other = repo / "servers" / "second"
+    other.mkdir()
+    (other / "blueprint.yaml").write_text(
+        (repo / "servers" / "family-survival" / "blueprint.yaml").read_text().replace("id: family-survival", "id: second"))
+    found = [m["text"] for m in check_servers(repo).messages]
+    assert any(t.startswith("world family-survival is also played by servers/family-survival") for t in found), found
