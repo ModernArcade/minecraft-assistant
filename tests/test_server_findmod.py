@@ -54,8 +54,23 @@ def fake_search(query: str, facets: list[list[str]], limit: int, index: str = "r
     return MODS if query == "minimap" else []
 
 
+REQUIRES = {"MAP": ["LIB"], "SOD": ["LIB"], "NEW": ["BASE", "LIB"], "ODD": ["LIB"]}  # who requires whom
+EXTRA = {"BASE": {"id": "BASE", "slug": "big-base", "categories": ["adventure"]},
+         "LIB": {"id": "LIB", "slug": "map-lib", "categories": ["library"]}}
+
+
+def release(project: str) -> dict[str, Any]:
+    return {"id": f"{project}-v", "project_id": project, "version_number": "1", "version_type": "release",
+            "date_published": "2026-11-01T00:00:00Z",
+            "dependencies": [{"project_id": d, "dependency_type": "required"} for d in REQUIRES.get(project, [])]}
+
+
 def fake_get(path: str, params: dict[str, str] | None = None) -> Any:
+    if path == "/projects":
+        return [EXTRA[i] for i in json.loads((params or {})["ids"]) if i in EXTRA]
     pack = path.split("/")[2]
+    if pack in REQUIRES or pack in ("LIB", "BASE"):
+        return [release(pack)]
     if pack == "empty":
         return []
     return [{"version_number": f"{pack}-1.0", "files": [{"primary": True, "url": f"https://cdn.example.com/{pack}.mrpack"}]}]
@@ -69,7 +84,7 @@ def fake_download(url: str) -> bytes:
 
 def fake_post(path: str, body: dict[str, Any]) -> dict[str, Any]:
     assert "sha-RP" not in body["hashes"], "only mods are counted"
-    return {h: {"id": "v", "project_id": h.removeprefix("sha-"), "version_number": "1", "date_published": "x"} for h in body["hashes"]}
+    return {h: release(h.removeprefix("sha-")) for h in body["hashes"]}
 
 
 @pytest.fixture(autouse=True)
@@ -89,7 +104,8 @@ def test_counting_reads_each_pack_once_a_week() -> None:
     assert (first.counts, first.counted_at) == ({"MAP": 2, "LIB": 3, "SOD": 4, "ODD": 1}, "2026-12-09T15:00:00Z")
     assert first.share("MAP") == 0.5 and first.share("NEW") == 0.0
     saved = json.loads(packshare.cache_file("1.21.1", "fabric").read_text())
-    assert list(saved) == ["format", "minecraft", "mod_loader", "counted_at", "packs", "counts"] and saved["format"] == 1
+    assert list(saved) == ["format", "minecraft", "mod_loader", "counted_at", "packs", "counts", "pulled"]
+    assert saved["format"] == 2 and saved["pulled"] == {"LIB": 3}, "pulled in wherever a mod that needs it is"
     calls.clear()
     assert packshare.evidence("1.21.1", "fabric", NOW + timedelta(days=6)) == first and calls == [], "kept for a week"
     packshare.evidence("1.21.1", "fabric", NOW + timedelta(days=8))
@@ -106,8 +122,9 @@ def test_results_are_ranked_by_the_evidence() -> None:
     ], "a library is never a pick; ties broken by downloads"
     assert found.results[1] == {
         "key": "big-minimap", "name": "Big Minimap", "summary": "the usual one", "downloads": 2_500_000,
-        "pack_share": 0.5, "community_pick": True, "library": False, "side": "both", "in_pack": True,
+        "pack_share": 0.5, "community_pick": True, "library": False, "side": "both", "in_pack": True, "needs": [],
     }
+    assert found.results[-1]["needs"] == ["big-base"], "the base mod it's an add-on for; the library isn't listed"
     assert found.results[2]["side"] == "client"
     assert found.messages == []
     assert len(packshare.find("1.21.1", "fabric", "minimap", set(), limit=2, now=NOW).results) == 2
@@ -171,11 +188,12 @@ def test_cli_find_mod_report(capsys: pytest.CaptureFixture[str], repo: Path) -> 
 
 
 def test_with_no_pick_no_mod_is_suggested(capsys: pytest.CaptureFixture[str], repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    packshare.evidence("1.21.1", "fabric")  # counted with the real packs first
     only_new = [m for m in MODS if m["project_id"] == "NEW"]
     monkeypatch.setattr(modrinth, "search", lambda query, facets, limit, index="relevance": only_new)
     code, out, err = invoke(capsys, "server", "find-mod", "family-survival", "x", "--worlds", str(repo))
     lines = err.splitlines()
-    assert "  new-minimap  New Minimap: in none of the packs counted, 50K downloads, client" in lines
+    assert "  new-minimap  New Minimap: in none of the packs counted, 50K downloads, client, needs big-base (not in your pack)" in lines
     assert lines[-1] == "    minecraft-assistant server add-mod family-survival <mod>"
 
 
@@ -185,3 +203,12 @@ def test_a_vanilla_server_takes_no_mods(capsys: pytest.CaptureFixture[str], repo
     create(repo, "plain", "plain", "1.21.1", "2G")
     code, out, err = invoke(capsys, "server", "find-mod", "plain", "minimap", "--worlds", str(repo))
     assert (code, out, err.splitlines()) == (EXIT_CANNOT_RUN, "", ["A vanilla server takes no mods", "  plain has no mod loader"])
+
+
+def test_a_library_is_tagged_and_mostly_pulled_in() -> None:
+    counted = packshare.Evidence("1.21.1", "fabric", "2026-12-09T15:00:00Z", [{"key": "p", "version": "1"}] * 10,
+                                 {"API": 10, "VIEWER": 5, "BASE": 8}, {"API": 10, "VIEWER": 1, "BASE": 7})
+    assert counted.library("API", tagged=True), "tagged, and other mods pull it in"
+    assert not counted.library("VIEWER", tagged=True), "tagged, but people choose it: a recipe viewer, say"
+    assert not counted.library("BASE", tagged=False), "pulled in by its add-ons, but not tagged: a base mod"
+    assert counted.library("UNSEEN", tagged=True), "nothing counted: the tag decides"

@@ -50,6 +50,10 @@ include each.
   the options: what each does, how widely it's used, its side.
 - **If the words miss,** search for the names you know: a "recipe viewer" is
   JEI, REI or EMI; "performance" mods include Sodium and Lithium.
+- **"needs X (not in your pack)"** means the mod requires another mod that
+  isn't a library, usually the base mod it's an add-on for (a Cobblemon or
+  Create add-on, say). Adding it adds that too: say so, and ask whether they
+  want the base mod, rather than suggesting it as if it stood alone.
 - The first search in a week counts the modpacks, which takes a minute or two.
 
 ## Adding a mod

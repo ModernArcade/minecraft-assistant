@@ -35,7 +35,14 @@ We will rank mods by what modpack authors chose:
   and ranks the results by that share, then by downloads. A mod in at least
   20% of the counted packs, and not a library, is a **community pick**.
   Libraries are never picks: packs include them as dependencies, not as
-  choices.
+  choices. A library is a mod Modrinth tags as one **and** that other mods in
+  the counted packs pull in at least half the time. Either signal alone is
+  wrong too often: a recipe viewer can be tagged a library yet chosen by
+  people, and a base mod with many add-ons (a performance mod, a big content
+  mod) is pulled in by them yet chosen too.
+- Each result says what it **needs**: the mods its newest release requires
+  that aren't libraries and aren't in the server's pack, such as the base mod
+  an add-on is for. Those results come last.
 - When no result is a pick, it says so: the choice is a matter of taste.
 - Words that don't match a mod's own description (a "recipe viewer" is JEI,
   REI or EMI) are the agent's to supply, by searching for the names it knows.
@@ -50,6 +57,14 @@ itself, and nobody maintains a list.
 
 **Honest.** The share is shown with every result, with when it was counted,
 and "no pick" is an answer.
+
+**Tested.** On the 50 most popular 1.21.1 Fabric and NeoForge packs, the
+library rule kept Fabric API, Cloth Config, YACL and Architectury as
+libraries while JEI, More Culling, Sodium, Create and Cobblemon could be
+picks; one tagged recipe viewer (EMI), mostly pulled in by its own add-ons,
+stays a library. Counting look-alike packs once, and guessing a pick's theme
+from the mods it appears with, were tried and left out: the first didn't
+change much, the second was noise.
 
 **Better ranking.** In a trial on 1.21.1, searching "performance" put tiny
 mods first by text match; ranked by pack share, the mods most packs use came

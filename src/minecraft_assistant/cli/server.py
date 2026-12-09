@@ -478,8 +478,9 @@ def find_mod_command(
     for r in result.results:
         marks = [m for m, on in (("community pick", r["community_pick"]), ("in the pack", r["in_pack"]), ("library", r["library"])) if on]
         share = f"in {r['pack_share']:.0%} of the packs counted" if r["pack_share"] else "in none of the packs counted"
+        needs = f", needs {', '.join(r['needs'])} (not in your pack)" if r["needs"] else ""
         rows.append((r["key"], f"{r['name']}: {share}, {_downloads(r['downloads'])} downloads, "
-                     f"{r['side']}" + (f" ({', '.join(marks)})" if marks else "")))
+                     f"{r['side']}" + (f" ({', '.join(marks)})" if marks else "") + needs))
     lines = columns(rows) + [message_line(m) for m in result.messages]
     lines.append(f"Looked at: Modrinth only, and the {len(counted.packs)} most-downloaded {result.minecraft} {loader_name} "
                  f"modpacks there, counted {counted.counted_at[:10]}. Good mods can be missing from both.")
