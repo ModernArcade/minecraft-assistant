@@ -206,6 +206,8 @@ def test_cli_import_report(capsys: pytest.CaptureFixture[str], repo: Path, stora
         "  added Mod Menu 11.0.5 (client, found in mods/)",
         "  added Placeholder API 2.4.2 (both, required by modmenu; not in mods/)",
         "  not on Modrinth, not imported: custom-tweaks-1.0.jar (customtweaks)",
+        "  Add each from its download link after importing, such as:",
+        "    minecraft-assistant server add-mod family-survival customtweaks --url <its download link>",
         "  warning: level-seed isn't imported: the world keeps its own seed",
         "  warning: the old server uses this world too: stop it for good before deploying",
         "  Nothing on the server changed. Stop the old server, then deploy with:",

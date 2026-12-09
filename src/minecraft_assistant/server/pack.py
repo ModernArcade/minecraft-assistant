@@ -109,6 +109,10 @@ class Packwiz:
     def add_modrinth(self, project_id: str, version_id: str) -> None:
         self.run("modrinth", "add", "--project-id", project_id, "--version-id", version_id, "-y")
 
+    def add_url(self, slug: str, name: str, url: str) -> None:
+        """A file from a direct link; --force, since packwiz would rather send CurseForge links elsewhere."""
+        self.run("url", "add", name, url, "--meta-name", slug, "--force", "-y")
+
     def remove(self, slug: str) -> None:
         self.run("remove", slug)
 

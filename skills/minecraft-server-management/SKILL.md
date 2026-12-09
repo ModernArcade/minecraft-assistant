@@ -104,6 +104,13 @@ CLI (see [Running the server by hand](#running-the-server-by-hand)).
   plainly: an update can change what's been built with the mod, a
   world-generation mod's changes only reach chunks generated from now on, and
   `server rollback` is the way back while the deploy's snapshot is kept.
+- **Mods not on Modrinth:** `minecraft-assistant server add-mod <server> <mod> --url <link>`
+  adds a mod from its direct download link, such as a GitHub release or a
+  CurseForge file's download link; `<mod>` is its name in the pack. If the
+  same file is on Modrinth, it's taken from there. Otherwise say plainly:
+  nothing adds what it requires (the output lists them; check they're in the
+  pack), nothing can update it, and **a test run** is the way to check it.
+  Prefer the Modrinth version of a mod whenever one exists.
 - A refusal that a dependency needs updating names `--update-dependencies`.
   Ask first: updating a mod can change what's been built with it.
 - A refusal that two mods can't be used together comes from Modrinth: say so,
@@ -129,8 +136,10 @@ only reads the folder.
 
 - **Go through the dry run with the person:** the versions, each mod, the
   settings, and especially **jars not on Modrinth**. Those aren't imported:
-  the server would lose them. Say which, and ask whether they can go, or
-  whether to wait until such mods can be added.
+  help find each one's download link (the mod's GitHub releases, or its
+  CurseForge file page), and add it after importing with
+  `server add-mod <server> <mod> --url <link>`. Without that, the server
+  would lose them.
 - **Memory:** when the folder doesn't say, ask how much the server has now
   and pass `--memory`.
 - **The world** is recorded where it is, so it must be under the storage

@@ -11,8 +11,13 @@ removed.
 
 from __future__ import annotations
 
+import hashlib
 import io
 import tempfile
+import urllib.error
+import urllib.parse
+import urllib.request
+import zipfile
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -21,6 +26,7 @@ from ruamel.yaml import YAML
 from ruamel.yaml.scalarstring import DoubleQuotedScalarString
 
 from minecraft_assistant import modrinth
+from minecraft_assistant.server import jarscan
 from minecraft_assistant.server.blueprint import BLUEPRINT, Blueprint
 from minecraft_assistant.world.loadtest import parse_version
 from minecraft_assistant.server.pack import InstalledMod, Packwiz, installed, set_side, sync_versions
@@ -191,6 +197,86 @@ def _planned_entries(plan: dict[str, _Planned]) -> list[Entry]:
             before, planned.release.version_number, planned.side, planned.reason.removesuffix(", updated"),
         ))
     return found
+
+
+class NotAModJar(Exception):
+    pass
+
+
+class WrongLoader(Exception):
+    def __init__(self, mod: str, jar_loader: str, server_loader: str) -> None:
+        super().__init__(f"{mod} is a {jar_loader} mod; this server runs {server_loader}")
+
+
+class ModrinthLink(Exception):
+    pass
+
+
+class AlreadyInPack(Exception):
+    pass
+
+
+class DownloadFailed(Exception):
+    pass
+
+
+def download(url: str) -> bytes:
+    """One file from a direct link. Tests replace this function."""
+    request = urllib.request.Request(url, headers={"User-Agent": modrinth.USER_AGENT})
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            data: bytes = response.read()
+            return data
+    except (OSError, urllib.error.URLError) as error:
+        raise DownloadFailed(f"could not download {url}: {error}") from error
+
+
+@dataclass
+class UrlMod:
+    changes: ModChanges
+    needs: list[str]  # the mod ids it says it requires, for people to check
+
+
+def add_url_mod(blueprint: Blueprint, packwiz: Packwiz, slug: str, url: str, side: str | None = None) -> UrlMod:
+    """Add a mod from a direct download link: checked to be a mod for this server's loader, pinned by
+    packwiz with the file's hash. Nothing follows its dependencies, and nothing can update it."""
+    loader, loader_version = _loader(blueprint)
+    host = (urllib.parse.urlparse(url).hostname or "").lower()
+    if host == "modrinth.com" or host.endswith(".modrinth.com"):
+        raise ModrinthLink(url)
+    if any(m.slug == slug for m in installed(packwiz.pack)):
+        raise AlreadyInPack(slug)
+    if side is not None and side not in SIDES:
+        raise ValueError(side)
+    data = download(url)
+    on_modrinth = modrinth.releases_by_file([hashlib.sha1(data).hexdigest()])
+    if on_modrinth:  # the same file is on Modrinth: take it from there, with its dependencies and updates
+        release = next(iter(on_modrinth.values()))
+        changes = add_mod(blueprint, packwiz, release.project_id, side, version=release.version_id)
+        for entry in changes.mods:
+            if entry["reason"] == "requested":
+                entry["reason"] = "from its URL, found on Modrinth"
+        return UrlMod(changes, [])
+    try:
+        found = jarscan.read_jar(data, slug)
+    except (zipfile.BadZipFile, OSError, ValueError, KeyError) as error:  # not a zip, or unreadable metadata
+        raise NotAModJar(url) from error
+    if not found:
+        raise NotAModJar(url)
+    mod = found[0]
+    if mod.loader != loader:
+        raise WrongLoader(mod.name, mod.loader, loader)
+    chosen = side or {"server": "server", "client": "client"}.get(mod.environment, "both")
+    sync_versions(packwiz.pack, blueprint.minecraft.version, loader, loader_version)
+    packwiz.add_url(slug, mod.name, url)
+    added = next(m for m in installed(packwiz.pack) if m.slug == slug)
+    set_side(added, chosen)
+    packwiz.refresh()
+    builtin = {"minecraft", "java", "neoforge", "forge", "fabricloader", "fabric-loader", mod.id}
+    in_pack = {m.slug.replace("-", "") for m in installed(packwiz.pack)}  # mod ids rarely match slugs exactly
+    needs = sorted(n for n in {k.split("@")[0] for k in mod.depends} - builtin
+                   if n.replace("-", "").replace("_", "") not in in_pack)
+    return UrlMod(ModChanges([mod_entry(slug, mod.name, "add", None, mod.version or None, chosen, "from its URL")]), needs)
 
 
 def add_mod(

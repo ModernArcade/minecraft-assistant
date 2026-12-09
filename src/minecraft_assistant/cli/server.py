@@ -101,6 +101,7 @@ USAGE
 
 FLAGS
   --version <version>     Add this build instead of the newest release, even a beta
+  --url <url>             Add the mod from this direct download link, for mods not on Modrinth
   --side <side>           both, server, or client; decided from Modrinth otherwise
   --update-dependencies   Allow updating a mod already in the pack that this mod needs newer
   --worlds <path>         Use this worlds repository
@@ -111,6 +112,7 @@ EXAMPLES
   $ minecraft-assistant server add-mod family-survival modmenu
   $ minecraft-assistant server add-mod family-survival chunky --side server --json
   $ minecraft-assistant server add-mod family-survival chunky --version 1.4.23
+  $ minecraft-assistant server add-mod family-survival custom-tweaks --url https://example.com/custom-tweaks-1.0.jar
 
 NOTES
   <mod> is the mod's slug on its provider, such as sodium, or its id. The
@@ -120,6 +122,11 @@ NOTES
   as incompatible with one in the pack is refused. Sides default to both
   unless Modrinth says a side can't run it. The pack changes; the server
   doesn't until it's deployed.
+
+  With --url, <mod> is its name in the pack. The file is checked to be a
+  mod for this server's loader and pinned by its hash. If the same file is
+  on Modrinth, it's added from there instead. Otherwise nothing adds what
+  it requires and nothing can update it: a test run checks the jars.
 
 EXIT CODES
   0 added or already present   2 could not run
@@ -366,6 +373,10 @@ def import_command(
     lines += [_mod_line(m) for m in done.mods]
     lines += [f"not on Modrinth, not imported: {j['file']}" + (f" ({j['mod_id']})" if j["mod_id"] else "")
               for j in done.unknown_jars]
+    if done.unknown_jars:
+        name = re.sub(r"[^a-z0-9]+", "-", (done.unknown_jars[0]["mod_id"] or "<mod>").lower()).strip("-")
+        lines.append("Add each from its download link after importing, such as:")
+        lines.append(f"  minecraft-assistant server add-mod {done.server} {name} --url <its download link>")
     lines += [message_line(m) for m in done.messages]
     if dry_run:
         say(f"Would import {done.server}", lines + ["Nothing was written."])
@@ -376,21 +387,65 @@ def import_command(
         ])
 
 
+def _add_url_mod(
+    found: blueprint.Blueprint, packwiz: Packwiz, mod: str, url: str, side: str | None, version: str | None, as_json: bool,
+) -> None:
+    if version is not None:
+        raise Refusal("--url and --version can't be used together", ["the link names the file"], code=EXIT_CANNOT_RUN)
+    if not re.fullmatch(r"https?://\S+", url):
+        raise Refusal("That isn't a download link", [url], condition="Give an http or https link to the jar.",
+                      code=EXIT_CANNOT_RUN)
+    if not re.fullmatch(records.ID_PATTERN, mod):
+        raise Refusal("That isn't a name for the pack", [mod], condition="Use lowercase words joined by hyphens.",
+                      code=EXIT_CANNOT_RUN)
+    try:
+        with _outside_refusals():
+            added = mods.add_url_mod(found, packwiz, mod, url, side)
+    except mods.ModrinthLink as error:
+        raise Refusal(
+            "That's a Modrinth link", [url], lead_in="Add Modrinth mods from Modrinth, with their dependencies and updates",
+            commands=[f"minecraft-assistant server add-mod {found.id} <mod>"], code=EXIT_CANNOT_RUN,
+        ) from error
+    except mods.AlreadyInPack as error:
+        raise Refusal("That name is already in the pack", [mod], condition="Choose another name, or remove that mod first.",
+                      code=EXIT_CANNOT_RUN) from error
+    except mods.DownloadFailed as error:
+        raise Refusal("The file couldn't be downloaded", [str(error)], code=EXIT_CANNOT_RUN) from error
+    except mods.NotAModJar as error:
+        raise Refusal("That isn't a mod", [f"{url} has no Fabric or NeoForge mod metadata"], code=EXIT_CANNOT_RUN) from error
+    except mods.WrongLoader as error:
+        raise Refusal("That mod is for another loader", [str(error)], code=EXIT_CANNOT_RUN) from error
+    if as_json:
+        emit_json({"server": found.id, "mods": added.changes.mods, "upgradable": added.changes.upgradable})
+        return
+    lines = [_mod_line(m) for m in added.changes.mods]
+    if added.needs:
+        lines.append(f"It says it requires: {', '.join(added.needs)}. Make sure they're in the pack; a test run checks.")
+    if added.changes.mods and added.changes.mods[0]["reason"] == "from its URL":
+        lines.append("Added from its link: nothing can update it, so replacing it means remove-mod, then add-mod --url.")
+    lines.append("The server changes when it's deployed.")
+    say("Mods added", lines)
+
+
 @group.command("add-mod", help_page=ADD_MOD_HELP)
 @click.argument("server_id", metavar="<server>")
 @click.argument("mod", metavar="<mod>")
 @click.option("--version", "version", metavar="<version>")
+@click.option("--url", "url", metavar="<url>")
 @click.option("--side", "side", type=click.Choice(mods.SIDES), metavar="<side>")
 @click.option("--update-dependencies", "update_dependencies", is_flag=True)
 @worlds_option
 @json_option
 @click.pass_context
 def add_mod_command(
-    ctx: click.Context, server_id: str, mod: str, version: str | None, side: str | None,
+    ctx: click.Context, server_id: str, mod: str, version: str | None, url: str | None, side: str | None,
     update_dependencies: bool, worlds_path: str | None, as_json: bool,
 ) -> None:
     folder, found = _server(ctx, worlds_path, server_id)
     packwiz = _pack(ctx, folder, found)
+    if url is not None:
+        _add_url_mod(found, packwiz, mod, url, side, version, as_json)
+        return
     try:
         with _outside_refusals():
             result = mods.add_mod(found, packwiz, mod, side, update_dependencies, version)
