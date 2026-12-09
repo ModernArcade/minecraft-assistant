@@ -1,15 +1,16 @@
 ---
 name: minecraft-server-management
-description: Set up and change a Java Minecraft server on this computer with the minecraft-assistant CLI, safely. Use when someone wants to host a server for the people they play with, add or remove mods, see what a change would do, deploy it, look back at past deploys, or give players the mod pack and server address to join with.
+description: Host and run a Java Minecraft server with the minecraft-assistant CLI, safely, on this computer, on another machine over SSH, or through another driver. Use when someone wants to set up a server for the people they play with, bring in a server they already run, see what a change would do, try it on a copy of the world first, deploy it, roll back, upgrade Minecraft, look back at past deploys, or give players the pack and address to join with. For finding and changing mods, use minecraft-mod-management.
 ---
 
-# Running a Minecraft server on this computer
+# Running a Minecraft server
 
 A server is described by its **blueprint** (`servers/<id>/blueprint.yaml`
 in the worlds repository) and, when modded, its **pack** of mods beside it.
 Nothing runs until it's **deployed**: each deploy snapshots the world when the
 change could affect it, freezes a **revision**, updates the server, starts it,
-and checks it. Read
+and checks it. Finding, adding, updating and removing mods is in the
+[mod management skill](../minecraft-mod-management/SKILL.md). Read
 [the server management design](../../docs/design/server-management.md) when
 you need the details.
 
@@ -72,7 +73,7 @@ CLI (see [Running the server by hand](#running-the-server-by-hand)).
    server, and `--new-world` (with `--seed <seed>` if they chose one) for a
    new world. Use the world's own Minecraft version: opening a world in a newer
    version can't be undone.
-5. **Add mods** (below), then **plan and deploy** (below). The first deploy
+5. **Add mods** ([mod management skill](../minecraft-mod-management/SKILL.md)), then **plan and deploy** (below). The first deploy
    asks which driver. Explain the choices and confirm:
    - `localhost`: Docker on this computer. Pass `--driver localhost`.
    - `docker-ssh`: Docker on another machine the person can reach with
@@ -86,55 +87,13 @@ CLI (see [Running the server by hand](#running-the-server-by-hand)).
    The choice is saved for next time.
 6. **Give players the client side** (below).
 
-## Adding and removing mods
+## Changing mods
 
-- **Finding a mod:** when someone wants a kind of mod rather than a named
-  one, run `minecraft-assistant server find-mod <server> "<what>"`. It
-  ranks Modrinth's matches by how many popular modpacks for the server's
-  version and loader include each. A **community pick** is in at least 20%
-  of them: say it's what many pack authors chose, not a judgment of quality.
-  When there's no pick, say the choice is a matter of taste and help weigh
-  the options. If the words miss (a "recipe viewer" is JEI, REI or EMI),
-  search for the names you know. The first search in a week counts the
-  modpacks, which takes a minute or two.
-- `minecraft-assistant server add-mod <server> <mod>` adds the newest release
-  for the server's exact Minecraft version and mod loader, with the mods it
-  needs. Use the Modrinth project slug (`sodium`, `create-fabric`). To add a
-  particular build, such as a beta the person asks for, use `--version <version>`;
-  say plainly that a beta can be less stable.
-- **Side:** the default is `both`, unless Modrinth says one side isn't
-  supported; a mod that another requires goes wherever that one goes, so a
-  library a players' mod needs reaches players. Modrinth's side data can be wrong. If the person knows a mod is
-  only for players' computers (a minimap, shaders) or only for the server,
-  pass `--side client` or `--side server`.
-- **Updating:** `minecraft-assistant server update-mod <server> <mod>` moves a
-  mod to its newest release for the server, keeping its side;
-  `--version <version>` picks an exact one, even an older one when the
-  newest misbehaves. `add-mod` reports when a newer release exists. Say
-  plainly: an update can change what's been built with the mod, a
-  world-generation mod's changes only reach chunks generated from now on, and
-  `server rollback` is the way back while the deploy's snapshot is kept.
-- **Mods not on Modrinth:** `minecraft-assistant server add-mod <server> <mod> --url <link>`
-  adds a mod from its direct download link, such as a GitHub release or a
-  CurseForge file's download link; `<mod>` is its name in the pack. If the
-  same file is on Modrinth, it's taken from there. Otherwise say plainly:
-  nothing adds what it requires (the output lists them; check they're in the
-  pack), nothing can update it, and **a test run** is the way to check it.
-  Prefer the Modrinth version of a mod whenever one exists.
-- A refusal that a dependency needs updating names `--update-dependencies`.
-  Ask first: updating a mod can change what's been built with it.
-- A refusal that two mods can't be used together comes from Modrinth: say so,
-  and help choose one.
-- `minecraft-assistant server remove-mod <server> <mod>` refuses while another
-  mod needs it. **Say plainly before removing:** once people have used a mod,
-  removing it deletes everything built with it, and the way back is restoring
-  the world snapshot, losing play since.
-- World-generation mods only change chunks generated from now on.
-- Nothing changes on the server until it's deployed. When only client-side
-  mods change, the deploy records them without a snapshot or restart, and
-  players online don't matter; `export-client` includes them after that. A
-  mod moved from `both` to `client` still changes the server, which drops
-  it.
+Finding, adding, updating and removing mods, and what each does to the world,
+is in the [mod management skill](../minecraft-mod-management/SKILL.md). Come
+back here to test the change and deploy it. When only players' mods changed,
+the deploy records them without a snapshot or restart, and players online
+don't matter; give players the new pack afterwards.
 
 ## Bringing in a server that already exists
 
@@ -160,7 +119,8 @@ only reads the folder.
   servers would use the same world, so stop the old one for good first, and
   never run both. The first deploy snapshots the world.
 - Mods only players use (Sodium, minimaps) aren't on a server, so they aren't
-  imported; offer to add them with `add-mod` afterwards.
+  imported; offer to add them afterwards
+  ([mod management skill](../minecraft-mod-management/SKILL.md)).
 
 ## Test runs
 

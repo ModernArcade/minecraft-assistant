@@ -1,7 +1,7 @@
 {
   "name": "minecraft-assistant",
   "version": "0.2.0",
-  "description": "Skills for managing Minecraft worlds with the minecraft-assistant CLI: inspect, snapshot, convert Bedrock to Java, trim, and copy structures safely.",
+  "description": "Skills for managing Minecraft worlds and servers with the minecraft-assistant CLI: run modded servers, find and change mods, give players a pack, convert Bedrock to Java, trim, and copy structures safely.",
   "author": {
     "name": "minecraft-assistant maintainers"
   },
