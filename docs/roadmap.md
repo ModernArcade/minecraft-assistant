@@ -216,6 +216,15 @@ the player's copy of the folder. Open: the folder's path differs for each
 player and system, every player needs the sync app, and a launch mid-sync
 could see half a pack.
 
+Also to look into: letting hosted instances update packwiz-installer itself.
+The bootstrap can check a web address for a newer installer
+(`--bootstrap-update-url`), which reads a small release-shaped JSON file. The
+hosted pack could carry that file, naming the exact version, so upgrading
+every player is one change, and each revision still records the version.
+Open: the bootstrap doesn't check the downloaded jar against a hash, so the
+pack's host could hand players any program. Instances without hosting stay
+pinned. Worth doing when a newer installer is needed.
+
 ### Early extensions
 
 | Capability | Notes |
