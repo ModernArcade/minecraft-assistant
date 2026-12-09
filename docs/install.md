@@ -18,7 +18,7 @@ Upgrade later with `uv tool upgrade minecraft-assistant`.
 
 ## Create your worlds repository
 
-Your worlds repository holds your world records, protected areas, and saved structures. It's any folder containing a `minecraft-worlds.yaml` marker file. Keeping it in git is recommended. You can also start from the [starter worlds repository](https://github.com/ModernArcade/minecraft-worlds-starter) with **Use this template**.
+Your worlds repository holds your world records, protected areas, and saved structures. It's any folder containing a `minecraft-worlds.yaml` marker file. Keeping it in git is recommended. **Keep it private** (a private repository, if you put it on GitHub or similar): it can hold where your worlds are, your servers' settings and addresses, and the names of the people who play. You can also start from the [starter worlds repository](https://github.com/ModernArcade/minecraft-worlds-starter) with **Use this template**.
 
 ```bash
 mkdir ~/minecraft-worlds && cd ~/minecraft-worlds
