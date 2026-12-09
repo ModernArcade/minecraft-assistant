@@ -608,6 +608,7 @@ to the tools people already use, such as `docker compose`.
 | Command | What it does |
 |---|---|
 | `server create <server> --world <world> [--new-world [--seed <seed>]] --minecraft <version> [--mod-loader fabric\|neoforge [--mod-loader-version <v>]] --memory <size>` | writes the blueprint, and an empty pack when there's a mod loader, pinning the newest mod loader build unless one is given; refuses if the server exists. `--new-world` also records the world's profile, pointing at an empty folder named after it in storage; the server makes a normal world there on its first start, with a random seed unless `--seed` is given (written as the `level-seed` setting). It refuses a world that already has a profile or a non-empty folder, and `--seed` without `--new-world` |
+| `server import <server> --from <folder> [--world <world>] [--memory <size>] [--dry-run]` | brings an existing server in (signed off 2026-12-09): reads a server folder on this computer, plain or `itzg/minecraft-server`, and writes the world profile, blueprint, pack and `config/`. It only reads the folder. Versions come from the server's log (`libraries/` only when it holds one version, since old loader versions stay there); each jar in `mods/` is matched to its exact Modrinth release by SHA-1, and added dependencies first so the server's own library releases are kept; jars Modrinth doesn't know are listed, never added. Settings that differ from Minecraft's defaults go in the blueprint, except the refused ones and `level-seed`; the port comes from `server-port`, and memory from `-Xmx` in `user_jvm_args.txt` or `--memory`. The world is recorded where it is, so it must be under the storage root; otherwise it says how to copy it in. Forge is refused. Nothing on the old server changes; deploying it is the cutover |
 | `server add-mod <server> <mod> [--version <version>] [--side <side>] [--update-dependencies]` | adds the newest release (by date) for the exact Minecraft version and mod loader, or the build `--version` names, betas included (signed off 2026-12-08; a mod already in the pack at another version is refused, pointing to `update-mod`), with its required dependencies; refuses a mod Modrinth lists as incompatible with one in the pack, either way round; a mod already present is left alone and reported, with any newer version; a dependency that needs updating refuses unless `--update-dependencies` |
 | `server update-mod <server> <mod> [--version <version>] [--update-dependencies]` | moves a mod in the pack to the newest release (by date) for the exact Minecraft version and mod loader, or to the release `--version` names, even an older one; keeps the mod's side; adds dependencies the new release needs, and refuses a dependency that would need updating unless `--update-dependencies`, a release incompatible with the pack, and a mod not in the pack. A mod already on that release is reported and left alone (signed off 2026-12-08) |
 | `server upgrade <server> --minecraft <version> [--mod-loader-version <version>] [--dry-run]` | sets the blueprint's Minecraft version and mod loader build (the newest for the version unless given), and moves every mod to its newest release for it, keeping each mod's side and adding new dependencies; a mod with no build for the version stops it, and nothing is written. Refuses a version that isn't newer. `--dry-run` works it out without writing (signed off 2026-12-08) |
@@ -655,6 +656,15 @@ Blueprints and `instance.yaml` are checked by `worlds check`.
   "mods": [
     { "key": "lithium", "name": "Lithium", "action": "change", "from": "mc1.21.1-0.15.4-fabric", "to": "mc1.21.4-0.15.3-fabric", "side": "both", "reason": "for 1.21.4" },
     { "key": "chunky", "name": "Chunky", "action": "keep", "from": "1.4.27", "to": "1.4.27", "side": "server", "reason": "already supports 1.21.4" } ] }
+
+// server import --json (signed off 2026-12-09)
+{ "server": "family-survival", "dry_run": true, "imported_from": "/Users/you/old-server",
+  "minecraft": "1.21.1", "mod_loader": { "type": "fabric", "version": "0.16.14" },
+  "world": { "id": "family-survival", "path": "/Users/you/storage/old-server/world" },
+  "mods": [ { "key": "lithium", "name": "Lithium", "action": "add", "from": null, "to": "mc1.21.1-0.15.4-fabric", "side": "both", "reason": "found in mods/" } ],
+  "unknown_jars": [ { "file": "custom-tweaks-1.0.jar", "mod_id": "customtweaks" } ],
+  "settings": { "difficulty": "hard", "view-distance": 12 },
+  "messages": [] }
 
 // server export-client --json (signed off 2026-12-09)
 { "server": "family-survival", "revision": "20261206T140801Z",

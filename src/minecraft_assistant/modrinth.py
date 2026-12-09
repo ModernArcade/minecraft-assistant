@@ -48,6 +48,21 @@ def get(path: str, params: dict[str, str] | None = None) -> Any:
         raise ModrinthUnavailable(f"could not reach Modrinth: {error}") from error
 
 
+def post(path: str, body: Any) -> Any:
+    """One Modrinth API request with a JSON body. Tests replace this function."""
+    request = urllib.request.Request(
+        f"{API}{path}", data=json.dumps(body).encode(), method="POST",
+        headers={"User-Agent": USER_AGENT, "Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return json.load(response)
+    except urllib.error.HTTPError as error:
+        raise ModrinthUnavailable(f"Modrinth answered {error.code} for {path}") from error
+    except OSError as error:
+        raise ModrinthUnavailable(f"could not reach Modrinth: {error}") from error
+
+
 class ProjectNotFound(Exception):
     pass
 
@@ -125,3 +140,19 @@ def releases(version_ids: list[str]) -> dict[str, Release]:
 def release_for(project: str, loader: str, minecraft_version: str) -> ProjectVersion:
     newest = newest_release(project, loader, minecraft_version)
     return ProjectVersion(project, newest.version_number, newest.version_id)
+
+
+def projects(ids: list[str]) -> dict[str, Project]:
+    """Several projects at once, by id."""
+    if not ids:
+        return {}
+    data = get("/projects", {"ids": json.dumps(sorted(set(ids)))})
+    return {p["id"]: Project(p["id"], p["slug"], p["title"], p["client_side"], p["server_side"]) for p in data}
+
+
+def releases_by_file(sha1s: list[str]) -> dict[str, Release]:
+    """The exact release each file is, by its SHA-1; files Modrinth doesn't know are left out."""
+    if not sha1s:
+        return {}
+    data = post("/version_files", {"hashes": sorted(set(sha1s)), "algorithm": "sha1"})
+    return {sha: _release(version) for sha, version in data.items()}

@@ -15,7 +15,8 @@ from minecraft_assistant import modrinth, tools
 from minecraft_assistant.cli.base import HelpGroup, current_settings, json_option, worlds_option
 from minecraft_assistant.cli.output import EXIT_CANNOT_RUN, EXIT_FAILED, EXIT_WAITING, Refusal, columns, emit_json, say
 from minecraft_assistant.cli.worlds import locate_or_refuse
-from minecraft_assistant.server import blueprint, client, deploy, mods, revisions, testrun
+from minecraft_assistant.server import blueprint, client, deploy, importing, mods, revisions, testrun
+from minecraft_assistant.messages import line as message_line
 from minecraft_assistant.server.localhost import DriverFailed
 from minecraft_assistant.server.create import InvalidServerRequest, ServerExists, create
 from minecraft_assistant.server.pack import Packwiz, PackwizFailed
@@ -30,6 +31,7 @@ USAGE
 
 COMMANDS
   create         Create a server's blueprint, and an empty pack for a modded server
+  import         Bring an existing server's folder in: its blueprint, pack and world
   add-mod        Add a mod and the mods it needs to a server's pack
   update-mod     Update a mod in a server's pack to a newer (or chosen) release
   remove-mod     Remove a mod from a server's pack
@@ -293,6 +295,85 @@ def create_command(
             + (f"with seed {seed}." if seed is not None else "with a random seed.")] if new_world else [])
         + ["Nothing is running yet; deploying it starts it."],
     )
+
+
+IMPORT_HELP = """
+Bring an existing server's folder in: its blueprint, pack and world
+
+USAGE
+  minecraft-assistant server import <server> --from <folder> [flags]
+
+FLAGS
+  --from <folder>   The folder the server runs in, holding server.properties
+  --world <world>   Use this world profile instead of recording the server's world
+  --memory <size>   Memory the server counts on, such as 4G, when the folder doesn't say
+  --dry-run         Show what would be imported, writing nothing
+  --worlds <path>   Use this worlds repository
+  --json            Print the result as JSON
+  -h, --help        Show help for this command
+
+EXAMPLES
+  $ minecraft-assistant server import family-survival --from ~/old-server --dry-run
+  $ minecraft-assistant server import family-survival --from ~/old-server --memory 4G
+  $ minecraft-assistant server import family-survival --from ~/old-server --world family-survival --json
+
+NOTES
+  The folder is only read. Versions come from the server's log; each jar in
+  mods/ is matched to its exact Modrinth release by its checksum, and jars
+  Modrinth doesn't know are listed, never added. Settings that differ from
+  Minecraft's defaults go in the blueprint, and config/ is copied beside it.
+  The world is recorded where it is, so it must be under the storage root.
+  Nothing on the server changes until it's deployed: stop the old server
+  first, since both would use the same world.
+
+EXIT CODES
+  0 imported   2 could not run
+"""
+
+
+@group.command("import", help_page=IMPORT_HELP)
+@click.argument("server_id", metavar="<server>")
+@click.option("--from", "source", required=True, type=click.Path(path_type=Path), metavar="<folder>")
+@click.option("--world", "world", metavar="<world>")
+@click.option("--memory", "memory", metavar="<size>")
+@click.option("--dry-run", "dry_run", is_flag=True)
+@worlds_option
+@json_option
+@click.pass_context
+def import_command(
+    ctx: click.Context, server_id: str, source: Path, world: str | None, memory: str | None, dry_run: bool,
+    worlds_path: str | None, as_json: bool,
+) -> None:
+    repo = locate_or_refuse(ctx, worlds_path).path
+    storage = records.storage_root(None, os.environ, current_settings().storage)
+    try:
+        with _outside_refusals():
+            done = importing.import_server(repo, server_id, source, storage, world, memory, dry_run)
+    except importing.CantImport as error:
+        raise Refusal(
+            error.title, error.details, condition=error.condition, lead_in=error.lead_in, commands=error.commands,
+            code=EXIT_CANNOT_RUN,
+        ) from error
+    if as_json:
+        emit_json(done.data())
+        return
+    loader = f"{done.mod_loader[0]} {done.mod_loader[1]}" if done.mod_loader else "none (vanilla)"
+    lines = columns([
+        ("from", str(done.imported_from)), ("minecraft", done.minecraft), ("mod loader", loader),
+        ("world", f"{done.world_id} ({done.world_path})"),
+        ("settings", ", ".join(f"{k}={v}" for k, v in done.settings.items()) or "all at Minecraft's defaults"),
+    ])
+    lines += [_mod_line(m) for m in done.mods]
+    lines += [f"not on Modrinth, not imported: {j['file']}" + (f" ({j['mod_id']})" if j["mod_id"] else "")
+              for j in done.unknown_jars]
+    lines += [message_line(m) for m in done.messages]
+    if dry_run:
+        say(f"Would import {done.server}", lines + ["Nothing was written."])
+    else:
+        say(f"Imported {done.server}", lines + [
+            "Nothing on the server changed. Stop the old server, then deploy with:",
+            f"  minecraft-assistant server deploy {done.server}",
+        ])
 
 
 @group.command("add-mod", help_page=ADD_MOD_HELP)

@@ -119,6 +119,30 @@ CLI (see [Running the server by hand](#running-the-server-by-hand)).
   mod moved from `both` to `client` still changes the server, which drops
   it.
 
+## Bringing in a server that already exists
+
+When someone already runs a server, import it rather than starting over:
+`minecraft-assistant server import <server> --from <folder> --dry-run` first,
+then without `--dry-run`. The folder is the one the server runs in (it holds
+`server.properties`); for a server elsewhere, copy that folder here first. It
+only reads the folder.
+
+- **Go through the dry run with the person:** the versions, each mod, the
+  settings, and especially **jars not on Modrinth**. Those aren't imported:
+  the server would lose them. Say which, and ask whether they can go, or
+  whether to wait until such mods can be added.
+- **Memory:** when the folder doesn't say, ask how much the server has now
+  and pass `--memory`.
+- **The world** is recorded where it is, so it must be under the storage
+  root. When it isn't, the refusal lists the commands to copy it in; a copy
+  means the old server's later play isn't in it, so copy it after stopping
+  the old server.
+- **Cutting over:** nothing changes until `server deploy`. The old and new
+  servers would use the same world, so stop the old one for good first, and
+  never run both. The first deploy snapshots the world.
+- Mods only players use (Sodium, minimaps) aren't on a server, so they aren't
+  imported; offer to add them with `add-mod` afterwards.
+
 ## Test runs
 
 `minecraft-assistant server test-run <server>` tries the changes on a disposable
