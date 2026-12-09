@@ -121,8 +121,9 @@ NOTES
   added, with every mod it requires. A mod already in the pack is left as it
   is, and the report says whether a newer one exists. A mod Modrinth lists
   as incompatible with one in the pack is refused. Sides default to both
-  unless Modrinth says a side can't run it. The pack changes; the server
-  doesn't until it's deployed.
+  unless Modrinth says a side can't run it, and a mod that another requires
+  goes wherever that one goes. The pack changes; the server doesn't until
+  it's deployed.
 
   With --url, <mod> is its name in the pack. The file is checked to be a
   mod for this server's loader and pinned by its hash. If the same file is

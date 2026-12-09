@@ -103,7 +103,8 @@ CLI (see [Running the server by hand](#running-the-server-by-hand)).
   particular build, such as a beta the person asks for, use `--version <version>`;
   say plainly that a beta can be less stable.
 - **Side:** the default is `both`, unless Modrinth says one side isn't
-  supported. Modrinth's side data can be wrong. If the person knows a mod is
+  supported; a mod that another requires goes wherever that one goes, so a
+  library a players' mod needs reaches players. Modrinth's side data can be wrong. If the person knows a mod is
   only for players' computers (a minimap, shaders) or only for the server,
   pass `--side client` or `--side server`.
 - **Updating:** `minecraft-assistant server update-mod <server> <mod>` moves a

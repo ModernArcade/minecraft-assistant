@@ -99,6 +99,21 @@ class _Planned:
     side: str
     reason: str
     replaces: InstalledMod | None = None
+    requires: list[str] = field(default_factory=list)  # project ids of the mods it requires
+
+
+def settle_sides(sides: dict[str, str], requires: dict[str, list[str]]) -> dict[str, str]:
+    """A required mod goes wherever a mod that requires it goes, whatever Modrinth says about it:
+    a library or worldgen mod marked server-only is still needed by a client mod that requires it."""
+    changed = True
+    while changed:
+        changed = False
+        for owner, needed in requires.items():
+            for dep in needed:
+                if owner in sides and dep in sides and sides[dep] not in (sides[owner], "both"):
+                    sides[dep] = "both"
+                    changed = True
+    return sides
 
 
 def default_side(provider_project: modrinth.Project) -> str:
@@ -166,6 +181,7 @@ class _Planner:
             if dep_provider_project_id is None and dep_version:
                 dep_provider_project_id = modrinth.releases([dep_version])[dep_version].project_id
             if dep_provider_project_id:
+                self.plan[provider_project.id].requires.append(dep_provider_project_id)
                 self.visit(modrinth.project(dep_provider_project_id), f"required by {provider_project.slug}", None, dep_version)
 
 
@@ -183,7 +199,10 @@ def _apply(plan: dict[str, _Planned], packwiz: Packwiz) -> list[_Planned]:
 
 
 def _planned_entries(plan: dict[str, _Planned]) -> list[Entry]:
-    """An add for each new mod, a change for each replaced one, in plan order."""
+    """An add for each new mod, a change for each replaced one, in plan order. Sides are settled first."""
+    settled = settle_sides({k: p.side for k, p in plan.items()}, {k: p.requires for k, p in plan.items()})
+    for key, side in settled.items():
+        plan[key].side = side
     old = modrinth.releases([p.replaces.version_id for p in plan.values() if p.replaces and p.replaces.version_id])
     found = []
     for planned in plan.values():

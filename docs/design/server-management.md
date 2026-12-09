@@ -1293,8 +1293,10 @@ person chooses, the world from its snapshot, then checks again
 1. Clarify intent, then the situation check.
 2. Plan: check a build exists for the exact Minecraft version and mod loader;
    the mod and its required dependencies, read from the jars themselves; each
-   one's side (default `both`: libraries tagged server-only can still crash
-   clients); conflicts across the whole pack; exact, pinned versions. Sources,
+   one's side (default `both`, unless Modrinth says a side can't run it; a
+   required mod then goes wherever each mod that requires it goes, since a
+   library or worldgen mod tagged server-only still crashes a client mod that
+   needs it); conflicts across the whole pack; exact, pinned versions. Sources,
    in order: Modrinth, the mod's own releases, then CurseForge where the mod
    allows distribution.
 3. Change the blueprint; make the new server package and client pack, not yet

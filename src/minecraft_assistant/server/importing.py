@@ -25,7 +25,7 @@ from minecraft_assistant.messages import message
 from minecraft_assistant.server import jarscan
 from minecraft_assistant.server.blueprint import BLUEPRINT, MEMORY_PATTERN, REFUSED_SETTINGS, SERVERS, Setting
 from minecraft_assistant.server.create import create
-from minecraft_assistant.server.mods import Entry, default_side, mod_entry
+from minecraft_assistant.server.mods import Entry, default_side, mod_entry, settle_sides
 from minecraft_assistant.server.pack import Packwiz, installed, set_side
 from minecraft_assistant.server.package import property_defaults
 from minecraft_assistant.world import java
@@ -189,6 +189,7 @@ def _plan_mods(jars: list[Path], loader: tuple[str, str], minecraft: str) -> tup
     projects = modrinth.projects(list(present))
     planned: list[_Mod] = []
     seen: set[str] = set()
+    requires: dict[str, list[str]] = {}
 
     def visit(project_id: str, release: modrinth.Release, reason: str) -> None:
         if project_id in seen:
@@ -201,6 +202,7 @@ def _plan_mods(jars: list[Path], loader: tuple[str, str], minecraft: str) -> tup
                 dep_project = modrinth.releases([dep_version])[dep_version].project_id
             if dep_project is None:
                 continue
+            requires.setdefault(project_id, []).append(dep_project)
             if dep_project in present:
                 visit(dep_project, present[dep_project], FOUND)
                 continue
@@ -215,6 +217,9 @@ def _plan_mods(jars: list[Path], loader: tuple[str, str], minecraft: str) -> tup
 
     for project_id, release in present.items():
         visit(project_id, release, FOUND)
+    sides = settle_sides({m.project.id: m.side for m in planned}, requires)
+    for mod in planned:
+        mod.side = sides[mod.project.id]
     return planned, unknown, messages
 
 
