@@ -1,7 +1,7 @@
 # Minecraft Assistant — Roadmap
 
 **Status:** Active. This is the only roadmap and backlog for the project.
-**Last updated:** 2026-11-30
+**Last updated:** 2026-12-09
 
 This document says **what gets built, in what order, and when it counts as done**.
 It does not repeat the design:
@@ -162,17 +162,17 @@ Each server is defined once in the worlds repository, as a server blueprint, and
 | S2 | One mod list | The mod list is a packwiz pack beside the blueprint; the server's list and the client files are generated from it ([ADR-0008](decisions/ADR-0008-server-mods-from-packwiz.md), draft). Side-policy enforcement. Jar-metadata dependency and conflict scan. |
 | S3 | Client artifacts | The client pack from the same blueprint: a Prism instance that keeps itself up to date (from a hosted pack, or carrying the pack when there's no hosting), and a `.mrpack` for other launchers, both listing the server. |
 | S4 | Locks | Recorded in each revision: Minecraft, mod loader, image digest, and each mod's version and checksum. The test run checks the mods that loaded. |
-| S5 | Skills, knowledge, and catalog | `minecraft-research`, `minecraft-mod-management` (absorbs modpack management), `minecraft-catalog-management`. Catalog seed. Modrinth search. |
+| S5 | Skills, knowledge, and mod finding | `minecraft-mod-management` (absorbs modpack management) and Modrinth search ranked by community picks: built. Left: `minecraft-research`. A curated catalog is replaced by evidence ([ADR-0027](decisions/ADR-0027-community-picks-from-evidence.md), draft). |
 | S6 | Migration | A guide and tooling for moving a hand-maintained setup into a worlds repository. |
 | S7 | Change it safely | Add or remove a mod: drift check, a world snapshot first, a test run (loads, the right mods, nothing lost, a brand-new chunk, a scan of the mod jars), rollback. |
 | S8 | Upgrade Minecraft | A version plan (every mod has a build for the target, or the plan stops), packwiz's migration, and a new image only when Java must change. |
 | S9 | Any setup | External drivers: the documented protocol with its test suite, `driver list`, `check` and `test`, and the manual driver as a choice. |
-| S10 | Retire, move, and more | Pause, archive or delete a server; move it to another host; CurseForge; servers from a published modpack. |
+| S10 | Retire, move, and more | Pause, archive or delete a server; move it to another host; CurseForge (`AUTO_CURSEFORGE`, with an API key supplied externally); servers from a published modpack. |
 
 Build order, each step usable end to end:
 
 1. S0, the prototype.
-2. A server on this computer that players can join: S1, S2, S3 and S4 together. **Built** (2026-12-07): `server create`, `add-mod`, `remove-mod`, `plan`, `deploy` (localhost driver), `history` and `export-client` (`.mrpack` and `servers.dat`), and the `minecraft-server-management` skill. Verified live: a real modded server deployed, redeployed while running, and exported. `server create --new-world [--seed]` starts a server on a brand-new world. The Prism instance (2026-12-09): `export-client` makes it, hosted with `--pack-url` or carrying the pack, with packwiz-installer pinned; verified live by running the real packwiz-installer on an exported instance, and in Prism itself: imported, launched, and joined a server deployed on this computer.
+2. A server on this computer that players can join: S1, S2, S3 and S4 together. **Built** (2026-12-07): `server create`, `add-mod`, `remove-mod`, `plan`, `deploy` (localhost driver), `history` and `export-client` (then a `.mrpack` and `servers.dat`; now the Prism instance below), and the `minecraft-server-management` skill. Verified live: a real modded server deployed, redeployed while running, and exported. `server create --new-world [--seed]` starts a server on a brand-new world. The Prism instance (2026-12-09): `export-client` makes it, hosted with `--pack-url` or carrying the pack, with packwiz-installer pinned; verified live by running the real packwiz-installer on an exported instance, and in Prism itself: imported, launched, and joined a server deployed on this computer.
 3. S7, change it safely. **Built** (2026-12-08): `server rollback`, `server update-mod`, and `server test-run` with the jar scan, all verified live on a running modded server: a rollback with its world restored, a mod moved to an older release and back, and a test run whose result the next deploy recorded. Not yet: test runs on the host itself (the `host` test run location).
 4. S8, upgrade Minecraft. **Built** (2026-12-08): `server upgrade` (with `--dry-run`), a deploy block on any Minecraft version older than the world's, and rollback across an upgrade, verified live: 1.21.1 to 1.21.4 tested, deployed, and rolled back with the world restored.
 5. S9, any setup. **Built** (2026-12-08): external-driver protocol version 1, one driver interface for localhost and external drivers, `driver list`, `driver check` and `driver test`, the manual driver, with steps that wait for the person and `--resume`, and the Docker-over-SSH reference driver. Verified live on a dedicated test server: the reference driver over real SSH passes `driver test`, and a separately written external driver deployed, redeployed and rolled back a modded server with its world restored, with no change to the protocol. Not yet: `driver test` against an existing test server, for drivers that can't create a throwaway one.
@@ -231,17 +231,16 @@ pinned. Worth doing when a newer installer is needed.
 
 | Capability | Notes |
 |---|---|
-| CurseForge modpacks | `AUTO_CURSEFORGE` server definitions. API key supplied externally. |
 | Bedrock servers | `itzg/minecraft-bedrock-server` definitions. |
-| Activity-based trimming | `InhabitedTime` and content-based keep rules, alongside the protected regions. |
+| Activity-based trimming | **Done** (M4): trimming keeps the chunks players spent time in (`InhabitedTime`, `trim.min_inhabited_minutes`, `world inspect --play-time`), alongside protected regions. Content-based keep rules are in Later extensions (trim rules based on blocks). |
 | Before/after counts for conversions | **Entities done** (2026-12-01): `world inspect` counts a Bedrock world's chunks and entities; `world convert` and `world entities compare` match mobs one by one and list the named and tamed ones lost ([architecture: Entity comparison](design/system-architecture.md#entity-comparison)). Block-entity counts remain, if a lost chest or sign ever needs catching. |
 | Whole-world item check after conversion | **Done** (2026-12-01): the `items-known` check in `world convert`, `world items check` for any Java world, and `world items fix` for the obvious replacements ([architecture: Item checks](design/system-architecture.md#item-checks)). |
 | Starter worlds repository | `ModernArcade/minecraft-worlds-starter`, a GitHub template people start their own worlds repository from, with example packs, structures, and recommended worlds ([ADR-0021](decisions/ADR-0021-starter-worlds-repository.md)). Created on 2026-12-01 as a placeholder; content is added as each kind is supported: structures after M5, packs after S2. |
 | Backup prerequisites | Require a verified recovery point from the consumer's backup tooling before destructive operations. |
 | Troubleshooting | Log and crash-report analysis skill and commands. |
 | No-player server checks | **Done** (2026-12-01): `world simulate` runs a copy with chunks kept loaded and nobody playing, at the world's own version: it saves mobs stranded in chunks Bedrock hasn't built, and shows what the game removes on its own. `max_forced_chunks` (default 256) caps it ([architecture: World simulation](design/system-architecture.md#world-simulation)). |
-| Upgrade planning | Minecraft, loader, and mod upgrades, with a dependency re-scan and a startup test. Every upgrade takes a verified snapshot of the world and records the server's previous lock first, so it can be rolled back. |
-| Restore and roll back | Restore a world from a verified snapshot, and roll a server back to its previous lock, in one step each. Undoing a change today means unpacking a snapshot by hand. |
+| Upgrade planning | **Done** (S8): `server upgrade`, with a version plan, a test run, a snapshot first, and rollback across an upgrade. |
+| Restore and roll back | **Servers done** (S7): `server rollback`, with or without the world. Left: restoring a world that isn't a server's from a verified snapshot in one step (`world restore`); today that means unpacking the snapshot by hand. |
 | Profiles | Shared defaults across server definitions, once duplication is demonstrated. |
 
 ### Later extensions
@@ -254,14 +253,10 @@ pinned. Worth doing when a newer installer is needed.
 - Structure copying across editions, and Bedrock-native trimming. See [evals/structure-migration.md](evals/structure-migration.md) and [evals/world-trimming-tools.md](evals/world-trimming-tools.md).
 - Offline world editing with Amulet (licensing to verify).
 - Paper and plugin support.
-- Collections and expanded catalog recommendations.
-- Drift detection against running servers.
 - Separate deployment releases from instances.
 - External pack directories, in addition to the single worlds repository.
 - Other people's worlds repositories, read-only: use a friend's structures or worlds, from a path or a git URL, while your own repository stays the primary and the only one written to. Needs a way to name what comes from where, like the pack-source prefixes, and a decision replacing [ADR-0002](decisions/ADR-0002-two-repositories.md), which allows one repository at a time.
 - Optional MCP interface.
-- Generated catalog index.
-- Evaluating `PACKWIZ_URL` as a replacement for the generated server mod list ([Open Decisions and Investigations](#open-decisions-and-investigations)).
 
 ### Advanced future
 
@@ -315,15 +310,9 @@ Write an additional component design only when implementation needs more detail 
 
 | Item | Needed by | Current direction |
 |---|---|---|
-| Worlds-repository layout, including `worlds/<id>/world.yaml` | M0 | Draft: [ADR-0009](decisions/ADR-0009-worlds-repository-layout.md); confirm before implementation |
-| CLI exit codes and output streams | M0 | Draft: [ADR-0010](decisions/ADR-0010-exit-codes.md), [ADR-0011](decisions/ADR-0011-messages-on-stderr.md) |
-| Chunker and MCA Selector headless use in a container | M3, M4 | Verify CLI flags against current releases. MCA Selector is a JavaFX application. |
-| WorldEdit build resolution per Minecraft version | M5 | Resolve from Modrinth by game version and loader |
-| Server mod list source | S2 | Draft: [ADR-0008](decisions/ADR-0008-server-mods-from-packwiz.md); `PACKWIZ_URL` evaluated later |
 | itzg datapack detection for generated Modrinth datapack projects | S2 | Verify against a disposable server |
-| Pinning the packwiz binary version | S2 | Pin; detect a missing binary and print install guidance |
 | Server management names (blueprint, client pack) | S1 | Working names; see the [glossary](glossary.md) |
-| The exact shapes: blueprint (with `pack`), `instance.yaml`, revisions, history events, driver step JSON | S1 | Sign off before implementation ([ADR-0016](decisions/ADR-0016-owner-signs-off-data-structures.md)) |
+| Promoting the server decisions in use | — | [ADR-0008](decisions/ADR-0008-server-mods-from-packwiz.md) (the server's mod list is generated from the pack; `PACKWIZ_URL` isn't used for servers), [ADR-0026](decisions/ADR-0026-packwiz-built-from-pinned-source.md), and the server management records from ADR-0022 on are drafts in use, for the owner to review |
 
 Decided items are recorded in [decisions/](decisions/README.md); this table holds only what is still open.
 
@@ -333,7 +322,7 @@ Decided items are recorded in [decisions/](decisions/README.md); this table hold
 |---|---|
 | Chunker discards every mob (villagers, pets, named mobs) | The skill warns before converting and helps the user note mobs to recreate. Evidence compares entity counts before and after. A documented manual je2be procedure exists for worlds whose mobs matter. |
 | Opening a world in a newer Minecraft version upgrades it irreversibly | Disposable servers and the workbench run the world's own version. They refuse newer versions. Only copies are opened. |
-| Activity data is unreliable after conversion | The MVP uses coordinate-based protection only |
+| Activity data is unreliable after conversion | Protected regions are coordinate-based; play-time keep rules apply only to worlds that recorded it, and `world inspect --play-time` shows what's there |
 | Wrong chunk math deletes protected areas | Independent post-deletion check of every protected chunk. Unit tests for negative coordinates and region boundaries. |
 | Tool CLIs change between releases | Pinned versions in containers. Versions recorded in evidence. |
 | A startup test is mistaken for gameplay validation | Evidence reports list untested behavior explicitly. Manual in-game checks are recorded separately. |
