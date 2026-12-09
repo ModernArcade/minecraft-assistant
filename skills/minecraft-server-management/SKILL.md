@@ -265,9 +265,11 @@ blueprint, pack and config. Find the revision with
 **When the last change was itself a rollback,** "go back to before" means
 undoing that rollback: rolling back again to the revision it replaced. Say so
 before doing it, and check it would really help: a rollback that took a mod
-out usually isn't what made things worse. `server history` doesn't yet say
-what each revision changed; compare the revisions' `contents/` folders to
-see. Recommend `--world keep`, so nothing played since is lost.
+out usually isn't what made things worse. A rollback's description says what
+it changed ("Roll back to …: removed chunky 1.4.27; world restored"), and
+`minecraft-assistant server history <server> --json` gives every revision's
+`changes` as data, even when a person wrote the description. Recommend
+`--world keep`, so nothing played since is lost.
 
 `minecraft-assistant server history <server>` lists every deploy and how it
 ended.

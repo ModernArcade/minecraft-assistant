@@ -163,6 +163,23 @@ def _properties(text: str | None) -> dict[str, str]:
     return dict(line.split("=", 1) for line in (text or "").splitlines() if "=" in line)
 
 
+def describe_changes(found: list[dict[str, Any]], limit: int = 4) -> str:
+    """Changes in a few words for people: "removed chunky 1.4.27; view-distance 10 → 12"."""
+    names = {"minecraft": "Minecraft", "mod_loader": "mod loader"}
+    parts = []
+    for c in found[:limit]:
+        subject = c.get("key") or names.get(c["kind"], c["kind"])
+        if c["action"] == "change":
+            verb = "updated " if c["kind"] == "mod" else ""
+            parts.append(f"{verb}{subject} {c['from']} → {c['to']}")
+        else:
+            value = c.get("version", c.get("to" if c["action"] == "add" else "from"))
+            verb = "added" if c["action"] == "add" else "removed"
+            parts.append(f"{verb} {subject}" + (f" {value}" if value not in (None, "") else ""))
+    more = f" and {len(found) - limit} more" if len(found) > limit else ""
+    return "; ".join(parts) + more
+
+
 def changes(old: Blueprint | None, old_folder: Path | None, new: Blueprint, new_folder: Path) -> list[dict[str, Any]]:
     found: list[dict[str, Any]] = []
 
@@ -492,7 +509,7 @@ def _client_only(
     steps: list[dict[str, str]] = []
     evidence: Record = Record.with_checks()
     revisions.append(ctx.folder, "deploying", rid, description=description,
-                     **({"contents_from": contents_from} if contents_from else {}))
+                     **({"contents_from": contents_from} if contents_from else {}), changes=planned_data["changes"])
     try:
         revisions.write_revision(ctx.folder, ctx.blueprint, rid, revisions.Revision(
             ctx.blueprint.id, description, package_version("minecraft-assistant"), driver.name, lock,
@@ -598,7 +615,7 @@ def _by_hand(ctx: Context, state: dict[str, Any], step: str, log_wanted: bool = 
 def deploy(
     ctx: Context, description: str, players_ok: bool = False, overwrite_hand_edits: bool = False,
     timeout: float = 600, sleep: Callable[[float], None] = time.sleep,
-    contents_from: str | None = None, world_from: dict[str, str] | None = None,
+    contents_from: str | None = None, world_from: dict[str, str] | None = None, world_revision: str | None = None,
     resume: bool = False, log_file: Path | None = None,
 ) -> Deployed:
     """Deploy the blueprint. A rollback passes the revision it copies, and the snapshot to put the world back from.
@@ -664,7 +681,8 @@ def deploy(
     if now["players_online"] and not players_ok:
         raise PlayersOnline(now)
     revisions.append(ctx.folder, "deploying", rid, description=description,
-                     **({"contents_from": contents_from} if contents_from else {}))
+                     **({"contents_from": contents_from} if contents_from else {}), changes=data["changes"],
+                     **({"world_from": world_revision} if world_from and world_revision else {}))
     state = {
         "rid": rid, "previous": previous, "description": description, "contents_from": contents_from,
         "world_from": world_from, "text": text, "lock": {"image": image, "image_digest": digest},
@@ -993,5 +1011,9 @@ def rollback(
         if (target_folder / name).is_dir():
             shutil.copytree(target_folder / name, ctx.folder / name)
     restored = replace(ctx, blueprint=target)
-    text = description or f"Roll back to {to}" + (", with the world as it was then" if world_from else "")
-    return deploy(restored, text, players_ok, timeout=timeout, sleep=sleep, contents_from=to, world_from=world_from)
+    if description is None:
+        what = [describe_changes(plan(restored, redeploy=True, world_replaced=world_from is not None).data["changes"])]
+        what += ["world restored"] if world_from else []
+        description = f"Roll back to {to}: " + "; ".join(w for w in what if w) if any(what) else f"Roll back to {to}"
+    return deploy(restored, description, players_ok, timeout=timeout, sleep=sleep, contents_from=to,
+                  world_from=world_from, world_revision=since[0] if world_from else None)

@@ -550,7 +550,11 @@ def test_rollback_keeping_the_world(setup: Path, tmp_path: Path) -> None:
     revision = revisions.read_revision(folder, done.report["revision"])
     assert revision["contents_from"] == first and "world_from" not in revision
     deploying = [e for e in revisions.read(folder).events if e["event"] == "deploying"][-1]
-    assert deploying == {**deploying, "contents_from": first, "description": f"Roll back to {first}"}
+    assert deploying == {
+        **deploying, "contents_from": first, "description": f"Roll back to {first}: removed view-distance 12",
+        "changes": [{"kind": "setting", "action": "remove", "key": "view-distance", "from": 12}],
+    }
+    assert "world_from" not in deploying, "the world was kept"
     assert deploy.plan(context(setup)).data["blocked"][0].startswith("nothing to deploy")
 
 
@@ -573,6 +577,31 @@ def test_rollback_restoring_the_world(setup: Path, tmp_path: Path) -> None:
     folder = setup / "servers" / "family-survival"
     assert revisions.read_revision(folder, done.report["revision"])["world_from"] == done.report["world_from"]
     assert ("step", "restore_world") in events(setup)
+    deploying = [e for e in revisions.read(folder).events if e["event"] == "deploying"][-1]
+    assert (deploying["description"], deploying["world_from"]) == (
+        f"Roll back to {first}: removed view-distance 12; world restored", second,
+    ), "the revision whose snapshot the world came from"
+    assert list(deploying) == ["at", "event", "revision", "description", "contents_from", "changes", "world_from"]
+
+
+def test_every_deploy_records_its_changes(setup: Path, tmp_path: Path) -> None:
+    first, second = two_deploys(setup, tmp_path)
+    found = {e["revision"]: e for e in revisions.read(setup / "servers" / "family-survival").events if e["event"] == "deploying"}
+    assert found[second]["changes"] == [{"kind": "setting", "action": "add", "key": "view-distance", "to": 12}]
+    assert {c["kind"] for c in found[first]["changes"]} >= {"minecraft"}, "a first deploy: everything is new"
+
+
+@pytest.mark.parametrize(("changes", "words"), [
+    ([{"kind": "mod", "action": "remove", "key": "chunky", "version": "1.4.27"}], "removed chunky 1.4.27"),
+    ([{"kind": "mod", "action": "add", "key": "lithium", "version": "0.15.4"}], "added lithium 0.15.4"),
+    ([{"kind": "mod", "action": "change", "key": "sodium", "from": "0.6.1", "to": "0.6.3"}], "updated sodium 0.6.1 → 0.6.3"),
+    ([{"kind": "setting", "action": "change", "key": "view-distance", "from": 10, "to": 12}], "view-distance 10 → 12"),
+    ([{"kind": "minecraft", "action": "change", "from": "1.21.1", "to": "1.21.4"}], "Minecraft 1.21.1 → 1.21.4"),
+    ([{"kind": "setting", "action": "add", "key": f"s{i}", "to": i} for i in range(6)],
+     "added s0 0; added s1 1; added s2 2; added s3 3 and 2 more"),
+])
+def test_changes_in_words(changes: list[dict[str, Any]], words: str) -> None:
+    assert deploy.describe_changes(changes) == words
 
 
 def test_rollback_after_a_failed_deploy(setup: Path, tmp_path: Path) -> None:

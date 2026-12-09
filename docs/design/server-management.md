@@ -533,7 +533,7 @@ Minecraft version and mod loader in the blueprint, both frozen in
 these contents is linked by `test_run`; its record stays in `test-runs/`.
 
 ```json
-{"at":"2026-12-06T14:08:01Z","event":"deploying","revision":"20261206T140801Z","description":"Add Create 6.0.4"}
+{"at":"2026-12-06T14:08:01Z","event":"deploying","revision":"20261206T140801Z","description":"Add Create 6.0.4","changes":[{"kind":"mod","action":"add","key":"create","version":"6.0.4","side":"both"}]}
 {"at":"2026-12-06T14:08:01Z","event":"step","revision":"20261206T140801Z","step":"snapshot"}
 {"at":"2026-12-06T14:08:30Z","event":"step","revision":"20261206T140801Z","step":"stop"}
 {"at":"2026-12-06T14:08:41Z","event":"step","revision":"20261206T140801Z","step":"deploy_package"}
@@ -552,6 +552,8 @@ History events, layout signed off 2026-12-07:
 | `revision` | every event | the revision it's about |
 | `description` | `deploying` | the revision's description, so the history reads on its own |
 | `contents_from` | `deploying` | as in `revision.yaml`; only when the revision copies another's contents |
+| `changes` | `deploying` | what this revision changed from the one before, as data: the same entries `plan` lists (signed off 2026-12-09); empty when nothing changed. Kept with the history, which is never pruned, unlike revisions |
+| `world_from` | `deploying` | the revision whose snapshot a rollback put the world back from; only when it did |
 | `test_run`, `result` | `test_run` | the test run's id and `passed` or `failed`; the event's `revision` is the deployed revision the tested changes sit on (`null` before the first deploy) (signed off 2026-12-08) |
 | `step` | `step`, `waiting`, `failed` | the step about to start, or the one that failed: `snapshot`, `stop`, `restore_world` (a rollback putting the world back), `deploy_package`, `start`, `check` |
 | `kind` | `failed` | the driver's outcome kind, or `players_online` when people joined while the snapshot was taken, so the deploy stopped before stopping the server |
