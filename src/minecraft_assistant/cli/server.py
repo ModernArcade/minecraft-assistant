@@ -666,7 +666,7 @@ EXIT CODES
 """
 
 EXPORT_CLIENT_HELP = """
-Make the players' side: a .mrpack and a server list
+Make the players' side: a Prism instance and a client pack
 
 USAGE
   minecraft-assistant server export-client <server> --output <dir> --address <host:port> [flags]
@@ -674,27 +674,35 @@ USAGE
 FLAGS
   --output <dir>          The folder to write into; made if missing
   --address <host:port>   The address players join, such as example.com or example.com:25566
+  --pack-url <url>        Where you'll host the pack; the instance updates from it before each launch
   --worlds <path>         Use this worlds repository
   --json                  Print the result as JSON
   -h, --help              Show help for this command
 
 EXAMPLES
   $ minecraft-assistant server export-client family-survival --output ~/Desktop/family-survival --address example.com
+  $ minecraft-assistant server export-client family-survival --output out --address example.com --pack-url https://example.com/family-survival/
   $ minecraft-assistant server export-client family-survival --output out --address example.com:25566 --json
 
 NOTES
   Always made from the deployed revision, never the pack being edited, so
-  players never get mods the server doesn't have. Players import the
-  .mrpack into a launcher such as Prism, Modrinth App or ATLauncher; mods
-  only the server needs are skipped. servers.dat is Minecraft's server
-  list: put it in the game folder to list this server. Files already in
-  the folder are never overwritten.
+  players never get mods the server doesn't have. Players drag the Prism
+  instance (.zip) into Prism Launcher once; before each launch it gets the
+  mods, lists this server, and skips the multiplayer warning without
+  changing settings the player has made.
+
+  With --pack-url, upload the hosted pack folder's contents to that address
+  and players' instances update themselves. Without it, the instance carries
+  the pack, and a new revision means a new instance. The .mrpack is for
+  other launchers, such as Modrinth App. Files already in the folder are
+  never overwritten.
 
 EXIT CODES
   0 written   2 could not run
 """
 
 ADDRESS = re.compile(r"[^\s:]+(:([1-9][0-9]{0,4}))?")
+PACK_URL = re.compile(r"https?://[^\s/]+(/\S*)?", re.IGNORECASE)
 
 
 def _outcome(events: list[dict[str, Any]], current: str | None, deployed: set[str]) -> str:
@@ -983,21 +991,31 @@ def history_command(ctx: click.Context, server_id: str, worlds_path: str | None,
 @click.argument("server_id", metavar="<server>")
 @click.option("--output", "output", required=True, type=click.Path(file_okay=False, path_type=Path), metavar="<dir>")
 @click.option("--address", "address", required=True, metavar="<host:port>")
+@click.option("--pack-url", "pack_url", metavar="<url>")
 @worlds_option
 @json_option
 @click.pass_context
 def export_client_command(
-    ctx: click.Context, server_id: str, output: Path, address: str, worlds_path: str | None, as_json: bool,
+    ctx: click.Context, server_id: str, output: Path, address: str, pack_url: str | None, worlds_path: str | None,
+    as_json: bool,
 ) -> None:
     if ADDRESS.fullmatch(address) is None or int(address.partition(":")[2] or 25565) > 65535:
         raise Refusal(
             "That isn't an address players can join", [address],
             condition="Give a host, or host:port, such as example.com:25565.", code=EXIT_CANNOT_RUN,
         )
+    if pack_url is not None and PACK_URL.fullmatch(pack_url) is None:
+        raise Refusal(
+            "That isn't a web address players' launchers can fetch from", [pack_url],
+            condition="Give an http or https address, such as https://example.com/family-survival/.",
+            code=EXIT_CANNOT_RUN,
+        )
     folder, _ = _server(ctx, worlds_path, server_id)
     try:
         with _outside_refusals():
-            made = client.export(folder, output.expanduser().resolve(), address)
+            made = client.export(folder, output.expanduser().resolve(), address, pack_url)
+    except (tools.ToolDownloadFailed, tools.ToolChecksumMismatch) as error:
+        raise Refusal("packwiz-installer could not be prepared", [str(error)], code=EXIT_CANNOT_RUN) from error
     except client.NeverDeployed as error:
         raise Refusal(
             "The server hasn't been deployed", [f"{server_id} has no deployed revision to export"],
@@ -1014,18 +1032,26 @@ def export_client_command(
             "That file already exists", [str(error.path)],
             condition="Files are never overwritten. Choose another --output folder.", code=EXIT_CANNOT_RUN,
         ) from error
+    hosted = str(made.hosted_pack) if made.hosted_pack else None
     if as_json:
         emit_json({
             "server": server_id, "revision": made.revision,
-            "written": {"mrpack": str(made.mrpack), "servers_dat": str(made.servers_dat)},
-            "address": address,
+            "written": {"prism_instance": str(made.prism_instance), "mrpack": str(made.mrpack), "hosted_pack": hosted},
+            "address": address, "pack_url": pack_url,
             "mods": {"client": made.client_mods, "skipped_server_only": made.skipped_server_only},
         })
         return
-    say("Client pack exported", columns([
-        ("revision", made.revision),
-        ("mrpack", str(made.mrpack)),
-        ("server list", str(made.servers_dat)),
+    rows = [("revision", made.revision), ("Prism instance", str(made.prism_instance)), ("mrpack", str(made.mrpack))]
+    if hosted:
+        rows.append(("hosted pack", hosted))
+    rows += [
         ("address", address),
         ("mods", f"{made.client_mods} for players; {made.skipped_server_only} only the server needs, skipped"),
-    ]) + ["Players import the .mrpack into their launcher; servers.dat goes in the game folder."])
+    ]
+    lines = ["Players drag the Prism instance into Prism Launcher once; it gets the mods before each launch."]
+    if hosted:
+        lines.append(f"Upload the hosted pack's contents to {pack_url}; instances update from there.")
+    else:
+        lines.append("Without hosting, a new revision means a new instance.")
+    lines.append("The .mrpack is for other launchers.")
+    say("Client pack exported", columns(rows) + lines)

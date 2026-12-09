@@ -160,19 +160,19 @@ Each server is defined once in the worlds repository, as a server blueprint, and
 | S0 | Prototype | Settles how the server gets its mods from the pack: a generated mod list, or the server image installing the pack itself. |
 | S1 | Blueprint → Compose, with revisions | A server blueprint makes the server package (`compose.yaml` and config); each deploy freezes a revision and appends to the history. The localhost driver, handing any step it can't do to the person. |
 | S2 | One mod list | The mod list is a packwiz pack beside the blueprint; the server's list and the client files are generated from it ([ADR-0008](decisions/ADR-0008-server-mods-from-packwiz.md), draft). Side-policy enforcement. Jar-metadata dependency and conflict scan. |
-| S3 | Client artifacts | `servers.dat` and the client pack from the same blueprint: `.mrpack` by default, and the Prism instance archive. |
+| S3 | Client artifacts | The client pack from the same blueprint: a Prism instance that keeps itself up to date (from a hosted pack, or carrying the pack when there's no hosting), and a `.mrpack` for other launchers, both listing the server. |
 | S4 | Locks | Recorded in each revision: Minecraft, mod loader, image digest, and each mod's version and checksum. The test run checks the mods that loaded. |
 | S5 | Skills, knowledge, and catalog | `minecraft-research`, `minecraft-mod-management` (absorbs modpack management), `minecraft-catalog-management`. Catalog seed. Modrinth search. |
 | S6 | Migration | A guide and tooling for moving a hand-maintained setup into a worlds repository. |
 | S7 | Change it safely | Add or remove a mod: drift check, a world snapshot first, a test run (loads, the right mods, nothing lost, a brand-new chunk, a scan of the mod jars), rollback. |
 | S8 | Upgrade Minecraft | A version plan (every mod has a build for the target, or the plan stops), packwiz's migration, and a new image only when Java must change. |
 | S9 | Any setup | External drivers: the documented protocol with its test suite, `driver list`, `check` and `test`, and the manual driver as a choice. |
-| S10 | Retire, move, and more | Pause, archive or delete a server; move it to another host; the auto-updating Prism instance; CurseForge; servers from a published modpack. |
+| S10 | Retire, move, and more | Pause, archive or delete a server; move it to another host; CurseForge; servers from a published modpack. |
 
 Build order, each step usable end to end:
 
 1. S0, the prototype.
-2. A server on this computer that players can join: S1, S2, S3 and S4 together. **Built** (2026-12-07): `server create`, `add-mod`, `remove-mod`, `plan`, `deploy` (localhost driver), `history` and `export-client` (`.mrpack` and `servers.dat`), and the `minecraft-server-management` skill. Verified live: a real modded server deployed, redeployed while running, and exported. `server create --new-world [--seed]` starts a server on a brand-new world. Not yet: the Prism instance archive.
+2. A server on this computer that players can join: S1, S2, S3 and S4 together. **Built** (2026-12-07): `server create`, `add-mod`, `remove-mod`, `plan`, `deploy` (localhost driver), `history` and `export-client` (`.mrpack` and `servers.dat`), and the `minecraft-server-management` skill. Verified live: a real modded server deployed, redeployed while running, and exported. `server create --new-world [--seed]` starts a server on a brand-new world. The Prism instance (2026-12-09): `export-client` makes it, hosted with `--pack-url` or carrying the pack, with packwiz-installer pinned; verified live by running the real packwiz-installer on an exported instance. Not yet: a trial in Prism itself.
 3. S7, change it safely. **Built** (2026-12-08): `server rollback`, `server update-mod`, and `server test-run` with the jar scan, all verified live on a running modded server: a rollback with its world restored, a mod moved to an older release and back, and a test run whose result the next deploy recorded. Not yet: test runs on the host itself (the `host` test run location).
 4. S8, upgrade Minecraft. **Built** (2026-12-08): `server upgrade` (with `--dry-run`), a deploy block on any Minecraft version older than the world's, and rollback across an upgrade, verified live: 1.21.1 to 1.21.4 tested, deployed, and rolled back with the world restored.
 5. S9, any setup. **Built** (2026-12-08): external-driver protocol version 1, one driver interface for localhost and external drivers, `driver list`, `driver check` and `driver test`, the manual driver, with steps that wait for the person and `--resume`, and the Docker-over-SSH reference driver. Verified live on a dedicated test server: the reference driver over real SSH passes `driver test`, and a separately written external driver deployed, redeployed and rolled back a modded server with its world restored, with no change to the protocol. Not yet: `driver test` against an existing test server, for drivers that can't create a throwaway one.
@@ -206,6 +206,15 @@ Also to look into: whether a long-running helper beside remote servers would
 ever be worth its cost (a network service with control of the server and its
 world, and a second conductor beside the infrastructure tool), or whether
 SSH and the manual driver cover the need.
+
+#### To look into: client updates without hosting
+
+Not planned work. Without hosting, a new revision means a new Prism instance.
+A synced folder (Google Drive, Dropbox or OneDrive with their desktop apps, or
+Syncthing) could stand in for hosting: the instance would read the pack from
+the player's copy of the folder. Open: the folder's path differs for each
+player and system, every player needs the sync app, and a launch mid-sync
+could see half a pack.
 
 ### Early extensions
 

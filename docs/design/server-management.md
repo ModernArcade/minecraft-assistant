@@ -157,6 +157,8 @@ positions.
   real pass or fail.
 - R39. The auto-updating client's risk is said plainly (if the pack host is
   down, players may not be able to start), and a fallback is considered.
+  (Superseded 2026-12-09 by the instance carrying the pack when there's no
+  hosting; see [the client side](#the-client-side-decided).)
 - R40. Tools are pinned, packwiz included, so results are the same on every
   machine.
 - R41. Servers can be built from a published modpack (Modrinth or
@@ -615,7 +617,7 @@ to the tools people already use, such as `docker compose`.
 | `server test-run <server> [--timeout <seconds>]` | runs the server as the blueprint now describes it on a disposable copy of the world, made from a fresh verified snapshot, on this computer with no ports; checks it (below), keeps the record in `test-runs/<id>.json`, and adds a `test_run` event. Refuses when nothing changed since the deployed revision, or the world doesn't exist yet. The copy and its container are always removed (signed off 2026-12-08) |
 | `server rollback <server> --to <revision> [--world restore\|keep] [--players-online ok] [--description <text>]`, or `--resume [--log <file>]` | deploys a new revision copying an earlier one's contents (`contents_from`), and writes its blueprint, pack and config back into the server's folder. `--world` is required when a deploy since then took a snapshot, so could have changed the world: `restore` puts the world back from the first such snapshot (`world_from`), losing play since; `keep` leaves it. The current world is snapshotted first either way, and a world that's replaced is removed only after the checks pass. Refuses changes that haven't been deployed, a revision it no longer keeps, a different world, or the revision already running. Its report is deploy's, with `contents_from` and `world_from` |
 | `server history <server>` | the history, oldest first: one line per revision with its description and how it ended (current, superseded, failed at a step, cancelled because players joined, or unfinished at a step) |
-| `server export-client <server> --output <dir> --address <host:port>` | the `.mrpack` and `servers.dat`, always from the deployed revision, so players never get mods the server doesn't have. The `.mrpack` is named after the blueprint's `name` (or `id`) and the revision, and carries both, so a launcher shows which version it is; server-only mods stay in it marked unsupported on the client, so launchers skip them. The port can be left out. Files already in the folder are never overwritten; a vanilla server is refused, since players need no client pack |
+| `server export-client <server> --output <dir> --address <host:port> [--pack-url <url>]` | the Prism instance and the `.mrpack`, always from the deployed revision, so players never get mods the server doesn't have; with `--pack-url`, also the hosted pack folder to upload there ([the client side](#the-client-side-decided)). Files are named after the blueprint's `name` (or `id`) and the revision, so a launcher shows which version it is; server-only mods stay in the pack marked for the server, so players' launchers skip them. The port can be left out. Files already in the folder are never overwritten; a vanilla server is refused, since players need no client pack |
 
 Blueprints and `instance.yaml` are checked by `worlds check`.
 
@@ -654,11 +656,13 @@ Blueprints and `instance.yaml` are checked by `worlds check`.
     { "key": "lithium", "name": "Lithium", "action": "change", "from": "mc1.21.1-0.15.4-fabric", "to": "mc1.21.4-0.15.3-fabric", "side": "both", "reason": "for 1.21.4" },
     { "key": "chunky", "name": "Chunky", "action": "keep", "from": "1.4.27", "to": "1.4.27", "side": "server", "reason": "already supports 1.21.4" } ] }
 
-// server export-client --json
+// server export-client --json (signed off 2026-12-09)
 { "server": "family-survival", "revision": "20261206T140801Z",
-  "written": { "mrpack": "/Users/you/out/Family Survival-20261206T140801Z.mrpack",
-               "servers_dat": "/Users/you/out/servers.dat" },
+  "written": { "prism_instance": "/Users/you/out/Family Survival-20261206T140801Z-prism.zip",
+               "mrpack": "/Users/you/out/Family Survival-20261206T140801Z.mrpack",
+               "hosted_pack": "/Users/you/out/family-survival-pack-20261206T140801Z" },
   "address": "192.168.1.20:25565",
+  "pack_url": "https://example.com/family-survival/",
   "mods": { "client": 14, "skipped_server_only": 2 } }
 ```
 
@@ -1389,23 +1393,52 @@ backup tool such as `itzg/mc-backup`, which pauses saving around each backup.
 ## The client side (*decided*)
 
 Players need the same mods as the server, made from the same mod list so the
-two can't drift apart. Minecraft Assistant produces a file people share
-however they like; it assumes no channel.
+two can't drift apart. Minecraft Assistant makes the files; sharing them is
+the person's choice, which the skill helps with. The command line never
+uploads or sends anything.
 
-| Form | Players do | Updates |
+**The Prism instance is the main thing** (signed off 2026-12-09): a `.zip`
+players drag into Prism Launcher once. It holds no mods. Before each launch,
+packwiz-installer brings the instance up to date from the pack: it downloads
+the mods from where the pack says (Modrinth, mostly), keeps the instance's
+Minecraft and loader versions in step with the pack, and syncs two more files:
+
+- `servers.dat`, the game's server list holding this server, kept current.
+  It replaces the instance's list, which is fine because each server gets its
+  own instance.
+- `options.txt` with `skipMultiplayerWarning:true`, marked `preserve` in the
+  pack's index: written once, then left as the player has it.
+
+Where the pack comes from:
+
+| | Updates | What gets hosted |
 |---|---|---|
-| `.mrpack` (the default) | double-click, or import into Prism, Modrinth App, ATLauncher | a new version is a new file |
-| Prism instance `.zip` | import into Prism | only if set to auto-update |
-| Auto-updating Prism instance | import once; it fetches the mod list from a web address on each start | automatic, but the pack must be hosted |
+| With `--pack-url` | automatic, before each launch | the hosted pack folder, served as static files at that address |
+| Without | a new revision means a new instance | nothing: the pack is inside the instance |
 
-The auto-updating instance is preferred whenever hosting is available and the
-person has said they're willing and able to host it. All three are offered.
-All three are made from the pack.
+The `.mrpack` is made too, for other launchers (Modrinth App, ATLauncher). It
+carries `servers.dat` as an override but not `options.txt`, since the format
+can't leave a player's copy alone. Prism can update an instance made from it
+with **Update from file**.
 
-**Say the auto-updating instance's risk plainly** (*decided*): it fetches the
-mod list before each start, so if the host is down, players may not be able
-to start the game at all, and not every launcher can run that step. A
-fallback that starts with the last mods that worked is worth designing.
+**packwiz-installer is pinned.** The instance carries packwiz-installer and its
+bootstrap at fixed versions, checked against their hashes, and the bootstrap
+is told never to update it, so an instance runs the version it was made with.
+The instance's notes in Prism say which. A newer version comes with a new
+instance.
+
+**Where to host, in the order the skill offers it:**
+
+1. A small static download service on a machine the person runs: advanced,
+   and needs port forwarding for players outside the home. Automatic updates.
+2. GitHub: the easiest hosting, but public, so anyone can see the mod list and
+   the server's address. GitHub Pages serves the hosted pack, for automatic
+   updates.
+3. No hosting: send the instance (or the `.mrpack`) over a chat app or a file
+   share. Easy, but each new revision is a new file.
+
+If the host is down, packwiz-installer fails before the game starts; how
+Prism reacts hasn't been checked yet.
 
 ## Open questions
 

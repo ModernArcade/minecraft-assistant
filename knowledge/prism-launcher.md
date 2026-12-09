@@ -1,7 +1,7 @@
 # Testing worlds with Prism Launcher
 
 **Checked:** 2026-12-01, against Prism Launcher 12.0.0 on macOS
-**Upstream:** [Prism Launcher releases](https://github.com/PrismLauncher/PrismLauncher/releases) · [Prism Launcher wiki](https://prismlauncher.org/wiki/) · [Data locations](https://prismlauncher.org/wiki/getting-started/data-location/)
+**Upstream:** [Prism Launcher releases](https://github.com/PrismLauncher/PrismLauncher/releases) · [packwiz-installer releases](https://github.com/packwiz/packwiz-installer/releases) · [Prism Launcher wiki](https://prismlauncher.org/wiki/) · [Data locations](https://prismlauncher.org/wiki/getting-started/data-location/)
 
 [Prism Launcher](https://prismlauncher.org/) is a free, open-source launcher
 for Java Edition on Windows, macOS (including Apple Silicon) and Linux. It is
@@ -82,6 +82,40 @@ check builds, chests, signs and terrain. It can't show what a server would:
 each player's own inventory and which players own pets. For that, start a
 disposable server on a copy of the world and join it from the instance with
 **Multiplayer → Direct Connection → `localhost`**.
+
+## Importing a server's client pack
+
+Checked 2026-12-09 against Prism Launcher 12.0.0's source and packwiz-installer
+v0.5.14 run outside Prism; not yet tried in the Prism app itself.
+
+**Importing:** drag a `.zip` or `.mrpack` onto Prism's window, or use **Add
+Instance → Import**. Prism decides what it is from the contents, not the
+file name: a `modrinth.index.json` at the top makes it a Modrinth pack, and an
+`instance.cfg` anywhere makes it a Prism instance, whose folder becomes the
+new instance.
+
+**An instance that updates itself** runs a step before each launch
+(`PreLaunchCommand` in `instance.cfg`, with `OverrideCommands=true`).
+`minecraft-assistant server export-client` uses this to run
+packwiz-installer, which:
+
+- downloads the pack's mods and files into the game folder, from a web
+  address or from a folder inside the instance;
+- writes a file marked `preserve` in the pack only when it's missing, so a
+  player's own `options.txt` is kept;
+- keeps `mmc-pack.json`'s Minecraft and loader versions in step with the
+  pack. With `-g` (no window) it always does so without asking.
+
+**Updating an `.mrpack` instance:** Prism remembers that an instance came from
+a Modrinth pack. On the instance's **Modrinth** page, **Update from file**
+takes a newer `.mrpack` and updates the same instance, skipping files that
+haven't changed. That page can also hold an update URL, for a hosted
+`.mrpack`. Files a pack carries as overrides (such as `servers.dat`) are
+written again on each update.
+
+**Joining on launch:** `JoinServerOnLaunch=true` and
+`JoinServerOnLaunchAddress=host:port` in `instance.cfg` connect straight to a
+server when the game starts. Minecraft Assistant doesn't set these.
 
 ## When a new version comes out
 

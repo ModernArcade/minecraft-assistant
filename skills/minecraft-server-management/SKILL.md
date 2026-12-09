@@ -187,7 +187,9 @@ players run, which a server start never checks.
    which loses play since the upgrade.
 5. After the deploy, export the client pack again
    (`minecraft-assistant server export-client <server> --output <dir> --address <host:port>`):
-   players need the new version and mods.
+   players need the new version and mods. A hosted pack brings the instance's
+   Minecraft and loader versions along; without hosting, players import the
+   new zip.
 
 ## When a step waits for the person
 
@@ -237,25 +239,45 @@ ended.
 ## Giving players the client side
 
 After each deploy that changes mods, run
-`minecraft-assistant server export-client <server> --output <dir> --address <host:port>`.
-It's always made from the deployed revision, so players never get mods the
-server doesn't have.
+`minecraft-assistant server export-client <server> --output <dir> --address <host:port>`
+(add `--pack-url <url>` when the pack will be hosted). It's always made from
+the deployed revision, so players never get mods the server doesn't have.
 
 - **The address** for players on the same home network is this computer's
   local address and the server's port (leave the port out when it's 25565).
   Find it with `ipconfig getifaddr en0` on macOS, `hostname -I` on Linux, or
   `ipconfig` on Windows.
-- **The `.mrpack`:** players import it into Prism Launcher, the Modrinth
-  App or ATLauncher
-  ([Prism Launcher](../../knowledge/prism-launcher.md)). Mods only the server
-  needs are skipped.
-- **`servers.dat`** lists the server in the game's multiplayer menu. Copying
-  it into an instance's game folder replaces that instance's server list, so
-  only suggest it for a new instance; otherwise players add the address by
-  hand.
-- Share the files however the person likes; this tool assumes no channel.
+- **The Prism instance (`…-prism.zip`) is what players get.** They install
+  [Prism Launcher](../../knowledge/prism-launcher.md), sign in, and drag the
+  zip onto its window, once. Before each launch it fetches the mods, lists
+  this server in the multiplayer menu, and skips the online-play warning;
+  settings the player changes are kept. The first launch is slow.
+- **The `.mrpack`** is only for players who use another launcher (Modrinth
+  App, ATLauncher). It lists the server too, but players click past the
+  online-play warning once.
 - A vanilla server needs no client pack: players join with plain Minecraft
   of the same version.
+
+**Help the person choose how to share it.** This tool never uploads or sends
+anything. Offer these in order, and recommend the first one that fits:
+
+1. **Host it on a machine they run** (a home server or NAS) with a small
+   static file server. Advanced: players outside the home need port
+   forwarding, which exposes that machine, so say so. Export with
+   `--pack-url` set to where the hosted pack folder will be served, and
+   upload the folder's contents there after each export. Players' instances
+   update themselves.
+2. **GitHub Pages**: the easiest hosting, and free, but public: anyone can see
+   the mod list and the server's address. Ask whether that's all right
+   before suggesting it. Same `--pack-url` steps; instances update
+   themselves.
+3. **No hosting**: send the zip by a chat app, email or a file share. Easy,
+   but each new revision means players import a new zip, which makes a new
+   instance. Their worlds live on the server, so nothing is lost but their
+   game settings.
+
+The zip only has to be shared once when the pack is hosted; after that, only
+upload the new hosted pack. A new zip is needed only when moving to hosting.
 
 ## Running the server by hand
 

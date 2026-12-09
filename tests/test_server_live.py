@@ -161,3 +161,74 @@ def test_live_driver_test_on_the_docker_ssh_driver(tmp_path: Path) -> None:
     finally:
         subprocess.run(["docker", "compose", "--project-directory", str(server), "-f", str(server / "compose.yaml"), "down"],
                        capture_output=True, env=os.environ)
+
+
+@live
+def test_live_client_export_runs_in_packwiz_installer(make_worlds_repo: Callable[..., Path], tmp_path: Path) -> None:
+    """The real packwiz exports the packs, and the real packwiz-installer syncs the instance, as Prism would."""
+    import hashlib
+    import json
+    import shutil
+    import subprocess
+    import zipfile
+
+    from minecraft_assistant.server import client, revisions
+
+    repo = make_worlds_repo()
+    world = repo / "worlds" / "family-survival"
+    world.mkdir(parents=True)
+    (world / "world.yaml").write_text("schema_version: 1\nid: family-survival\nedition: java\n")
+    create(repo, "family-survival", "family-survival", "1.21.1", "3G", "fabric", "0.16.14")
+    folder, blueprint = find(repo, "family-survival")
+    mods.add_mod(blueprint, Packwiz(folder / "pack", tools.ensure_packwiz()), "modmenu")
+    rid = "20261209T120000Z"
+    contents = folder / revisions.REVISIONS / rid / revisions.CONTENTS
+    contents.mkdir(parents=True)
+    shutil.copy(folder / "blueprint.yaml", contents / "blueprint.yaml")
+    shutil.copytree(folder / "pack", contents / "pack")
+    revisions.append(folder, "deploying", rid, description="First deploy")
+    revisions.append(folder, "deployed", rid)
+
+    made = client.export(folder, tmp_path / "out", "example.com:25566", packwiz_program=tools.ensure_packwiz())
+    hosted = client.export(folder, tmp_path / "hosted", "example.com", "https://example.com/fs/",
+                           packwiz_program=tools.ensure_packwiz()).hosted_pack
+    assert hosted is not None
+    pack_toml = (hosted / "pack.toml").read_text()
+    index = (hosted / "index.toml").read_bytes()
+    assert hashlib.sha256(index).hexdigest() in pack_toml, "the index's hash is current after marking preserve"
+    assert b'file = "options.txt"' in index and b"preserve = true" in index
+
+    with zipfile.ZipFile(made.mrpack) as mrpack:
+        names = mrpack.namelist()
+        files = json.loads(mrpack.read("modrinth.index.json"))["files"]
+    assert "overrides/servers.dat" in names and not any(n.endswith("options.txt") for n in names)
+    assert any(f["path"] == "mods/" + f["path"].split("/")[-1] and "modmenu" in f["path"] for f in files)
+
+    instances = tmp_path / "prism"
+    with zipfile.ZipFile(made.prism_instance) as archive:
+        archive.extractall(instances)
+        root = archive.namelist()[0].split("/")[0]
+    game = instances / root / "minecraft"
+    command = next(line for line in (game.parent / "instance.cfg").read_text().splitlines() if line.startswith("PreLaunch"))
+    args = command.split('\\" ', 1)[1].rstrip('"').split()  # what follows "$INST_JAVA"
+
+    def launch() -> None:
+        # Prism runs the step in the game folder with the instance's Java
+        user = ["--user", f"{os.getuid()}:{os.getgid()}"]
+        done = subprocess.run(
+            ["docker", "run", "--rm", *user, "-e", "HOME=/tmp", "-v", f"{game.parent}:/instance", "-w", "/instance/minecraft",
+             tools.JAVA_RUNTIME_IMAGE, "java", *args],
+            capture_output=True, text=True, timeout=300,
+        )
+        assert done.returncode == 0, done.stdout + done.stderr
+
+    launch()
+    assert any(p.name.startswith("modmenu") for p in (game / "mods").iterdir())
+    assert (game / "servers.dat").is_file()
+    assert (game / "options.txt").read_text() == "skipMultiplayerWarning:true\n"
+    (game / "options.txt").write_text("skipMultiplayerWarning:true\nfov:0.5\n")  # the player changes a setting
+    manifest = game.parent / "mmc-pack.json"
+    manifest.write_text(manifest.read_text().replace('"0.16.14"', '"0.16.10"'))  # as if the pack had moved on
+    launch()
+    assert (game / "options.txt").read_text() == "skipMultiplayerWarning:true\nfov:0.5\n", "written once, then left alone"
+    assert json.loads((game.parent / "mmc-pack.json").read_text())["components"][1]["version"] == "0.16.14"

@@ -112,6 +112,25 @@ MCA_SELECTOR = Tool(
 )
 
 
+# Players' Prism instances run these before each launch to fetch the pack (MIT). The bootstrap is
+# told never to update the installer, so each instance runs the version it was made with.
+PACKWIZ_INSTALLER_BOOTSTRAP = Tool(
+    name="packwiz-installer-bootstrap",
+    version="v0.0.3",
+    filename="packwiz-installer-bootstrap.jar",
+    url="https://github.com/packwiz/packwiz-installer-bootstrap/releases/download/v0.0.3/packwiz-installer-bootstrap.jar",
+    sha256="a8fbb24dc604278e97f4688e82d3d91a318b98efc08d5dbfcbcbcab6443d116c",
+)
+
+PACKWIZ_INSTALLER = Tool(
+    name="packwiz-installer",
+    version="v0.5.14",
+    filename="packwiz-installer.jar",
+    url="https://github.com/packwiz/packwiz-installer/releases/download/v0.5.14/packwiz-installer.jar",
+    sha256="c9f646908d340d84773948a9a7d98bc1dae250d35e1016dc6e2b8459760b5598",
+)
+
+
 # packwiz publishes no releases, so it is built from a pinned version in a
 # pinned Go image (ADR-0026). Go checks the source against sum.golang.org.
 PACKWIZ_VERSION = "v0.0.0-20261014010756-170b22d78595"
