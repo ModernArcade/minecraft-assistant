@@ -39,6 +39,8 @@ The maintainer tests this tool on their own worlds and machines, so their detail
 git diff --cached | grep -n -i -E "$HOME|$USER|$(hostname -s)"
 ```
 
+Run the check as its own step and read what it prints before committing; never chain the check and the commit in one command.
+
 **If you find something already committed,** stop and tell the maintainer before doing anything else. They decide how to remove it.
 
 ## Rules
@@ -54,6 +56,7 @@ git diff --cached | grep -n -i -E "$HOME|$USER|$(hostname -s)"
 - **Designs stay current; evaluations are dated snapshots** ([ADR-0012](docs/decisions/ADR-0012-living-designs-dated-evals.md)).
   - A change that alters behavior, a contract, a schema, or ownership updates the affected `docs/design/` document in the same change.
   - Do not update `docs/evals/` to track the implementation.
+- **Names are agreed with the owner before they change:** commands, flags, fields, files and skills. Propose the name with alternatives and a recommendation.
 - **The owner signs off on every data structure and schema before it is implemented** ([ADR-0016](docs/decisions/ADR-0016-owner-signs-off-data-structures.md)).
   - This covers worlds-repository files, bundled definitions, kept generated files (manifests, locks, evidence), JSON Schemas, and `--json` output shapes.
   - Propose the structure with a realistic example and a sentence per field. Wait for sign-off before writing code that reads or writes it.
